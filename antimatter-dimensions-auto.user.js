@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Antimatter Dimensions 開荒自動化 (首次現實前)
 // @namespace    https://ivark.github.io/AntimatterDimensions/
-// @version      2.8.2
+// @version      2.8.3
 // @description  依攻略自動執行全流程 (10 AM → 首次現實 → 自動機協作+一鍵匯入Ninja/符文過濾器/古文字/黑洞 → Cel-1~Cel-6 全自動化 → Cel-7 佩勒 66 組研究樹 → 終局)
 // @author       x11335252
 // @homepageURL  https://github.com/x11335252/antimatter-dimensions-tw-userscripts
@@ -63,6 +63,8 @@
     ec8Configured: false,
     activeAchTask: "",
     achTaskStartedAt: 0,
+    r43Phase: "",
+    achCooldownUntil: {},
     autoRealityMinRM: 1,
     lastGlyphEquipAt: 0,
     pelleRiftIdx: 0,
@@ -627,10 +629,10 @@
     if (!BreakInfinityUpgrade.slowestChallengeMult.isBought) return false;
     const worst = GameCache.worstChallengeTime.value;
     // Milestones aligned with guide Ch. 3.2:
-    // L1 (BIU23, <1e8): <1000ms | L2 (>=1e8, AFTER ID1 unlocked!): <500ms | L3 (>=1e10): <300ms | L4 (>=1e25): <100ms
+    // L1 (BIU23, pre-ID1): <1000ms | L2 (immediately after ID1 unlocked! -> r74 & BIU23 5000x): <500ms | L3 (>=1e10): <300ms | L4 (>=1e25): <100ms
     const ipExp = Currency.infinityPoints.exponent;
     const hasID1 = InfinityDimension(1).isUnlocked;
-    const targetLevel = ipExp >= 25 ? 4 : (ipExp >= 10 && hasID1 ? 3 : (ipExp >= 8 && hasID1 ? 2 : 1));
+    const targetLevel = ipExp >= 25 ? 4 : (ipExp >= 10 && hasID1 ? 3 : (hasID1 ? 2 : 1));
     const targetMs = targetLevel === 4 ? 100 : (targetLevel === 3 ? 300 : (targetLevel === 2 ? 500 : 1000));
 
     if (worst <= targetMs && !STATE.ncRegrindActive) {
@@ -1516,33 +1518,113 @@
     const ipExp = Currency.infinityPoints.exponent;
     const epExp = Currency.eternityPoints.exponent;
     const tt = totalTT();
+    const now = Date.now();
+    const hasID1 = InfinityDimension(1).isUnlocked;
+    const inLongPush = !hasID1 && Currency.infinityPoints.gte(1e8) && Currency.antimatter.exponent >= 900;
 
-    // Pre-break C8 helper: r43 (8 > 7 > ... > 1 multiplier) once we have Break Infinity & decent IP
-    if (!Achievement(43).isUnlocked && player.break && ipExp >= 12) {
-      if (!NormalChallenge(8).isRunning) {
+    // r43: How the antitables have turned (8 > 7 > ... > 1 multiplier)
+    // Verified 2-phase Broken-Infinity strategy: climb to 5+ Galaxies -> turn off AD1..8 & trigger DB5 (resets bought=0 & unlocks Sacrifice) -> single-step-per-tick bottom-up ladder + Sacrifice!
+    if (!Achievement(43).isUnlocked && player.break && ipExp >= 7 && !inLongPush && !NormalChallenge.isRunning && !InfinityChallenge.isRunning && !EternityChallenge.isRunning && now >= (STATE.achCooldownUntil.r43 || 0)) {
+      if (STATE.r43Phase === "") {
         setAchTask("r43 (反客為主：8>7>...>1 倍率)");
-        NormalChallenge(8).start();
+        if (Autobuyer.dimboost.isUnlocked) Autobuyer.dimboost.isActive = false;
+        if (Autobuyer.bigCrunch.isUnlocked) Autobuyer.bigCrunch.isActive = false;
+        if (Autobuyer.sacrifice.isUnlocked) Autobuyer.sacrifice.isActive = false;
+        if (Autobuyer.galaxy.isUnlocked) Autobuyer.galaxy.isActive = false;
+        for (let i = 0; i < 8; i++) Autobuyer.antimatterDimension.zeroIndexed[i].isActive = true;
+        if (Autobuyer.tickspeed.isUnlocked) Autobuyer.tickspeed.isActive = true;
+        if (Player.canCrunch) {
+          bigCrunchResetRequest(true);
+        } else {
+          NormalChallenge(12).start();
+          NormalChallenge(12).exit();
+        }
+        STATE.r43Phase = "GET_GALS";
         return true;
       }
-      // Pause AD1..7 autobuyers so we control tier multipliers cleanly
-      for (let i = 0; i < 7; i++) Autobuyer.antimatterDimension.zeroIndexed[i].isActive = false;
-      Autobuyer.antimatterDimension.zeroIndexed[7].isActive = true;
-      if (Autobuyer.dimboost.isUnlocked) Autobuyer.dimboost.isActive = false;
-      if (Autobuyer.galaxy.isUnlocked) Autobuyer.galaxy.isActive = false;
-      buyDimensionsSmart(false);
-      // Try buying strictly from higher tier down only if lower tier mult >= higher tier mult
-      for (let t = 8; t >= 2; t--) {
-        if (AntimatterDimension(t - 1).multiplier.gte(AntimatterDimension(t).multiplier)) {
-          buyOneDimension(t);
+      if (STATE.r43Phase === "GET_GALS") {
+        if (Autobuyer.dimboost.isUnlocked) Autobuyer.dimboost.isActive = false;
+        if (Autobuyer.bigCrunch.isUnlocked) Autobuyer.bigCrunch.isActive = false;
+        if (Autobuyer.galaxy.isUnlocked) Autobuyer.galaxy.isActive = false;
+        maxAll();
+        if (Galaxy.canBeBought && Galaxy.requirement.isSatisfied && (player.galaxies < 5 || DimBoost.purchasedBoosts >= 5)) {
+          if (player.galaxies >= 5 && DimBoost.purchasedBoosts >= 5) {
+            for (let i = 0; i < 8; i++) Autobuyer.antimatterDimension.zeroIndexed[i].isActive = false;
+            requestGalaxyReset(false);
+            STATE.r43Phase = "CLIMB";
+          } else {
+            requestGalaxyReset(false);
+          }
+        } else if (player.galaxies >= 5 && DimBoost.purchasedBoosts < 5 && DimBoost.canBeBought && DimBoost.requirement.isSatisfied) {
+          for (let i = 0; i < 8; i++) Autobuyer.antimatterDimension.zeroIndexed[i].isActive = false;
+          requestDimensionBoost(false);
+          STATE.r43Phase = "CLIMB";
+        }
+      } else {
+        for (let i = 0; i < 8; i++) Autobuyer.antimatterDimension.zeroIndexed[i].isActive = false;
+        if (Autobuyer.dimboost.isUnlocked) Autobuyer.dimboost.isActive = false;
+        if (Autobuyer.galaxy.isUnlocked) Autobuyer.galaxy.isActive = false;
+        if (Autobuyer.bigCrunch.isUnlocked) Autobuyer.bigCrunch.isActive = false;
+        if (Autobuyer.sacrifice.isUnlocked) Autobuyer.sacrifice.isActive = false;
+        if (AntimatterDimension(1).bought === 0) buyOneDimension(1);
+        for (let t = 2; t <= 8; t++) {
+          if (AntimatterDimension(t).bought === 0 && AntimatterDimension(t).isAvailableForPurchase && Currency.antimatter.gte(AntimatterDimension(t).cost)) {
+            buyOneDimension(t);
+          }
+        }
+        buyMaxTickSpeed();
+        // Buy at most ONE set of 10 per tick on the lowest out-of-order tier so cached multipliers never overshoot
+        let allBelow8Ordered = true;
+        for (let t = 2; t <= 7; t++) {
+          if (AntimatterDimension(t).multiplier.lte(AntimatterDimension(t - 1).multiplier)) {
+            buyManyDimension(t);
+            allBelow8Ordered = false;
+            break;
+          }
+        }
+        if (allBelow8Ordered && AntimatterDimension(8).multiplier.lte(AntimatterDimension(7).multiplier)) {
+          if (Sacrifice.canSacrifice && Sacrifice.nextBoost.gte(2)) {
+            sacrificeReset();
+          } else {
+            buyManyDimension(8);
+          }
         }
       }
-      if (Sacrifice.canSacrifice && Sacrifice.nextBoost.gte(1e10)) sacrificeReset();
-      // Safety bailout if taking > 25s
-      if (Date.now() - STATE.achTaskStartedAt > 25000) {
-        NormalChallenge(8).exit();
+      if (now - STATE.achTaskStartedAt > 25000) {
+        STATE.r43Phase = "";
+        STATE.achCooldownUntil.r43 = now + 60000;
+        configureAllAutobuyersActive(true, AUTOBUYER_MODE.BUY_10);
         setAchTask("");
       }
       return true;
+    } else if (STATE.r43Phase !== "") {
+      STATE.r43Phase = "";
+      configureAllAutobuyersActive(true, AUTOBUYER_MODE.BUY_10);
+      if (STATE.activeAchTask.startsWith("r43")) setAchTask("");
+    }
+
+    // r78: Blink of an eye (Infinity in under 250ms) — right after ID1 is unlocked per guide Ch.3.2!
+    if (!Achievement(78).isUnlocked && player.break && hasID1 && !NormalChallenge.isRunning && !InfinityChallenge.isRunning && !EternityChallenge.isRunning && now >= (STATE.achCooldownUntil.r78 || 0)) {
+      setAchTask("r78 (轉瞬之間：250ms 內無限)");
+      configureAllAutobuyersActive(true, AUTOBUYER_MODE.BUY_10);
+      if (Autobuyer.dimboost.isUnlocked) Autobuyer.dimboost.isActive = false;
+      if (Autobuyer.galaxy.isUnlocked) Autobuyer.galaxy.isActive = false;
+      if (Autobuyer.bigCrunch.isUnlocked) {
+        Autobuyer.bigCrunch.mode = AUTO_CRUNCH_MODE.AMOUNT;
+        Autobuyer.bigCrunch.amount = new Decimal(0);
+        Autobuyer.bigCrunch.isActive = true;
+      }
+      maxAll();
+      if (Player.canCrunch) bigCrunchResetRequest(true);
+      if (now - STATE.achTaskStartedAt > 5000) {
+        if (Autobuyer.bigCrunch.isUnlocked) Autobuyer.bigCrunch.isActive = false;
+        STATE.achCooldownUntil.r78 = now + 60000;
+        setAchTask("");
+      }
+      return true;
+    } else if (STATE.activeAchTask.startsWith("r78")) {
+      if (Autobuyer.bigCrunch.isUnlocked) Autobuyer.bigCrunch.isActive = false;
+      setAchTask("");
     }
 
     // r34: Infinity with no 8th AD (C10 disables 8th AD)
@@ -1570,18 +1652,26 @@
       return true;
     }
 
-    // r64: Normal Challenge infinity with 0 DimBoosts & 0 Galaxies
-    if (!Achievement(64).isUnlocked && player.break && ipExp >= 15) {
+    // r64: Normal Challenge infinity with 0 DimBoosts & 0 Galaxies (right after ID1 unlocked per guide Ch.3.2!)
+    if (!Achievement(64).isUnlocked && player.break && (hasID1 || ipExp >= 15) && !InfinityChallenge.isRunning && !EternityChallenge.isRunning && now >= (STATE.achCooldownUntil.r64 || 0)) {
       setAchTask("r64 (挑戰中 0 提升 0 星系無限)");
+      if (Autobuyer.dimboost.isUnlocked) Autobuyer.dimboost.isActive = false;
+      if (Autobuyer.galaxy.isUnlocked) Autobuyer.galaxy.isActive = false;
+      if (Autobuyer.bigCrunch.isUnlocked) Autobuyer.bigCrunch.isActive = false;
       if (!NormalChallenge(3).isRunning) {
         NormalChallenge(3).start();
         return true;
       }
-      if (Autobuyer.dimboost.isUnlocked) Autobuyer.dimboost.isActive = false;
-      if (Autobuyer.galaxy.isUnlocked) Autobuyer.galaxy.isActive = false;
       maxAll();
       if (Player.canCrunch) bigCrunchResetRequest(true);
+      if (now - STATE.achTaskStartedAt > 15000) {
+        try { NormalChallenge(3).exit(); } catch (_) {}
+        STATE.achCooldownUntil.r64 = now + 60000;
+        setAchTask("");
+      }
       return true;
+    } else if (STATE.activeAchTask.startsWith("r64")) {
+      setAchTask("");
     }
 
     // r71: ERROR 909 - C2 with only a single 1st AD, 0 boosts, 0 galaxies
@@ -4268,7 +4358,7 @@
 
   function getTickIntervalMs() {
     try {
-      if (STATE.running && (STATE.ncRegrindActive || (typeof NormalChallenge !== "undefined" && NormalChallenge.isRunning) || (typeof InfinityChallenge !== "undefined" && InfinityChallenge.isRunning))) {
+      if (STATE.running && (STATE.ncRegrindActive || STATE.activeAchTask !== "" || (typeof NormalChallenge !== "undefined" && NormalChallenge.isRunning) || (typeof InfinityChallenge !== "undefined" && InfinityChallenge.isRunning))) {
         return 40;
       }
     } catch (_) {}

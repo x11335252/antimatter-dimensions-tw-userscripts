@@ -9,7 +9,7 @@
 | 腳本 | 版本 | 功能說明 | 一鍵安裝 |
 | --- | --- | --- | --- |
 | **🌐 繁體中文翻譯腳本** | `v1.1.0` | 採用 Android 官方 `zh-rTW (v3.22.1)` 詞庫即時翻譯網頁版介面，右上角可一鍵切換中／英 | **[👉 點此安裝](https://raw.githubusercontent.com/x11335252/antimatter-dimensions-tw-userscripts/main/antimatter-dimensions-zh-tw.user.js)** |
-| **🤖 全流程自動化腳本** | `v2.8.2` | 10 AM → 首次現實開荒 → 現實後自動機協作（內建一鍵匯入 8 份 Ninja）／符文過濾器／Cel-1~Cel-6 全天神完整自動化 → Cel-7 佩勒全破（附下個目標即時均速與 ETA 預估） | **[👉 點此安裝](https://raw.githubusercontent.com/x11335252/antimatter-dimensions-tw-userscripts/main/antimatter-dimensions-auto.user.js)** |
+| **🤖 全流程自動化腳本** | `v2.8.3` | 10 AM → 首次現實開荒 → 現實後自動機協作（內建一鍵匯入 8 份 Ninja）／符文過濾器／Cel-1~Cel-6 全天神完整自動化 → Cel-7 佩勒全破（附下個目標即時均速與 ETA 預估） | **[👉 點此安裝](https://raw.githubusercontent.com/x11335252/antimatter-dimensions-tw-userscripts/main/antimatter-dimensions-auto.user.js)** |
 
 > 💡 **電腦版**：安裝 [Tampermonkey](https://www.tampermonkey.net/)（Chrome / Edge / Firefox 皆可）後，直接點擊上方「點此安裝」連結即可。  
 > 💡 **手機版（Android）**：手機 Chrome 不支援擴充功能，請使用 **Firefox for Android**、**Kiwi Browser** 或 **Lemur Browser** 安裝 Tampermonkey 後再點擊安裝連結。
@@ -38,7 +38,7 @@
   - 優先購買 `2× IP`、`BIU41 / BIU42` 與固定打破無限升級。
   - **自動將遊戲更新頻率調為 `33ms`**（挑戰中動態加速至 `40ms` 輪詢）。
   - 買完 `BIU23` 後自動以「最慢優先（最多 2 輪）」重刷普通挑戰時間（`C10/C12` 星系上限 1、其餘 0、維度提升上限 4），刷完立即關閉大坍縮自動購買器。
-  - 達 `1e8 IP` 自動保留 `1e8 IP` 並長跑至 `1e1100 AM` 解鎖購買 **ID1（`r63`）**；`1e10 IP` 同樣保留 `1e9 IP` 長跑解鎖 **ID2**。
+  - 達 `1e8 IP` 自動保留 `1e8 IP` 並長跑至 `1e1100 AM` 解鎖購買 **ID1（`r63`）**，解鎖後立即自動補解 **`r78`**（`<250ms` 無限）、**`r64`**（C3 零提升零星系）並重刷挑戰時間至 `<500ms` 完成 **`r74`**（`BIU23` 達 `5000×+`）；同時於 `1e7 IP` 起自動補解 **`r43`**（反客為主）。`1e10 IP` 同樣保留 `1e9 IP` 長跑解鎖 **ID2**。
 - **階段 4~10**：IC1~IC8（含 IC4 / IC5 專用邏輯，不誤按 `Max All`）、複製子、永恆開局、**完整 69 步 EC / TT 推進表**（含 EC4 時間模式刷無限與 60 秒防爆上限保護）、時間膨脹與首次現實。
 - **自動補解成就**：支援常見開荒與中後期成就自動觸發，並於面板與 Console 即時記錄完成目標與新解鎖成就。
 
