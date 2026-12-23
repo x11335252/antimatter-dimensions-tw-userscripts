@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Antimatter Dimensions 開荒自動化 (首次現實前)
 // @namespace    https://ivark.github.io/AntimatterDimensions/
-// @version      2.8.1
+// @version      2.8.2
 // @description  依攻略自動執行全流程 (10 AM → 首次現實 → 自動機協作+一鍵匯入Ninja/符文過濾器/古文字/黑洞 → Cel-1~Cel-6 全自動化 → Cel-7 佩勒 66 組研究樹 → 終局)
 // @author       x11335252
 // @homepageURL  https://github.com/x11335252/antimatter-dimensions-tw-userscripts
@@ -89,6 +89,7 @@
     autoGlyphFilter: true,
     waitingForGlyphs: false,
     lastFilterKey: "",
+    eta: { goalKey: "", samples: [], lastSampleAt: 0, smoothedSec: null, text: "計算中…" },
     tickTimer: null
   };
 
@@ -3636,6 +3637,312 @@
     }
   }
 
+  // ========== v2.8.2: Rolling-Average Goal ETA Estimator ==========
+  function formatETADuration(sec) {
+    if (!Number.isFinite(sec) || sec < 0) return "計算中…";
+    if (sec < 1) return "即將完成";
+    if (sec < 60) return `約 ${Math.ceil(sec)} 秒`;
+    if (sec < 3600) {
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return s > 0 ? `約 ${m} 分 ${s} 秒` : `約 ${m} 分`;
+    }
+    if (sec < 86400) {
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      return m > 0 ? `約 ${h} 小時 ${m} 分` : `約 ${h} 小時`;
+    }
+    if (sec < 86400 * 30) {
+      const d = Math.floor(sec / 86400);
+      const h = Math.floor((sec % 86400) / 3600);
+      return h > 0 ? `約 ${d} 天 ${h} 小時` : `約 ${d} 天`;
+    }
+    return "超過 30 天";
+  }
+
+  function getGoalProgressSpec() {
+    try {
+      const bestIPPS = (typeof Player !== "undefined" && Player.bestRunIPPM && Player.bestRunIPPM.gt(0))
+        ? Player.bestRunIPPM.dividedBy(60)
+        : null;
+
+      if (typeof Pelle !== "undefined" && Pelle.isDoomed) {
+        if (PlayerProgress.eternityUnlocked()) {
+          const ttNow = totalTT();
+          if (ttNow < 143 && !allECsDone()) {
+            return { cur: new Decimal(ttNow), target: new Decimal(143), unit: "TT", mode: "linear" };
+          }
+          const step = getNextCel7ECStep();
+          if (step && ttNow < step.tt) {
+            return { cur: new Decimal(ttNow), target: new Decimal(step.tt), unit: "TT", mode: "linear" };
+          }
+        }
+        return null;
+      }
+      if (typeof Enslaved !== "undefined" && Enslaved.isRunning) return null;
+      if (typeof V !== "undefined" && V.isRunning) return null;
+
+      if (PlayerProgress.realityUnlocked() && !STATE.stopAtReality) {
+        if (typeof Laitela !== "undefined" && Laitela.isRunning) {
+          return { cur: Currency.eternityPoints.value, target: new Decimal("1e4000"), unit: "EP", mode: "log" };
+        }
+        return null;
+      }
+      if (TimeStudy.reality.isBought && isRealityAvailable()) return null;
+      if (STATE.activeAchTask) return null;
+
+      // Phase 1: Pre-Infinity
+      if (!PlayerProgress.infinityUnlocked()) {
+        if (Player.canCrunch) return null;
+        const boosts = DimBoost.purchasedBoosts;
+        if (player.galaxies === 0) {
+          if (boosts < 8) {
+            const req = DimBoost.requirement;
+            return { cur: AntimatterDimension(req.tier).totalAmount, target: new Decimal(req.amount), unit: "個", mode: "linear" };
+          }
+          const gReq = Galaxy.requirement;
+          return { cur: AntimatterDimension(gReq.tier).totalAmount, target: new Decimal(gReq.amount), unit: "個", mode: "linear" };
+        }
+        if (player.galaxies === 1) {
+          if (boosts < 13) {
+            const req = DimBoost.requirement;
+            return { cur: AntimatterDimension(req.tier).totalAmount, target: new Decimal(req.amount), unit: "個", mode: "linear" };
+          }
+          const gReq = Galaxy.requirement;
+          return { cur: AntimatterDimension(gReq.tier).totalAmount, target: new Decimal(gReq.amount), unit: "個", mode: "linear" };
+        }
+        return { cur: Currency.antimatter.value, target: new Decimal("1.8e308"), unit: "AM", mode: "log" };
+      }
+
+      // Phase 2: First Infinity -> Break Infinity
+      if (!player.break) {
+        if (!InfinityUpgrade.totalTimeMult.isBought) {
+          return { cur: Currency.infinityPoints.value, target: new Decimal(1), unit: "IP", mode: "linear", fallbackRate: bestIPPS };
+        }
+        if (!InfinityUpgrade.galaxyBoost.isBought) {
+          const next = [
+            InfinityUpgrade.buy10Mult, InfinityUpgrade.dim18mult, InfinityUpgrade.dim27mult,
+            InfinityUpgrade.dim36mult, InfinityUpgrade.dim45mult, InfinityUpgrade.resetBoost,
+            InfinityUpgrade.galaxyBoost
+          ].find(u => !u.isBought);
+          return next ? { cur: Currency.infinityPoints.value, target: new Decimal(next.cost), unit: "IP", mode: "linear", fallbackRate: bestIPPS } : null;
+        }
+        const nextLate = [
+          InfinityUpgrade.thisInfinityTimeMult, InfinityUpgrade.unspentIPMult, InfinityUpgrade.dimboostMult,
+          InfinityUpgrade.skipReset1, InfinityUpgrade.skipReset2, InfinityUpgrade.ipGen,
+          InfinityUpgrade.skipReset3, InfinityUpgrade.skipResetGalaxy
+        ].find(u => !u.isBought);
+        if (nextLate) {
+          if (InfinityUpgrade.dimboostMult.isBought && !NormalChallenge(11).isCompleted) return null;
+          return { cur: Currency.infinityPoints.value, target: new Decimal(nextLate.cost), unit: "IP", mode: "linear", fallbackRate: bestIPPS };
+        }
+        if (InfinityUpgrade.ipMult.purchaseCount < 4) {
+          return { cur: Currency.infinityPoints.value, target: new Decimal(InfinityUpgrade.ipMult.cost), unit: "IP", mode: "linear", fallbackRate: bestIPPS };
+        }
+        if (!NormalChallenge(12).isCompleted) return null;
+        if (!Autobuyer.bigCrunch.hasMaxedInterval) {
+          return { cur: Currency.infinityPoints.value, target: new Decimal(Autobuyer.bigCrunch.cost), unit: "IP", mode: "linear", fallbackRate: bestIPPS };
+        }
+        return null;
+      }
+
+      // Phase 3: Break Infinity -> 5e11 IP
+      if (!BreakInfinityUpgrade.galaxyBoost.isBought) {
+        if (getNextIncompleteNC() > 0) return null;
+        const preID1BIU = [
+          BreakInfinityUpgrade.totalAMMult, BreakInfinityUpgrade.currentAMMult,
+          BreakInfinityUpgrade.infinitiedMult, BreakInfinityUpgrade.achievementMult,
+          BreakInfinityUpgrade.slowestChallengeMult, BreakInfinityUpgrade.infinitiedGen
+        ].find(u => !u.isBought);
+        if (preID1BIU) {
+          return { cur: Currency.infinityPoints.value, target: new Decimal(preID1BIU.cost), unit: "IP", mode: "linear", fallbackRate: bestIPPS };
+        }
+        if (!InfinityDimension(1).isUnlocked) {
+          if (!BreakInfinityUpgrade.dimCostMult.isCapped && Decimal.lt(BreakInfinityUpgrade.dimCostMult.cost, 1e8)) {
+            return { cur: Currency.infinityPoints.value, target: new Decimal(BreakInfinityUpgrade.dimCostMult.cost), unit: "IP", mode: "linear", fallbackRate: bestIPPS };
+          }
+          if (!BreakInfinityUpgrade.tickspeedCostMult.isCapped && Decimal.lt(BreakInfinityUpgrade.tickspeedCostMult.cost, 1e8)) {
+            return { cur: Currency.infinityPoints.value, target: new Decimal(BreakInfinityUpgrade.tickspeedCostMult.cost), unit: "IP", mode: "linear", fallbackRate: bestIPPS };
+          }
+          if (Currency.infinityPoints.lt(1e8)) {
+            return { cur: Currency.infinityPoints.value, target: new Decimal(1e8), unit: "IP", mode: "linear", fallbackRate: bestIPPS };
+          }
+          return { cur: Currency.antimatter.value, target: new Decimal("1e1100"), unit: "AM", mode: "log" };
+        }
+        if (!BreakInfinityUpgrade.autobuyMaxDimboosts.isBought) {
+          return { cur: Currency.infinityPoints.value, target: new Decimal(BreakInfinityUpgrade.autobuyMaxDimboosts.cost), unit: "IP", mode: "linear", fallbackRate: bestIPPS };
+        }
+        if (!InfinityDimension(2).isUnlocked) {
+          if (Currency.infinityPoints.lt(1e10)) {
+            return { cur: Currency.infinityPoints.value, target: new Decimal(1e10), unit: "IP", mode: "linear", fallbackRate: bestIPPS };
+          }
+          return { cur: Currency.antimatter.value, target: new Decimal("1e1900"), unit: "AM", mode: "log" };
+        }
+        return { cur: Currency.infinityPoints.value, target: new Decimal(BreakInfinityUpgrade.galaxyBoost.cost), unit: "IP", mode: "linear", fallbackRate: bestIPPS };
+      }
+
+      // Phase 4: Infinity Challenges -> 1e140 IP
+      if (!Replicanti.areUnlocked) {
+        if (InfinityChallenge.isRunning) {
+          return { cur: Currency.antimatter.value, target: InfinityChallenge.current.goal, unit: "AM", mode: "log" };
+        }
+        for (let id = 1; id <= 8; id++) {
+          const ic = InfinityChallenge(id);
+          if (!ic.isCompleted) {
+            if (ic.isUnlocked) return null;
+            return { cur: Currency.antimatter.value, target: ic.unlockAM, unit: "AM", mode: "log" };
+          }
+        }
+        return { cur: Currency.infinityPoints.value, target: new Decimal("1e140"), unit: "IP", mode: "log" };
+      }
+
+      // Phase 5: Replicanti -> First Eternity
+      if (!PlayerProgress.eternityUnlocked()) {
+        if (Player.canEternity) return null;
+        return { cur: Currency.infinityPoints.value, target: new Decimal("1.8e308"), unit: "IP", mode: "log" };
+      }
+
+      // Phase 6: Early Eternity
+      const tt = totalTT();
+      if (tt < 130 && !allECsDone()) {
+        if (tt >= 117 && Currency.eternities.lt(STATE.farmEternityTarget)) {
+          return { cur: Currency.eternities.value, target: new Decimal(STATE.farmEternityTarget), unit: "永恆", mode: "linear" };
+        }
+        const stops = [9, 11, 17, 22, 40, 54, 67, 100, 130];
+        const nextTT = stops.find(x => tt < x) || 130;
+        return { cur: new Decimal(tt), target: new Decimal(nextTT), unit: "TT", mode: "linear" };
+      }
+
+      // Phase 7-8: 60 ECs
+      if (!allECsDone()) {
+        const step = getNextECStep();
+        if (!step) return null;
+        if (EternityChallenge.isRunning) {
+          return { cur: Currency.infinityPoints.value, target: EternityChallenge.current.currentGoal, unit: "IP", mode: "log" };
+        }
+        if (tt < step.tt) {
+          return { cur: new Decimal(tt), target: new Decimal(step.tt), unit: "TT", mode: "linear" };
+        }
+        if (step.type === "EC" && step.ecId === 1 && Currency.eternities.lt(20000 * step.comp)) {
+          return { cur: Currency.eternities.value, target: new Decimal(20000 * step.comp), unit: "永恆", mode: "linear" };
+        }
+        if (step.type === "EC" && step.ecId === 4 && Currency.infinitiesTotal.lt((100 + 25 * (step.comp - 1)) * 1e6)) {
+          return { cur: Currency.infinitiesTotal.value, target: new Decimal((100 + 25 * (step.comp - 1)) * 1e6), unit: "無限", mode: "linear" };
+        }
+        return null;
+      }
+
+      // Phase 9-10: Dilation -> Reality
+      if (!PlayerProgress.dilationUnlocked()) {
+        return { cur: new Decimal(tt), target: new Decimal(12900), unit: "TT", mode: "linear" };
+      }
+      return { cur: Currency.eternityPoints.value, target: new Decimal("1e4000"), unit: "EP", mode: "log" };
+    } catch {
+      return null;
+    }
+  }
+
+  function updateGoalETA(goalText) {
+    const eta = STATE.eta;
+    if (!STATE.running) {
+      eta.text = "已暫停";
+      return eta.text;
+    }
+    const key = normalizeGoalKey(goalText);
+    if (key !== eta.goalKey) {
+      eta.goalKey = key;
+      eta.samples = [];
+      eta.lastSampleAt = 0;
+      eta.smoothedSec = null;
+      eta.text = "計算中…";
+    }
+    const spec = getGoalProgressSpec();
+    if (!spec || !spec.target || !spec.cur) {
+      eta.text = "—（依進度觸發）";
+      return eta.text;
+    }
+
+    const cur = new Decimal(spec.cur);
+    const target = new Decimal(spec.target);
+    if (cur.gte(target)) {
+      eta.text = "即將完成";
+      return eta.text;
+    }
+
+    const curLog = cur.gt(1) ? cur.log10() : 0;
+    const targetLog = target.gt(1) ? target.log10() : 0;
+    const mode = (spec.mode === "linear" && targetLog - curLog >= 5) ? "log" : spec.mode;
+
+    const now = Date.now();
+    let didSample = false;
+    // Sample every 1 second; keep rolling 90-second average window
+    if (eta.samples.length === 0 || now - eta.lastSampleAt >= 1000) {
+      didSample = true;
+      const prev = eta.samples[eta.samples.length - 1];
+      // If currency dropped significantly due to buying another upgrade, restart window cleanly
+      if (mode === "linear" && prev && cur.lt(prev.v.times(0.98))) {
+        eta.samples = [];
+        eta.smoothedSec = null;
+      }
+      const peakLog = (mode === "log" && prev) ? Math.max(prev.peakLog, curLog) : curLog;
+      eta.samples.push({ t: now, v: cur, logV: curLog, peakLog });
+      eta.lastSampleAt = now;
+      const cutoff = now - 90000;
+      while (eta.samples.length > 2 && eta.samples[0].t < cutoff) {
+        eta.samples.shift();
+      }
+    }
+
+    if (!didSample && eta.smoothedSec !== null) {
+      return eta.text;
+    }
+
+    const oldest = eta.samples[0];
+    const newest = eta.samples[eta.samples.length - 1];
+    const dtSec = oldest ? (newest.t - oldest.t) / 1000 : 0;
+
+    let rawEtaSec = null;
+    let rateLabel = "";
+
+    if (mode === "linear") {
+      let measuredRate = null;
+      if (dtSec >= 6) {
+        const diff = newest.v.minus(oldest.v);
+        if (diff.gt(0)) measuredRate = diff.dividedBy(dtSec);
+      }
+      let useRate = measuredRate;
+      let prelim = false;
+      if (!useRate && spec.fallbackRate && spec.fallbackRate.gt(0)) {
+        useRate = spec.fallbackRate;
+        prelim = true;
+      }
+      if (useRate && useRate.gt(0)) {
+        rawEtaSec = target.minus(cur).dividedBy(useRate).toNumber();
+        const perMin = useRate.times(60);
+        rateLabel = `${prelim ? "暫估 " : "均速 "}${safeFormat(perMin)} ${spec.unit}/分`;
+      }
+    } else {
+      if (dtSec >= 4) {
+        const dLog = newest.peakLog - oldest.peakLog;
+        if (dLog > 0.001) {
+          const logPerSec = dLog / dtSec;
+          rawEtaSec = (targetLog - newest.peakLog) / logPerSec;
+          rateLabel = `均速 +e${(logPerSec * 60).toFixed(1)}/分`;
+        }
+      }
+    }
+
+    if (rawEtaSec !== null && Number.isFinite(rawEtaSec) && rawEtaSec >= 0) {
+      eta.smoothedSec = eta.smoothedSec === null
+        ? rawEtaSec
+        : (eta.smoothedSec * 0.65 + rawEtaSec * 0.35);
+      eta.text = `${formatETADuration(eta.smoothedSec)}${rateLabel ? "（" + rateLabel + "）" : ""}`;
+    } else {
+      eta.text = dtSec < 6 ? "統計平均速率中…" : "等待數值成長…";
+    }
+    return eta.text;
+  }
+
   // ========== v2.3: Goal & Achievement Completion Logger ==========
   function normalizeGoalKey(goalText) {
     if (!goalText) return "";
@@ -3794,6 +4101,7 @@
           <div id="ad-auto-phase" style="font-weight:700;color:#fbbf24;">階段：待機中</div>
           <div id="ad-auto-detail" style="color:#cbd5e1;font-size:11px;margin-top:2px;word-break:break-word;">點擊「啟動開荒自動」開始</div>
           <div id="ad-auto-goal" style="color:#67e8f9;font-size:11px;font-weight:600;margin-top:5px;padding:4px 6px;background:rgba(14,116,144,0.22);border-left:2px solid #22d3ee;border-radius:3px;word-break:break-word;">🎯 下個目標：偵測中…</div>
+          <div id="ad-auto-eta" style="color:#a7f3d0;font-size:10.5px;margin-top:3px;padding:2px 6px;background:rgba(16,185,129,0.12);border-left:2px solid #10b981;border-radius:3px;word-break:break-word;">⏱ 預估完成：待機中</div>
           <div id="ad-auto-stats" style="color:#94a3b8;font-size:11px;margin-top:5px;border-top:1px solid #334155;padding-top:4px;"></div>
         </div>
         <div style="display:flex;flex-direction:column;gap:4px;font-size:11px;color:#cbd5e1;">
@@ -3903,6 +4211,7 @@
       phase: document.getElementById("ad-auto-phase"),
       detail: document.getElementById("ad-auto-detail"),
       goal: document.getElementById("ad-auto-goal"),
+      eta: document.getElementById("ad-auto-eta"),
       stats: document.getElementById("ad-auto-stats"),
       log: document.getElementById("ad-auto-log")
     };
@@ -3919,7 +4228,9 @@
     if (typeof window.player !== "undefined") {
       STATE.nextGoal = computeNextGoal();
       trackGoalAndAchievements(STATE.nextGoal);
+      const etaStr = updateGoalETA(STATE.nextGoal);
       if (uiRefs.goal) uiRefs.goal.textContent = `🎯 下個目標：${STATE.nextGoal}`;
+      if (uiRefs.eta) uiRefs.eta.textContent = `⏱ 預估完成：${etaStr}`;
       uiRefs.stats.textContent = `AM ${safeFormat(Currency.antimatter.value)} | IP ${safeFormat(Currency.infinityPoints.value)} | EP ${safeFormat(Currency.eternityPoints.value)} | TT ${totalTT()}`;
     }
     uiRefs.log.innerHTML = STATE.logs.map(l => `<div>${l}</div>`).join("");
@@ -3949,7 +4260,10 @@
     getTargetRaPet,
     maintainRa,
     getTargetAnnihilationGain,
-    maintainLaitela
+    maintainLaitela,
+    formatETADuration,
+    getGoalProgressSpec,
+    updateGoalETA
   };
 
   function getTickIntervalMs() {
