@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Antimatter Dimensions 開荒自動化 (首次現實前)
 // @namespace    https://ivark.github.io/AntimatterDimensions/
-// @version      2.8.0
+// @version      2.8.1
 // @description  依攻略自動執行全流程 (10 AM → 首次現實 → 自動機協作+一鍵匯入Ninja/符文過濾器/古文字/黑洞 → Cel-1~Cel-6 全自動化 → Cel-7 佩勒 66 組研究樹 → 終局)
 // @author       x11335252
 // @homepageURL  https://github.com/x11335252/antimatter-dimensions-tw-userscripts
@@ -79,6 +79,10 @@
     lastC2BuyAt: 0,
     s3PeakIPmin: new Decimal(0),
     s3LastPeakAt: 0,
+    s3LastGal: 0,
+    s3LastGalAt: 0,
+    s3LastDB: 0,
+    s3LastDBAt: 0,
     automatorCoop: true,
     coopScriptName: "",
     lastCoopSwitchAt: 0,
@@ -747,7 +751,7 @@
       });
       affordable[0].purchase();
     }
-    if (BreakInfinityUpgrade.slowestChallengeMult.isBought && BreakInfinityUpgrade.ipGen.canBeBought && Currency.infinityPoints.value.times(0.5).gte(BreakInfinityUpgrade.ipGen.cost) && canSpendAfterReserve(BreakInfinityUpgrade.ipGen.cost)) {
+    if (InfinityDimension(1).isUnlocked && BreakInfinityUpgrade.slowestChallengeMult.isBought && BreakInfinityUpgrade.ipGen.canBeBought && Currency.infinityPoints.value.times(0.5).gte(BreakInfinityUpgrade.ipGen.cost) && canSpendAfterReserve(BreakInfinityUpgrade.ipGen.cost)) {
       BreakInfinityUpgrade.ipGen.purchase();
     }
 
@@ -790,7 +794,7 @@
         Autobuyer.galaxy.limitGalaxies = false;
       }
       // Always keep the game's own Big Crunch autobuyer OFF in Stage 3
-      // (our script manages peak IP/min crunching with 4s hysteresis, and skips during long pushes).
+      // (our script manages galaxy-aware peak IP/min crunching, and skips during long pushes).
       if (Autobuyer.bigCrunch.isUnlocked) {
         Autobuyer.bigCrunch.isActive = false;
       }
@@ -825,10 +829,18 @@
     if (Sacrifice.canSacrifice && Sacrifice.nextBoost.gte(2)) sacrificeReset();
     maxAll();
 
-    // Peak IP/min Crunch logic (with hysteresis so Galaxy ramps don't trigger premature crunches)
+    // Galaxy/DimBoost-aware Peak IP/min Crunch logic (fast peak turnaround, never interrupts fresh Galaxy/DB recovery)
     const tInf = Time.thisInfinityRealTime.totalSeconds;
     const nowMs = Date.now();
-    if (tInf < 1 || !Player.canCrunch) {
+    if (player.galaxies !== STATE.s3LastGal) {
+      STATE.s3LastGal = player.galaxies;
+      STATE.s3LastGalAt = nowMs;
+    }
+    if (DimBoost.purchasedBoosts !== STATE.s3LastDB) {
+      STATE.s3LastDB = DimBoost.purchasedBoosts;
+      STATE.s3LastDBAt = nowMs;
+    }
+    if (tInf < 0.8 || !Player.canCrunch) {
       STATE.s3PeakIPmin = new Decimal(0);
       STATE.s3LastPeakAt = nowMs;
     } else if (!longPush) {
@@ -842,12 +854,18 @@
         .filter(u => u && !u.isBought && !u.isCapped)
         .sort((a, b) => Decimal.cmp(a.cost, b.cost))[0];
       const nextGoal = nextUpg ? nextUpg.cost : 5e11;
-      const pastPeak = tInf >= 5 && STATE.s3PeakIPmin.gt(0) && curIPmin.lt(STATE.s3PeakIPmin.times(0.85)) && (nowMs - STATE.s3LastPeakAt >= 4000);
+      const galSettled = (nowMs - STATE.s3LastGalAt) >= 1200;
+      const dbSettled = !allowManualDB || (nowMs - STATE.s3LastDBAt) >= 1200;
+      const pastPeak = tInf >= 2.0 && galSettled && dbSettled && STATE.s3PeakIPmin.gt(0) && curIPmin.lt(STATE.s3PeakIPmin.times(0.95)) && (nowMs - STATE.s3LastPeakAt >= 600);
       const galaxyReady = Galaxy.canBeBought && Galaxy.requirement.isSatisfied;
       if (!galaxyReady && (gained.gte(nextGoal) || pastPeak)) {
         STATE.s3PeakIPmin = new Decimal(0);
         STATE.s3LastPeakAt = nowMs;
         bigCrunchResetRequest(true);
+        STATE.s3LastGal = player.galaxies;
+        STATE.s3LastGalAt = nowMs;
+        STATE.s3LastDB = DimBoost.purchasedBoosts;
+        STATE.s3LastDBAt = nowMs;
       }
     }
   }
@@ -3524,6 +3542,13 @@
         ].find(([, u]) => !u.isBought);
         if (preID1BIU) return `購買 ${preID1BIU[0]}（需 ${safeFormat(preID1BIU[1].cost)} IP）`;
         if (!InfinityDimension(1).isUnlocked) {
+          if (!BreakInfinityUpgrade.dimCostMult.isCapped && Decimal.lt(BreakInfinityUpgrade.dimCostMult.cost, 1e8)) {
+            return `購買 BIU42 (維度成本倍率)（需 ${safeFormat(BreakInfinityUpgrade.dimCostMult.cost)} IP）`;
+          }
+          if (!BreakInfinityUpgrade.tickspeedCostMult.isCapped && Decimal.lt(BreakInfinityUpgrade.tickspeedCostMult.cost, 1e8)) {
+            const curDec = Math.round(Number(Player.tickSpeedMultDecrease) || 10);
+            return `購買 BIU41 (時間速度成本 ${curDec}x→${curDec - 1}x)（需 ${safeFormat(BreakInfinityUpgrade.tickspeedCostMult.cost)} IP）`;
+          }
           if (Currency.infinityPoints.lt(1e8)) {
             return `存至 1.00e8 IP 準備解鎖 ID1（目前 ${safeFormat(Currency.infinityPoints.value)} IP）`;
           }
