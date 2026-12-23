@@ -1,0 +1,3508 @@
+// ==UserScript==
+// @name         Antimatter Dimensions 開荒自動化 (首次現實前)
+// @namespace    https://ivark.github.io/AntimatterDimensions/
+// @version      2.6.0
+// @description  依攻略自動執行全流程 (10 AM → 首次現實 → 自動機協作/符文過濾器/古文字/技能樹/黑洞 → Cel-1~Cel-6 → Cel-7 佩勒 66 組研究樹 → 終局)
+// @author       x11335252
+// @homepageURL  https://github.com/x11335252/antimatter-dimensions-tw-userscripts
+// @downloadURL  https://raw.githubusercontent.com/x11335252/antimatter-dimensions-tw-userscripts/main/antimatter-dimensions-auto.user.js
+// @updateURL    https://raw.githubusercontent.com/x11335252/antimatter-dimensions-tw-userscripts/main/antimatter-dimensions-auto.user.js
+// @match        https://ivark.github.io/AntimatterDimensions/*
+// @grant        none
+// @run-at       document-idle
+// ==/UserScript==
+
+(function () {
+  "use strict";
+
+  const EC_PLAN = [{"label":"EC1×1","type":"EC","ecId":1,"comp":1,"tt":130,"tree":"11,22,32,42,51,61,72,82,92,102,111,121,131,141,151,161,171|1"},{"label":"EC2×1","type":"EC","ecId":2,"comp":1,"tt":135,"tree":"11,22,32,42,51,61,73,83,93,103,111,121,131,141,151,161,171|2"},{"label":"EC1×2","type":"EC","ecId":1,"comp":2,"tt":140,"tree":"11,21,22,32,42,51,61,72,82,92,102,111,121,131,141,151,161,162,171|1"},{"label":"EC3×1","type":"EC","ecId":3,"comp":1,"tt":140,"tree":"11,22,32,42,51,61,71,81,91,101,111,122,132,142,151,161,162,171|3"},{"label":"EC4×1","type":"EC","ecId":4,"comp":1,"tt":142,"tree":"11,22,32,33,42,51,61,73,83,93,103,111,123,133,143|4"},{"label":"EC5×1","type":"EC","ecId":5,"comp":1,"tt":147,"tree":"11,21,22,32,42,51|5"},{"label":"EC1×3","type":"EC","ecId":1,"comp":3,"tt":147,"tree":"11,21,22,32,33,42,51,61,62,72,82,92,102,111,121,131,141,151,161,162,171|1"},{"label":"EC3×2","type":"EC","ecId":3,"comp":2,"tt":155,"tree":"11,21,22,31,32,33,41,42,51,61,62,71,81,91,101,111,121,131,141,151,161,162,171|3"},{"label":"EC2×2","type":"EC","ecId":2,"comp":2,"tt":157,"tree":"11,21,22,31,32,33,41,42,51,61,62,73,83,93,103,111,121,131,141,151,161,162,171|2"},{"label":"EC6×1","type":"EC","ecId":6,"comp":1,"tt":160,"tree":"11,22,32,33,42,51,61,62,72,82,92,102,111,121,131,141|6"},{"label":"EC1×4","type":"EC","ecId":1,"comp":4,"tt":163,"tree":"11,21,22,31,32,33,41,42,51,61,62,72,82,92,102,111,121,131,141,151,161,162,171|1"},{"label":"EC3×3","type":"EC","ecId":3,"comp":3,"tt":163,"tree":"11,21,22,31,32,33,41,42,51,61,62,72,82,92,102,111,121,131,141,151,161,162,171|3"},{"label":"EC7×1","type":"EC","ecId":7,"comp":1,"tt":166,"tree":"11,21,22,32,42,51,61,62,71,81,91,101,111|7"},{"label":"EC4×2","type":"EC","ecId":4,"comp":2,"tt":170,"tree":"11,22,32,42,51,61,73,83,93,103,111,123,133,143,151,162,171|4"},{"label":"EC4×3","type":"EC","ecId":4,"comp":3,"tt":175,"tree":"11,22,32,33,42,51,61,62,73,83,93,103,111,123,133,143,151,162,171|4"},{"label":"EC6×2","type":"EC","ecId":6,"comp":2,"tt":176,"tree":"11,21,22,32,42,51,61,62,72,82,92,102,111,121,131,141,151,162|6"},{"label":"EC1×5","type":"EC","ecId":1,"comp":5,"tt":176,"tree":"11,21,22,31,32,33,41,42,51,61,62,72,82,92,102,111,121,131,141,151,161,162,171|1"},{"label":"EC5×2","type":"EC","ecId":5,"comp":2,"tt":182,"tree":"11,22,32,42,51,61,72,82,92,102,111|5"},{"label":"EC2×3","type":"EC","ecId":2,"comp":3,"tt":182,"tree":"11,21,22,31,32,33,41,42,51,61,62,73,83,93,103,111,121,131,141,151,161,162,171|2"},{"label":"EC3×4","type":"EC","ecId":3,"comp":4,"tt":182,"tree":"11,21,22,31,32,33,41,42,51,61,62,72,82,92,102,111,121,131,141,151,161,162,171|3"},{"label":"EC7×2","type":"EC","ecId":7,"comp":2,"tt":193,"tree":"11,21,22,31,32,33,41,42,51,61,62,71,81,91,101,111,121,131,141|7"},{"label":"EC5×3","type":"EC","ecId":5,"comp":3,"tt":200,"tree":"11,22,32,42,51,61,72,82,92,102,111,121,131,141|5"},{"label":"*推進／過渡樹*","type":"PUSH","ecId":0,"comp":0,"tt":0,"tree":"11,21,22,31,32,33,41,42,51,61,62,73,83,93,103,111,123|0"},{"label":"EC8×1","type":"EC","ecId":8,"comp":1,"tt":200,"tree":"11,22,32,42,51,61,73,83,93,103,111,123,133,143,151,162|8"},{"label":"EC3×5","type":"EC","ecId":3,"comp":5,"tt":200,"tree":"11,21,22,31,32,33,41,42,51,61,62,72,82,92,102,111,121,131,141,151,161,162,171|3"},{"label":"EC6×3","type":"EC","ecId":6,"comp":3,"tt":200,"tree":"11,21,22,32,33,42,51,61,62,72,82,92,102,111,121,131,141,151,161,162,171|6"},{"label":"EC2×4","type":"EC","ecId":2,"comp":4,"tt":200,"tree":"11,21,22,31,32,33,41,42,51,61,62,73,83,93,103,111,121,131,141,151,161,162,171|2"},{"label":"EC5×4","type":"EC","ecId":5,"comp":4,"tt":215,"tree":"11,21,22,32,42,51,61,62,72,82,92,102,111,121,131,141,151|5"},{"label":"EC7×3","type":"EC","ecId":7,"comp":3,"tt":215,"tree":"11,21,22,31,32,33,41,42,51,61,62,71,81,91,101,111,121,131,141,151,161,162|7"},{"label":"EC2×5","type":"EC","ecId":2,"comp":5,"tt":240,"tree":"11,21,22,31,32,33,41,42,51,61,62,73,83,93,103,111,121,131,141,151,161,162,171|2"},{"label":"EC5×5","type":"EC","ecId":5,"comp":5,"tt":245,"tree":"11,21,22,32,33,42,51,61,62,72,82,92,102,111,121,131,141,151,161,162,171|5"},{"label":"EC4×4","type":"EC","ecId":4,"comp":4,"tt":245,"tree":"11,21,22,31,32,33,41,42,51,61,62,73,83,93,103,111,123,133,143,151,161,162,171|4"},{"label":"EC6×4","type":"EC","ecId":6,"comp":4,"tt":264,"tree":"11,21,22,31,32,33,41,42,51,61,62,72,82,92,102,111,121,131,141,151,161,162,171|6"},{"label":"EC7×4","type":"EC","ecId":7,"comp":4,"tt":264,"tree":"11,21,22,31,32,33,41,42,51,61,62,71,81,91,101,111,121,131,141,151,161,162,171|7"},{"label":"EC8×2","type":"EC","ecId":8,"comp":2,"tt":310,"tree":"11,21,22,31,32,33,41,42,51,61,62,73,83,93,103,111,123,133,143,151,161,162,171|8"},{"label":"EC6×5","type":"EC","ecId":6,"comp":5,"tt":320,"tree":"11,21,22,31,32,33,41,42,51,61,62,72,82,92,102,111,121,131,141,151,161,162,171|6"},{"label":"EC4×5","type":"EC","ecId":4,"comp":5,"tt":370,"tree":"11,22,32,42,51,61,73,83,93,103,111,123,133,143,151,162,171,181|4"},{"label":"EC8×3","type":"EC","ecId":8,"comp":3,"tt":450,"tree":"11,21,22,31,32,33,41,42,51,61,62,73,83,93,103,111,123,133,143,151,161,162,171,181|8"},{"label":"EC9×1","type":"EC","ecId":9,"comp":1,"tt":522,"tree":"11,22,32,42,51,61,73,83,93,103,111,121,131,141,151,161,162,171|9"},{"label":"EC9×2","type":"EC","ecId":9,"comp":2,"tt":575,"tree":"11,21,22,31,32,33,41,42,51,61,62,73,83,93,103,111,121,131,141,151,161,162,171|9"},{"label":"EC8×4","type":"EC","ecId":8,"comp":4,"tt":600,"tree":"11,21,22,31,32,33,42,51,61,62,73,83,93,103,111,123,133,143,151,161,162,171,181|8"},{"label":"EC9×3","type":"EC","ecId":9,"comp":3,"tt":660,"tree":"11,21,22,31,32,33,41,42,51,61,62,73,83,93,103,111,121,131,141,151,161,162,171|9"},{"label":"EC9×4","type":"EC","ecId":9,"comp":4,"tt":760,"tree":"11,21,22,31,32,33,41,42,51,61,62,73,83,93,103,111,121,131,141,151,161,162,171,181|9"},{"label":"EC8×5","type":"EC","ecId":8,"comp":5,"tt":825,"tree":"11,21,22,31,32,33,41,42,51,61,62,73,83,93,103,111,123,133,143,151,161,162,171,181|8"},{"label":"EC9×5","type":"EC","ecId":9,"comp":5,"tt":830,"tree":"11,21,22,31,32,33,41,42,51,61,62,73,83,93,103,111,121,131,141,151,161,162,171,181|9"},{"label":"EC10×1","type":"EC","ecId":10,"comp":1,"tt":858,"tree":"11,21,22,31,32,33,41,42,51,61,62,71,81,91,101,111,121,131,141,151,161,171,181|10"},{"label":"EC7×5","type":"EC","ecId":7,"comp":5,"tt":858,"tree":"11,21,22,31,32,33,41,42,51,61,62,71,81,91,101,111,121,131,141,151,161,162,171,181,193,214|7"},{"label":"*推進／過渡樹*","type":"PUSH","ecId":0,"comp":0,"tt":0,"tree":"11,21,22,31,32,33,41,42,51,61,62,73,83,93,103,111,121,131,141,151,161,162,171,181,191,212,211|0"},{"label":"*推進／過渡樹*","type":"PUSH","ecId":0,"comp":0,"tt":0,"tree":"11,21,22,31,32,33,41,42,51,61,62,73,83,93,103,111,121,131,141,151,161,162,171,181,191,193,212,214,211,213|0"},{"label":"EC10×2","type":"EC","ecId":10,"comp":2,"tt":1820,"tree":"11,21,22,31,32,33,41,42,51,61,62,71,81,91,101,111,121,131,141,151,161,171,181,191,193,211,214|10"},{"label":"EC10×3","type":"EC","ecId":10,"comp":3,"tt":2050,"tree":"11,21,22,31,32,33,41,42,51,61,62,71,81,91,101,111,121,131,141,151,161,171,181,192,193,214|10"},{"label":"*推進／過渡樹*","type":"PUSH","ecId":0,"comp":0,"tt":0,"tree":"11,21,22,31,32,33,41,42,51,61,62,73,83,93,103,111,121,131,141,151,161,162,171,181,193,214,228,234|0"},{"label":"*推進／過渡樹*","type":"PUSH","ecId":0,"comp":0,"tt":0,"tree":"11,21,22,31,32,33,41,42,51,61,62,73,83,93,103,111,121,131,141,151,161,162,171,181,191,212,223,232,211,193,214,213|0"},{"label":"EC10×4","type":"EC","ecId":10,"comp":4,"tt":2740,"tree":"11,21,22,31,32,33,41,42,51,61,62,71,81,91,101,111,121,131,141,151,161,171,181,191,192,193,211,213,214|10"},{"label":"*推進／過渡樹*","type":"PUSH","ecId":0,"comp":0,"tt":0,"tree":"11,21,22,31,32,33,41,42,51,61,62,73,83,93,103,111,121,131,141,151,161,162,171,181,191,192,193,211,212,214,223,232|0"},{"label":"*推進／過渡樹*","type":"PUSH","ecId":0,"comp":0,"tt":0,"tree":"11,21,22,31,32,33,41,42,51,61,62,73,83,93,103,111,121,131,141,151,161,162,171,181,191,193,211,212,214,222,224,232|0"},{"label":"*推進／過渡樹*","type":"PUSH","ecId":0,"comp":0,"tt":0,"tree":"11,21,22,31,32,33,41,42,51,61,62,73,83,93,103,111,121,131,141,151,161,162,171,181,191,192,201,72,82,92,102,212,223,232,211,193,214,213|0"},{"label":"EC10×5","type":"EC","ecId":10,"comp":5,"tt":4135,"tree":"11,21,22,31,32,33,41,42,51,61,62,71,81,91,101,111,121,131,141,151,161,171,181,191,192,193,211,213,214,222,231|10"},{"label":"EC11×1","type":"EC","ecId":11,"comp":1,"tt":4870,"tree":"11,21,22,31,32,33,41,42,51,61,62,71,81,91,101,111,121,131,141,151,161,162,171,181,191,192,193,211,213,222,225,231,233|11"},{"label":"EC11×2","type":"EC","ecId":11,"comp":2,"tt":4870,"tree":"11,21,22,31,32,33,41,42,51,61,62,71,81,91,101,111,121,131,141,151,161,162,171,181,191,192,193,211,213,222,225,231,233|11"},{"label":"*推進／過渡樹*","type":"PUSH","ecId":0,"comp":0,"tt":0,"tree":"11,21,22,31,32,33,41,42,51,61,62,73,83,93,103,111,121,131,141,151,161,162,171,181,191,192,201,72,82,92,102,211,212,222,224,232,193,214,213,228,234,226|0"},{"label":"EC11×3","type":"EC","ecId":11,"comp":3,"tt":5950,"tree":"11,21,22,31,32,41,42,51,61,62,71,81,91,101,111,123,133,143,151,161,162,171,181,191,192,193,211,212,213,222,223,225,231,233|11"},{"label":"EC11×4","type":"EC","ecId":11,"comp":4,"tt":5950,"tree":"11,21,22,31,32,41,42,51,61,62,71,81,91,101,111,123,133,143,151,161,162,171,181,191,192,193,211,212,213,222,223,225,231,233|11"},{"label":"EC11×5","type":"EC","ecId":11,"comp":5,"tt":5950,"tree":"11,21,22,31,32,41,42,51,61,62,71,81,91,101,111,123,133,143,151,161,162,171,181,191,192,193,211,212,213,222,223,225,231,233|11"},{"label":"EC12×1","type":"EC","ecId":12,"comp":1,"tt":9800,"tree":"11,21,22,31,32,41,42,51,61,62,73,83,93,103,111,122,132,142,151,161,162,171,181,191,193,211,212,213,214,222,224,226,227,232,234|12"},{"label":"EC12×2","type":"EC","ecId":12,"comp":2,"tt":9800,"tree":"11,21,22,31,32,41,42,51,61,62,73,83,93,103,111,122,132,142,151,161,162,171,181,191,193,211,212,213,214,222,224,226,227,232,234|12"},{"label":"EC12×3","type":"EC","ecId":12,"comp":3,"tt":10750,"tree":"11,21,22,31,32,41,42,51,61,62,73,83,93,103,111,122,132,142,151,161,162,171,181,191,193,211,212,213,214,222,224,226,227,232,234|12"},{"label":"EC12×4","type":"EC","ecId":12,"comp":4,"tt":11200,"tree":"11,21,22,31,32,41,42,51,61,62,73,83,93,103,111,122,132,142,151,161,162,171,181,191,193,211,212,213,214,222,224,226,227,232,234|12"},{"label":"EC12×5","type":"EC","ecId":12,"comp":5,"tt":12350,"tree":"11,21,22,31,32,41,42,51,61,62,73,83,93,103,111,122,132,142,151,161,162,171,181,191,193,211,212,213,214,222,224,226,227,232,234|12"}];
+  const CEL7_EC_PLAN = [{"label":"EC3×1 🔴","type":"EC","ecId":3,"comp":1,"tt":143,"glyph":"infinity","tree":"11,21,22,32,42,51,61,71,81,91,101,111,123,133,143,151,161,162,171|3"},{"label":"EC2×1","type":"EC","ecId":2,"comp":1,"tt":145,"glyph":"infinity","tree":"11,21,22,32,42,51,61,73,83,93,103,111,123,133,143,151,161,162,171|2"},{"label":"EC1×1","type":"EC","ecId":1,"comp":1,"tt":145,"glyph":"infinity","tree":"11,21,22,32,42,51,61,71,81,91,101,111,123,133,143,151,161,162,171|1"},{"label":"EC6×1","type":"EC","ecId":6,"comp":1,"tt":147,"glyph":"infinity","tree":"11,21,22,32,42,51,61,71,81,91,101,111,121,131|6"},{"label":"EC3×2","type":"EC","ecId":3,"comp":2,"tt":150,"glyph":"infinity","tree":"11,21,22,32,42,51,61,71,81,91,101,111,123,133,143,151,161,162,171|3"},{"label":"EC2×2","type":"EC","ecId":2,"comp":2,"tt":150,"glyph":"infinity","tree":"11,21,22,32,42,51,61,73,83,93,103,111,123,133,143,151,161,162,171|2"},{"label":"EC5×1","type":"EC","ecId":5,"comp":1,"tt":154,"glyph":"infinity","tree":"11,21,22,32,42,51,61,71|5"},{"label":"EC4×1","type":"EC","ecId":4,"comp":1,"tt":158,"glyph":"infinity","tree":"11,21,22,32,42,51,61,73,83,93,103,111,123,133,143,151,161|4"},{"label":"EC6×2 🔴","type":"EC","ecId":6,"comp":2,"tt":181,"glyph":"infinity","tree":"11,21,22,32,42,51,61,71,81,91,101,111,121,131,141,151,161,171|6"},{"label":"EC1×2","type":"EC","ecId":1,"comp":2,"tt":181,"glyph":"infinity","tree":"11,21,22,32,42,51,61,71,81,91,101,111,123,133,143,151,161,162,171|1"},{"label":"EC3×3","type":"EC","ecId":3,"comp":3,"tt":181,"glyph":"infinity","tree":"11,21,22,32,42,51,61,71,81,91,101,111,123,133,143,151,161,162,171|3"},{"label":"EC2×3","type":"EC","ecId":2,"comp":3,"tt":181,"glyph":"infinity","tree":"11,21,22,32,42,51,61,73,83,93,103,111,123,133,143,151,161,162,171|2"},{"label":"EC4×2","type":"EC","ecId":4,"comp":2,"tt":181,"glyph":"infinity","tree":"11,21,22,32,42,51,61,73,83,93,103,111,123,133,143,151,161,171|4"},{"label":"EC5×2","type":"EC","ecId":5,"comp":2,"tt":181,"glyph":"infinity","tree":"11,21,22,32,42,51,61,71,81,91,101,111|5"},{"label":"EC7×1 🔴","type":"EC","ecId":7,"comp":1,"tt":181,"glyph":"infinity","tree":"11,21,22,32,42,51,61,71,81,91,101,111,123,133|7"},{"label":"EC2×4","type":"EC","ecId":2,"comp":4,"tt":191,"glyph":"infinity","tree":"11,21,22,32,42,51,61,73,83,93,103,111,123,133,143,151,161,162,171|2"},{"label":"EC3×4","type":"EC","ecId":3,"comp":4,"tt":191,"glyph":"infinity","tree":"11,21,22,32,42,51,61,71,81,91,101,111,123,133,143,151,161,162,171|3"},{"label":"EC1×3","type":"EC","ecId":1,"comp":3,"tt":191,"glyph":"infinity","tree":"11,21,22,32,42,51,61,71,81,91,101,111,123,133,143,151,161,162,171|1"},{"label":"EC5×3","type":"EC","ecId":5,"comp":3,"tt":192,"glyph":"infinity","tree":"11,21,22,32,42,51,61,71,81,91,101,111,123,133|5"},{"label":"EC6×3","type":"EC","ecId":6,"comp":3,"tt":192,"glyph":"infinity","tree":"11,21,22,32,42,51,61,71,81,91,101,111,121,131,141,151,161,162,171|6"},{"label":"EC4×3","type":"EC","ecId":4,"comp":3,"tt":192,"glyph":"infinity","tree":"11,21,22,32,42,51,61,73,83,93,103,111,123,133,143,151,161,162,171|4"},{"label":"EC3×5","type":"EC","ecId":3,"comp":5,"tt":192,"glyph":"infinity","tree":"11,21,22,32,42,51,61,71,81,91,101,111,123,133,143,151,161,162,171|3"},{"label":"EC2×5","type":"EC","ecId":2,"comp":5,"tt":206,"glyph":"infinity","tree":"11,21,22,32,42,51,61,73,83,93,103,111,123,133,143,151,161,162,171|2"},{"label":"EC8×1 🔴","type":"EC","ecId":8,"comp":1,"tt":218,"glyph":"infinity","tree":"11,21,22,32,42,51,61,73,83,93,103,111,123,133,143,151,161,171|8"},{"label":"EC5×4 🔴","type":"EC","ecId":5,"comp":4,"tt":226,"glyph":"infinity","tree":"11,21,22,32,42,51,61,71,81,91,101,111,123,133,143,151,161,171|5"},{"label":"EC1×4 🔴","type":"EC","ecId":1,"comp":4,"tt":226,"glyph":"infinity","tree":"11,21,22,32,42,51,61,71,81,91,101,111,123,133,143,151,161,162,171|1"},{"label":"EC6×4","type":"EC","ecId":6,"comp":4,"tt":226,"glyph":"infinity","tree":"11,21,22,32,42,51,61,71,81,91,101,111,121,131,141,151,161,162,171|6"},{"label":"EC7×2","type":"EC","ecId":7,"comp":2,"tt":230,"glyph":"infinity","tree":"11,21,22,32,42,51,61,71,81,91,101,111,123,133,143,151,161,162|7"},{"label":"EC4×4","type":"EC","ecId":4,"comp":4,"tt":250,"glyph":"infinity","tree":"11,21,22,32,42,51,61,73,83,93,103,111,123,133,143,151,161,162,171|4"},{"label":"EC5×5","type":"EC","ecId":5,"comp":5,"tt":250,"glyph":"infinity","tree":"11,21,22,32,42,51,61,71,81,91,101,111,123,133,143,151,161,162,171|5"},{"label":"EC1×5","type":"EC","ecId":1,"comp":5,"tt":250,"glyph":"infinity","tree":"11,21,22,32,42,51,61,71,81,91,101,111,123,133,143,151,161,162,171|1"},{"label":"EC6×5","type":"EC","ecId":6,"comp":5,"tt":250,"glyph":"infinity","tree":"11,21,22,32,42,51,61,71,81,91,101,111,121,131,141,151,161,162,171|6"},{"label":"EC7×3","type":"EC","ecId":7,"comp":3,"tt":250,"glyph":"infinity","tree":"11,21,22,32,42,51,61,71,81,91,101,111,123,133,143,151,161,162|7"},{"label":"EC8×2","type":"EC","ecId":8,"comp":2,"tt":310,"glyph":"infinity","tree":"11,21,22,32,42,51,61,73,83,93,103,111,123,133,143,151,161,162,171|8"},{"label":"EC8×3","type":"EC","ecId":8,"comp":3,"tt":310,"glyph":"infinity","tree":"11,21,22,32,42,51,61,73,83,93,103,111,123,133,143,151,161,162,171|8"},{"label":"EC4×5","type":"EC","ecId":4,"comp":5,"tt":366,"glyph":"infinity","tree":"11,21,22,32,42,51,61,71,81,91,101,111,123,133,143,151,161,171,181|4"},{"label":"EC8×4 🔴","type":"EC","ecId":8,"comp":4,"tt":390,"glyph":"infinity","tree":"11,21,22,32,42,51,61,73,83,93,103,111,123,133,143,151,161,162,171|8"},{"label":"EC8×5 🔴","type":"EC","ecId":8,"comp":5,"tt":460,"glyph":"infinity","tree":"11,21,22,32,42,51,61,73,83,93,103,111,123,133,143,151,161,162,171,181|8"},{"label":"EC9×1 🔴","type":"EC","ecId":9,"comp":1,"tt":511,"glyph":"time","tree":"11,21,22,32,42,51,61,71,81,91,101,111,123,133,143,151,161,171|9"},{"label":"EC9×2","type":"EC","ecId":9,"comp":2,"tt":530,"glyph":"time","tree":"11,21,22,32,42,51,61,73,83,93,103,111,123,133,143,151,161,162,171|9"},{"label":"EC7×4 🔴","type":"EC","ecId":7,"comp":4,"tt":530,"glyph":"infinity","tree":"11,21,22,32,42,51,61,71,81,91,101,111,123,133,143,151,161,162,171,181|7"},{"label":"EC9×3","type":"EC","ecId":9,"comp":3,"tt":580,"glyph":"time","tree":"11,21,22,32,42,51,61,73,83,93,103,111,123,133,143,151,161,162,171|9"},{"label":"EC7×5","type":"EC","ecId":7,"comp":5,"tt":580,"glyph":"infinity","tree":"11,21,22,32,42,51,61,71,81,91,101,111,123,133,143,151,161,162,171,181|7"},{"label":"EC9×4","type":"EC","ecId":9,"comp":4,"tt":750,"glyph":"time","tree":"11,21,22,32,42,51,61,73,83,93,103,111,123,133,143,151,161,162,171,181|9"},{"label":"EC9×5","type":"EC","ecId":9,"comp":5,"tt":750,"glyph":"time","tree":"11,21,22,32,42,51,61,73,83,93,103,111,123,133,143,151,161,162,171,181|9"},{"label":"EC10×1","type":"EC","ecId":10,"comp":1,"tt":860,"glyph":"power","tree":"11,21,22,31,32,42,51,61,71,81,91,101,111,123,133,143,151,161,162,171,181|10"},{"label":"*TT Push*","type":"PUSH","ecId":0,"comp":0,"tt":830,"glyph":"infinity","tree":"11,21,22,32,42,51,61,73,83,93,103,111,123,133,143,151,161,162,171,181,191,211,212|0"},{"label":"EC10×2","type":"EC","ecId":10,"comp":2,"tt":1290,"glyph":"power","tree":"11,21,22,31,32,42,51,61,71,81,91,101,111,123,133,143,151,161,162,171,181,193,214|10"},{"label":"*TT Push*","type":"PUSH","ecId":0,"comp":0,"tt":1400,"glyph":"infinity","tree":"11,21,22,32,42,51,61,73,83,93,103,111,123,133,143,151,161,162,171,181,191,211,212,193,214|0"},{"label":"*TT Push*","type":"PUSH","ecId":0,"comp":0,"tt":1730,"glyph":"infinity","tree":"11,21,22,32,42,51,61,73,83,93,103,111,123,133,143,151,161,162,171,181,191,211,222|0"},{"label":"EC10×3","type":"EC","ecId":10,"comp":3,"tt":1800,"glyph":"power","tree":"11,21,22,31,32,42,51,61,71,81,91,101,111,123,133,143,151,161,162,171,181,193,214|10"},{"label":"EC10×4","type":"EC","ecId":10,"comp":4,"tt":1800,"glyph":"power","tree":"11,21,22,31,32,42,51,61,71,81,91,101,111,123,133,143,151,161,162,171,181,193,214|10"},{"label":"EC10×5","type":"EC","ecId":10,"comp":5,"tt":2000,"glyph":"power","tree":"11,21,22,31,32,42,51,61,71,81,91,101,111,123,133,143,151,161,162,171,181,191,193,211,212,214|10"},{"label":"*TT Push*","type":"PUSH","ecId":0,"comp":0,"tt":2800,"glyph":"infinity","tree":"11,21,22,32,42,51,61,73,83,93,103,111,123,133,143,151,161,162,171,181,191,211,222,231,212,193,214|0"},{"label":"*TT Push*","type":"PUSH","ecId":0,"comp":0,"tt":5100,"glyph":"infinity","tree":"11,21,22,32,42,51,61,73,83,93,103,111,123,133,143,151,161,162,171,181,191,211,212,222,224,232,193,214,228,234|0"},{"label":"*TT Push*","type":"PUSH","ecId":0,"comp":0,"tt":7860,"glyph":"infinity","tree":"11,21,22,32,42,51,61,72,82,92,102,111,123,133,143,151,161,162,171,181,191,211,212,222,224,232,192,201,193,214,228,234,213,226,73,83,93,103|0"},{"label":"EC11×1","type":"EC","ecId":11,"comp":1,"tt":11000,"glyph":"power","tree":"11,21,22,32,42,51,61,71,81,91,101,111,123,133,143,151,161,162,171,181,191,192,193,201,211,212,213,214,222,223,226,228,232,234,73,83,93,103|11"},{"label":"EC12×1","type":"EC","ecId":12,"comp":1,"tt":11000,"glyph":"replication","tree":"11,21,22,32,42,51,61,72,82,92,102,111,123,133,143,151,161,162,171,181,191,192,193,201,211,212,213,214,222,224,225,228,232,234,73,83,93,103|12"},{"label":"EC11×2","type":"EC","ecId":11,"comp":2,"tt":12000,"glyph":"power","tree":"11,21,22,32,42,51,61,71,81,91,101,111,123,133,143,151,161,162,171,181,191,192,193,201,211,212,213,214,222,223,226,228,232,234,73,83,93,103|11"},{"label":"EC11×3","type":"EC","ecId":11,"comp":3,"tt":12000,"glyph":"power","tree":"11,21,22,32,42,51,61,71,81,91,101,111,123,133,143,151,161,162,171,181,191,192,193,201,211,212,213,214,222,223,226,228,232,234,73,83,93,103|11"},{"label":"EC12×2","type":"EC","ecId":12,"comp":2,"tt":12000,"glyph":"replication","tree":"11,21,22,32,42,51,61,72,82,92,102,111,123,133,143,151,161,162,171,181,191,192,193,201,211,212,213,214,222,224,225,228,232,234,73,83,93,103|12"},{"label":"EC11×4","type":"EC","ecId":11,"comp":4,"tt":12700,"glyph":"power","tree":"11,21,22,32,42,51,61,71,81,91,101,111,123,133,143,151,161,162,171,181,191,192,193,201,211,212,213,214,222,223,226,228,232,234,73,83,93,103|11"},{"label":"EC11×5","type":"EC","ecId":11,"comp":5,"tt":12700,"glyph":"power","tree":"11,21,22,32,42,51,61,71,81,91,101,111,123,133,143,151,161,162,171,181,191,192,193,201,211,212,213,214,222,223,226,228,232,234,73,83,93,103|11"},{"label":"EC12×3","type":"EC","ecId":12,"comp":3,"tt":12700,"glyph":"replication","tree":"11,21,22,32,42,51,61,72,82,92,102,111,123,133,143,151,161,162,171,181,191,192,193,201,211,212,213,214,222,224,225,228,232,234,73,83,93,103|12"},{"label":"EC12×4","type":"EC","ecId":12,"comp":4,"tt":12700,"glyph":"replication","tree":"11,21,22,32,42,51,61,72,82,92,102,111,123,133,143,151,161,162,171,181,191,192,193,201,211,212,213,214,222,224,225,228,232,234,73,83,93,103|12"},{"label":"EC12×5","type":"EC","ecId":12,"comp":5,"tt":14700,"glyph":"replication","tree":"11,21,22,32,42,51,61,72,82,92,102,111,123,133,143,151,161,162,171,181,191,192,193,201,211,212,213,214,222,224,225,228,232,234,73,83,93,103|12"}];
+  const ACH_NORMAL_NAMES = {"101":"八仙過海","102":"這一程長得像永恆。","103":"又一個不存在的成就","104":"那不算永恆","105":"無限時間","106":"蜂群","107":"你真的需要指南嗎？","108":"我們負擔得起 9","111":"喲老兄，聽說你喜歡無限…","112":"不想再來了","113":"長久的關係","114":"你是一個錯誤","115":"我希望我有 7 次永恆","116":"我真的需要無限嗎","117":"維度提升現在上架了！","118":"戰力超過 9000","11":"千里之行，始於足下","121":"你的無限點數可以達到無限嗎？","122":"你已經死了。","123":"再 5 次永恆後有更新","124":"永恆是新的無限","125":"就像後面的盛宴","126":"流行音樂","127":"但是我想要另一個重置層次…","128":"我該做什麼才能擺脫你","12":"100 個反物質很多了","131":"不道德的消費","132":"獨特的雪花","133":"反正我從不喜歡這無限的玩意","134":"什麼時候才夠？","135":"比馬鈴薯^286078 還快","136":"我已經告訴了你，時間是相對的","137":"你現在知道怎麼膨脹了！","138":"這樣做，我才能擺脫你。","13":"戰慄時空 3 確定發布了","141":"回歸現實","142":"這是怎麼運作的？","143":"唷老兄，聽說你喜歡換皮……","144":"這是個星際效應梗嗎？","145":"本末倒置","146":"生活技能","147":"現實大師","148":"皇家同花順","14":"惡靈四力：維度篇","151":"反正你真的 8 需要它","152":"你們還有更多的古文字嗎？","153":"更像是「反正不需要物質」","154":"I am speed","155":"成就 #15983","156":"大學輟學","157":"效果拔群！","158":"痾痾，你現在是，在洞裡面？","15":"5 維度的反物質拳擊","161":"「這裡不是你應該來的」","162":"重裝遊戲並重新加入伺服器","163":"其實，超簡單！幾乎沒有不方便！","164":"無限乘二","165":"完美平衡","166":"不錯不錯。","167":"斷層先生？抱歉，你不在名單上","168":"哇，我們已經過半了","16":"我們負擔不起 9","171":"諸神之悅","172":"《現實大奇航》","173":"再一個不存在的成就","174":"這東西你不是有兩個了嗎？","175":"第一位反歷史學家","176":"媽媽已經數到 3 了","177":"這一刻長得像天神","178":"世界毀滅者","17":"這跟運氣無關","181":"反物質維度．永恆","182":"再來一次","183":"似曾相……轟","184":"三振出局！","185":"四廿又七年前","186":"病態的沉迷","187":"膨脹時間的人","188":"結束了。","18":"差 90 度就是無限","21":"永無止境！","22":"假新聞！","23":"第九維度是一個謊言","24":"反物質啟示錄","25":"加足馬力","26":"你翻越了高牆","27":"雙倍星系","28":"白費力氣…","31":"我忘了削弱它","32":"眾神狂喜","33":"好多無限啊","34":"反正你也不需要它","35":"再睡啊！","36":"幽閉恐懼症","37":"真快！","38":"無神論者","41":"不需要 DLC","42":"快如閃電","43":"維度顛倒過來了…","44":"30 秒內完成","45":"比一顆馬鈴薯還快","46":"多重維度","47":"你才是挑戰者","48":"百戰百勝","51":"極限突破","52":"自動化時代","53":"絕對不值得","54":"還要更快！","55":"永遠也沒多久","56":"屍橫遍野","57":"眾神之禮","58":"一切都很好。","61":"強而有力","62":"哦，嘿…你還在這嗎？","63":"新的開始。","64":"100萬很多","65":"小菜一碟","66":"比一顆馬鈴薯的平方還快","67":"挑戰性無限大","68":"你這樣做只是為了成就，對吧？","71":"錯誤 909：找不到維度","72":"裝不下這些無限","73":"這個成就不存在","74":"不失去任何一秒","75":"新的維度？！","76":"一天一維度","77":"不死之身","78":"轉瞬之間","81":"遊戲設計是我的愛好","82":"反．無挑戰","83":"你可以達到 50 個星系？！","84":"我這裡還有一點","85":"你所有的無限點數都歸我們","86":"老兄你甚至會扭曲時間？","87":"200 萬次無限","88":"又是一個無限梗","91":"極速","92":"絕不停下！","93":"最大過載","94":"4.3333 分鐘的無限","95":"這安全嗎？","96":"時間是相對的","97":"像在樂高上跳來跳去一樣","98":"離無限 0 度"};
+  const ACH_SECRET_NAMES = {"11":"第一個總是免費的。","12":"第二個沒那麼免費。","13":"尊重要有代價。","14":"我也是。","15":"做一個翻滾！","16":"你享受痛苦嗎？","17":"搖勻的，不要攪勻的。","18":"你感覺幸運嗎？真的嗎小子？","21":"快去現實生活中研究吧。","22":"深度油炸","23":"專業風景師。","24":"真新聞。","25":"噓…這是個秘密。","26":"你是個失敗者。","27":"這遊戲不叫物質維度吧？","28":"好極了。","31":"你需要下載更多記憶體。","32":"少於或等於 %1$s。","33":"一個明智的金融決策。","34":"你知道這些是如何運作的，對吧？","35":"我們該告訴他有購買最大量嗎…","36":"在你離開的時候…什麼事情都沒有發生。","37":"你遵從了指示。","38":"物理學的理論學位。","41":"拍謝，我們這邊不招新人","42":"你這俗辣","43":"死亡合唱","44":"這下爽了沒？","45":"漏洞封殺","46":"未雨綢繆","47":"ALT+","48":"靠北工程師 2.0"};
+
+  const EARLY_ETERNITY_TREES = [
+    { minTT: 100, tree: "11,21,22,31,32,33,42,51,61,73,83,93,103,111,121,131,141,151,161,162,171|0" },
+    { minTT: 67,  tree: "11,22,32,42,51,61,73,83,93,103,111,121,131,141,151,161,171|0" },
+    { minTT: 54,  tree: "11,22,32,42,51,61,72,82,92,102,111,121,131|0" },
+    { minTT: 40,  tree: "11,22,32,42,51,61,71,81,91,101,111,122|0" },
+    { minTT: 22,  tree: "11,22,32,42,51,61,72,82,92,102|0" },
+    { minTT: 17,  tree: "11,22,32,42,51,61,71|0" },
+    { minTT: 11,  tree: "11,22,32,42,51,61|0" },
+    { minTT: 9,   tree: "11,22,32,42|0" },
+    { minTT: 0,   tree: "11,21,22,33|0" }
+  ];
+
+  const ETERNITY_FARM_TREE = "11,21,22,31,32,41,42,51,61,72,82,92,102,111,121,131,141,151,161,162,171|0";
+  const DILATION_TREE = "11,21,22,31,32,33,41,42,51,61,73,83,93,103,111,121,131,141,151,161,162,171,181,191,193,201,72,82,92,102,211,212,213,214,222,223,225,228,232,233|0";
+  const TD_PUSH_BASE = "11,21,22,31,32,33,41,42,51,61,62,73,83,93,103,111,121,131,141,151,161,162,171,181,191,193,201,72,82,92,102,211,212,213,214,222,224,226,228,232,234|0";
+
+  const STATE = {
+    running: false,
+    phase: "待機中",
+    detail: "點擊「啟動開荒自動」開始",
+    nextGoal: "待機中，按啟動後自動偵測",
+    logs: [],
+    lastLogKey: "",
+    autoDisableConfirm: true,
+    stopAtReality: true,
+    farmEternityTarget: 20000,
+    lastTreeTarget: "",
+    ncRegrindLevel: 0,
+    ncRegrindActive: false,
+    ncRegrindTriedLevel: 0,
+    ncRegrindTriedIds: new Set(),
+    ncRegrindStartAt: 0,
+    ncRegrindPass: 0,
+    ncRegrindPassStartWorst: Infinity,
+    icRegrindDone: false,
+    dilationPhase: "PUSH", // "DILATE" or "PUSH"
+    dilationPhaseStart: 0,
+    bestTPInDilation: new Decimal(0),
+    lastCrunchTime: 0,
+    ec8Configured: false,
+    activeAchTask: "",
+    achTaskStartedAt: 0,
+    autoRealityMinRM: 1,
+    lastGlyphEquipAt: 0,
+    pelleRiftIdx: 0,
+    lastArmageddonAt: 0,
+    autoLoadoutEnabled: true,
+    activeLoadout: "default",
+    lastNamelessPulseAt: 0,
+    achTrackerInit: false,
+    seenNormalAchs: new Set(),
+    seenSecretAchs: new Set(),
+    lastGoalKey: "",
+    bestGalaxies: 0,
+    lastEternitySig: "",
+    lastC2BuyAt: 0,
+    s3PeakIPmin: new Decimal(0),
+    s3LastPeakAt: 0,
+    automatorCoop: true,
+    coopScriptName: "",
+    lastCoopSwitchAt: 0,
+    autoGlyphFilter: true,
+    waitingForGlyphs: false,
+    lastFilterKey: "",
+    tickTimer: null
+  };
+
+  function logMsg(msg) {
+    if (msg === STATE.lastLogKey) return;
+    STATE.lastLogKey = msg;
+    const now = new Date();
+    const ts = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}:${String(now.getSeconds()).padStart(2, "0")}`;
+    const line = `[${ts}] ${msg}`;
+    STATE.logs.unshift(line);
+    try { console.log("[AD Auto]", line); } catch (_) {}
+    if (STATE.logs.length > 50) STATE.logs.length = 50;
+  }
+
+  function setPhase(phase, detail) {
+    const changed = STATE.phase !== phase;
+    STATE.phase = phase;
+    STATE.detail = detail;
+    if (changed) logMsg(`${phase}: ${detail}`);
+  }
+
+  function safeFormat(val) {
+    try {
+      if (typeof format === "function") return format(val, 2, 1);
+      return String(val);
+    } catch {
+      return String(val);
+    }
+  }
+
+  function totalTT() {
+    return Currency.timeTheorems.value.toNumber() + TimeTheorems.calculateTimeStudiesCost();
+  }
+
+  function allECsDone() {
+    for (let i = 1; i <= 12; i++) {
+      if (EternityChallenge(i).completions < 5) return false;
+    }
+    return true;
+  }
+
+  function disableConfirmations() {
+    if (!STATE.autoDisableConfirm || !window.player) return;
+    const c = player.options.confirmations;
+    c.sacrifice = false;
+    c.challenges = false;
+    c.exitChallenge = false;
+    c.eternity = false;
+    c.dilation = false;
+    c.bigCrunch = false;
+    c.replicantiGalaxy = false;
+    c.antimatterGalaxy = false;
+    c.dimensionBoost = false;
+    player.options.animations.bigCrunch = false;
+    player.options.animations.eternity = false;
+    player.options.animations.dilation = false;
+  }
+
+  function unlockSlowAutobuyers() {
+    for (const ab of Autobuyer.antimatterDimension.zeroIndexed) {
+      if (!ab.isUnlocked && ab.canUnlockSlowVersion) {
+        ab.purchase();
+      }
+    }
+    if (!Autobuyer.tickspeed.isUnlocked && Autobuyer.tickspeed.canUnlockSlowVersion) {
+      Autobuyer.tickspeed.purchase();
+    }
+  }
+
+  function configureAllAutobuyersActive(adActive = true, adMode = AUTOBUYER_MODE.BUY_10) {
+    player.auto.autobuyersOn = true;
+    player.auto.antimatterDims.isActive = adActive;
+    for (const ab of Autobuyer.antimatterDimension.zeroIndexed) {
+      if (!ab.isUnlocked && ab.canBeBought && Currency.antimatter.gte(ab.antimatterCost)) {
+        // Unlocked automatically on NC completion or milestone
+      }
+      if (ab.isUnlocked) {
+        ab.isActive = adActive;
+        ab.mode = adMode;
+      }
+    }
+    if (Autobuyer.tickspeed.isUnlocked) {
+      Autobuyer.tickspeed.isActive = true;
+      Autobuyer.tickspeed.mode = AUTOBUYER_MODE.BUY_MAX;
+    }
+  }
+
+  function upgradeCheapAutobuyers(maxFraction = 0.05) {
+    const budget = Currency.infinityPoints.value.times(maxFraction);
+    const list = [
+      ...Autobuyer.antimatterDimension.zeroIndexed,
+      Autobuyer.tickspeed,
+      Autobuyer.dimboost,
+      Autobuyer.galaxy,
+      Autobuyer.bigCrunch
+    ];
+    for (const ab of list) {
+      if (!ab || !ab.isUnlocked) continue;
+      if (!ab.hasMaxedInterval && budget.gte(ab.cost)) {
+        ab.upgradeInterval(false);
+      }
+      if (typeof ab.upgradeBulk === "function" && !ab.hasMaxedBulk && ab.cost !== undefined && budget.gte(ab.cost)) {
+        ab.upgradeBulk();
+      }
+    }
+  }
+
+  function buyDimensionsSmart(reverse = false) {
+    if (reverse) {
+      for (let t = 8; t >= 1; t--) {
+        if (!buyManyDimension(t)) buyOneDimension(t);
+      }
+      buyMaxTickSpeed();
+      return;
+    }
+    // Just hold Max All; only bootstrap 1x AD1 if completely stuck at <100 AM with 0 AD1 after reset
+    if (AntimatterDimension(1).bought === 0 && Currency.antimatter.lt(100) && AntimatterDimension(1).isAffordable) {
+      buyOneDimension(1);
+    }
+    maxAll();
+  }
+
+  // ========== PHASE 1: Pre-Infinity (10 AM -> 1.8e308 AM) ==========
+  function runPreInfinity() {
+    setPhase("階段 1：首次無限", `AM ${safeFormat(Currency.antimatter.value)} / 星系 ${player.galaxies} / 提升 ${DimBoost.purchasedBoosts}`);
+    if (Player.canCrunch) {
+      bigCrunchResetRequest(true);
+      return;
+    }
+
+    // In pre-infinity, buy Galaxy whenever possible
+    if (Galaxy.canBeBought && Galaxy.requirement.isSatisfied) {
+      requestGalaxyReset(false);
+      return;
+    }
+
+    // Sacrifice at >= 2x (skip on galaxy 0 if r38 not yet unlocked, so we earn r38 naturally!)
+    const holdForR38 = !Achievement(38).isUnlocked && player.galaxies === 0 && DimBoost.purchasedBoosts >= 6;
+    if (!holdForR38 && Sacrifice.canSacrifice) {
+      const threshold = Currency.antimatter.exponent >= 295 ? 5 : 2;
+      if (Sacrifice.nextBoost.gte(threshold)) {
+        sacrificeReset();
+      }
+    }
+
+    // DimBoost logic matching guide 1.1 - 1.3:
+    // At 0 galaxies: stop at 8 DimBoosts to reach 80 AD8 for Galaxy 1
+    // At 1 galaxy: stop at 13 DimBoosts to reach 140 AD8 for Galaxy 2
+    const boosts = DimBoost.purchasedBoosts;
+    const allowBoost =
+      (player.galaxies === 0 && boosts < 8) ||
+      (player.galaxies === 1 && boosts < 13) ||
+      (player.galaxies >= 2);
+    if (allowBoost && DimBoost.canBeBought && DimBoost.requirement.isSatisfied) {
+      requestDimensionBoost(false);
+      return;
+    }
+
+    buyDimensionsSmart(false);
+  }
+
+  // ========== PHASE 2: First Infinity -> Break Infinity ==========
+  function runFirstInfinityToBreak() {
+    // Strictly follow guide Ch. 2.1 - 2.2 order:
+    // 11 -> 12 -> 21 -> 22 -> 31 -> 32 -> 41 -> 42 -> 13 -> 23 -> 33 -> 14 -> 24 -> 43 -> 34 -> 44
+    const iuOrder = [
+      InfinityUpgrade.totalTimeMult,       // 11 (1 IP)
+      InfinityUpgrade.buy10Mult,           // 12 (1 IP)
+      InfinityUpgrade.dim18mult,           // 21 (1 IP)
+      InfinityUpgrade.dim27mult,           // 22 (1 IP)
+      InfinityUpgrade.dim36mult,           // 31 (1 IP)
+      InfinityUpgrade.dim45mult,           // 32 (1 IP)
+      InfinityUpgrade.resetBoost,          // 41 (1 IP)
+      InfinityUpgrade.galaxyBoost,         // 42 (2 IP)
+      InfinityUpgrade.thisInfinityTimeMult,// 13 (3 IP)
+      InfinityUpgrade.unspentIPMult,       // 23 (5 IP)
+      InfinityUpgrade.dimboostMult,        // 33 (7 IP)
+      InfinityUpgrade.skipReset1,          // 14 (20 IP)
+      InfinityUpgrade.skipReset2,          // 24 (40 IP)
+      InfinityUpgrade.ipGen,               // 43 (10 IP)
+      InfinityUpgrade.skipReset3,          // 34 (80 IP)
+      InfinityUpgrade.skipResetGalaxy      // 44 (300 IP)
+    ];
+
+    // Strict sequential buying: wait for the next unbought upgrade in guide order!
+    for (const iu of iuOrder) {
+      if (iu.isBought) continue;
+      if (iu.canBeBought) {
+        iu.purchase();
+      } else {
+        break;
+      }
+    }
+    if (InfinityUpgrade.ipMult.purchaseCount < 4 && InfinityUpgrade.ipMult.canBeBought) {
+      InfinityUpgrade.ipMult.purchase(1);
+    }
+    if (!InfinityUpgrade.ipOffline.isBought && InfinityUpgrade.ipOffline.canBeBought && InfinityUpgrade.skipResetGalaxy.isBought) {
+      InfinityUpgrade.ipOffline.purchase();
+    }
+
+    // Upgrade Big Crunch autobuyer interval when skipResetGalaxy & ipMult(4) are done
+    if (InfinityUpgrade.skipResetGalaxy.isBought && InfinityUpgrade.ipMult.purchaseCount >= 4) {
+      if (!Autobuyer.bigCrunch.hasMaxedInterval && Currency.infinityPoints.gte(Autobuyer.bigCrunch.cost)) {
+        Autobuyer.bigCrunch.upgradeInterval(false);
+      }
+      if (Autobuyer.bigCrunch.hasMaxedInterval && !InfinityChallenge.isRunning) {
+        if (NormalChallenge.isRunning) NormalChallenge.current.exit();
+        breakInfinity();
+        return;
+      }
+    }
+
+    // Challenge management before Break Infinity:
+    // 1. Use C8 after IU11 (totalTimeMult) until IU42 (galaxyBoost) is bought
+    if (InfinityUpgrade.totalTimeMult.isBought && !InfinityUpgrade.galaxyBoost.isBought) {
+      if (!NormalChallenge(8).isRunning && NormalChallenge(8).isUnlocked) {
+        NormalChallenge(8).start();
+        return;
+      }
+    } else if (NormalChallenge(8).isRunning && InfinityUpgrade.galaxyBoost.isBought) {
+      NormalChallenge(8).exit();
+      return;
+    }
+
+    // 2. Complete C11 after IU33 (dimboostMult)
+    if (InfinityUpgrade.dimboostMult.isBought && !NormalChallenge(11).isCompleted && NormalChallenge(11).isUnlocked && !NormalChallenge(11).isRunning) {
+      NormalChallenge(11).start();
+      return;
+    }
+
+    // 3. Complete C12 after ipMult >= 4
+    if (InfinityUpgrade.ipMult.purchaseCount >= 4 && !NormalChallenge(12).isCompleted && NormalChallenge(12).isUnlocked && !NormalChallenge(12).isRunning) {
+      NormalChallenge(12).start();
+      return;
+    }
+
+    setPhase("階段 2：無限升級與打破無限", `IP ${safeFormat(Currency.infinityPoints.value)} | 挑戰 ${NormalChallenge.current ? "C" + NormalChallenge.current.id : "正常"}`);
+
+    if (Player.canCrunch) {
+      bigCrunchResetRequest(true);
+      return;
+    }
+
+    if (NormalChallenge(8).isRunning) {
+      if (Sacrifice.canSacrifice && Sacrifice.nextBoost.gte(5)) sacrificeReset();
+      if (DimBoost.canBeBought && DimBoost.requirement.isSatisfied) requestDimensionBoost(false);
+      buyDimensionsSmart(false);
+      return;
+    }
+
+    // Stage 2 acceleration per guide Ch. 2.2:
+    // - After IU42 (exit C8): limit to 1 Galaxy & 8 DimBoosts
+    // - After IU44 (300 IP, starts with 4 boosts + 1 galaxy): 0 extra boosts/galaxies for <1.5s crunches!
+    const targetGalaxies = 1;
+    const targetBoosts = InfinityUpgrade.skipResetGalaxy.isBought ? 4 : 8;
+    if (Autobuyer.galaxy.isUnlocked) {
+      Autobuyer.galaxy.isActive = true;
+      Autobuyer.galaxy.limitGalaxies = true;
+      Autobuyer.galaxy.maxGalaxies = targetGalaxies;
+    }
+    if (Autobuyer.dimboost.isUnlocked) {
+      Autobuyer.dimboost.isActive = !InfinityUpgrade.skipResetGalaxy.isBought;
+      Autobuyer.dimboost.limitDimBoosts = true;
+      Autobuyer.dimboost.maxDimBoosts = targetBoosts;
+    }
+
+    if (Galaxy.canBeBought && Galaxy.requirement.isSatisfied && player.galaxies < targetGalaxies) {
+      requestGalaxyReset(false);
+      return;
+    }
+    if (Sacrifice.canSacrifice && Sacrifice.nextBoost.gte(2)) sacrificeReset();
+    if (DimBoost.canBeBought && DimBoost.requirement.isSatisfied && DimBoost.purchasedBoosts < targetBoosts) {
+      requestDimensionBoost(false);
+      return;
+    }
+    buyDimensionsSmart(false);
+  }
+
+  // ========== Helper: Run Normal Challenges (C2..C12) & Time Grind ==========
+  function getNextIncompleteNC() {
+    const order = [8, 3, 4, 5, 7, 6, 11, 10, 12, 2, 9];
+    for (const id of order) {
+      if (NormalChallenge(id).isUnlocked && !NormalChallenge(id).isCompleted) return id;
+    }
+    return 0;
+  }
+
+  function handleActiveNormalChallenge(fastRegrind = false) {
+    const nc = NormalChallenge.current;
+    if (!nc) return false;
+    setPhase("普通挑戰", `正在執行 C${nc.id}${fastRegrind ? " (刷時間)" : ""}`);
+
+    if (Player.canCrunch) {
+      bigCrunchResetRequest(true);
+      return true;
+    }
+
+    if (nc.id === 9) {
+      // C9 strict user strategy + ALL-dimension collision guard + deadlock breaker:
+      // 1. Disable ALL AD1-8 & Tickspeed autobuyers so we control every purchase.
+      // 2. All comparisons use SINGLE-unit cost (.cost / .cost.e), NOT costUntil10.
+      // 3. Step 1: Buy highest unlocked tier (e.g. 8) in sets of 10 until unaffordable.
+      // 4. Step 2: From highestTier - 1 down to 1, buy-10 only if:
+      //    - nextDimCost(d) < AD(t+1).cost (user rule)
+      //    - nextDimCost(d).e does NOT equal ANY other available AD.cost.e or Tickspeed.cost.e
+      //    - d.cost.e does NOT equal Tickspeed.cost.e (never bump Tickspeed)
+      // 5. Step 3: Buy Tickspeed only while Tickspeed.cost < AD1.cost AND nextTickspeedCost() < AD1.cost
+      //    AND Tickspeed.cost.e does not equal any AD.cost.e.
+      // 6. Step 4 (anti-deadlock): if nothing bought yet (e.g. existing ties from resets),
+      //    buy the highest-tier affordable AD(t) that won't bump Tickspeed so C9 never freezes.
+      player.auto.antimatterDims.isActive = false;
+      for (let i = 0; i < 8; i++) Autobuyer.antimatterDimension.zeroIndexed[i].isActive = false;
+      Autobuyer.tickspeed.isActive = false;
+      if (fastRegrind) {
+        const ipExp = Currency.infinityPoints.exponent;
+        if (Autobuyer.bigCrunch.isUnlocked) {
+          Autobuyer.bigCrunch.isActive = true;
+          Autobuyer.bigCrunch.mode = AUTO_CRUNCH_MODE.AMOUNT;
+          Autobuyer.bigCrunch.amount = new Decimal(0);
+        }
+        if (Autobuyer.galaxy.isUnlocked) {
+          Autobuyer.galaxy.isActive = false;
+          Autobuyer.galaxy.limitGalaxies = true;
+          Autobuyer.galaxy.maxGalaxies = 0;
+        }
+        if (Autobuyer.dimboost.isUnlocked) {
+          if (ipExp >= 25) {
+            Autobuyer.dimboost.isActive = false;
+          } else {
+            Autobuyer.dimboost.isActive = true;
+            Autobuyer.dimboost.limitDimBoosts = true;
+            Autobuyer.dimboost.maxDimBoosts = 4;
+            Autobuyer.dimboost.limitUntilGalaxies = false;
+          }
+        }
+        if (ipExp < 25 && DimBoost.purchasedBoosts < 4 && DimBoost.canBeBought && DimBoost.requirement.isSatisfied) {
+          requestDimensionBoost(false);
+        }
+        if (Sacrifice.canSacrifice && Sacrifice.nextBoost.gte(2)) sacrificeReset();
+      } else {
+        if (Galaxy.canBeBought && Galaxy.requirement.isSatisfied) requestGalaxyReset(true);
+        if (DimBoost.canBeBought && DimBoost.requirement.isSatisfied) requestDimensionBoost(true);
+        if (Sacrifice.canSacrifice && Sacrifice.nextBoost.gte(2)) sacrificeReset();
+      }
+
+      if (AntimatterDimension(1).bought === 0 && Currency.antimatter.lt(100) && AntimatterDimension(1).isAffordable) {
+        buyOneDimension(1);
+      }
+
+      const nextDimCost = (d) => {
+        try {
+          return d.costScale.calculateCost(Math.floor(d.bought / 10) + d.costBumps + 1);
+        } catch {
+          return new Decimal("1e308");
+        }
+      };
+
+      const nextTickspeedCost = () => {
+        try {
+          return Tickspeed.costScale.calculateCost(player.totalTickBought + player.chall9TickspeedCostBumps + 1);
+        } catch {
+          return new Decimal("1e308");
+        }
+      };
+
+      const getAvailableDims = () => {
+        const list = [];
+        for (let t = 1; t <= 8; t++) {
+          const d = AntimatterDimension(t);
+          if (d.isAvailableForPurchase) list.push(d);
+        }
+        return list;
+      };
+
+      for (let pass = 0; pass < 5; pass++) {
+        let acted = false;
+        const dims = getAvailableDims();
+        if (!dims.length) break;
+        const highestTier = dims[dims.length - 1].tier;
+        const tsE = Tickspeed.isAvailableForPurchase ? Tickspeed.cost.e : -999;
+
+        // Step 1: Buy highest unlocked tier until can't afford 10.
+        // If hd.bought === 0 (needed to unlock the next dimension below it!), ALWAYS buy even if it ties Tickspeed!
+        for (let k = 0; k < 20; k++) {
+          const hd = AntimatterDimension(highestTier);
+          if (!hd.isAvailableForPurchase || !hd.isAffordableUntil10) break;
+          const curTsE = Tickspeed.isAvailableForPurchase ? Tickspeed.cost.e : -999;
+          if (hd.bought > 0 && hd.cost.e === curTsE) break;
+          if (!buyManyDimension(highestTier)) break;
+          acted = true;
+        }
+
+        // Step 2: From highestTier - 1 down to 1, buy-10 only if strictly safe vs higher tier & ALL other dims
+        for (let t = highestTier - 1; t >= 1; t--) {
+          const d = AntimatterDimension(t);
+          const higher = AntimatterDimension(t + 1);
+          for (let k = 0; k < 20; k++) {
+            if (!d.isAvailableForPurchase || !d.isAffordableUntil10) break;
+            const curTsE = Tickspeed.isAvailableForPurchase ? Tickspeed.cost.e : -999;
+            if (d.cost.e === curTsE) break;
+            const nxt = nextDimCost(d);
+            // User rule: next single-unit cost must be strictly < next higher tier's single-unit cost
+            if (nxt.gte(higher.cost)) break;
+            // All-dimension collision check: next cost.e must not collide with ANY other dim or Tickspeed
+            const nxtE = nxt.e;
+            if (nxtE === curTsE) break;
+            let collides = false;
+            for (let o = 1; o <= 8; o++) {
+              if (o === t) continue;
+              const od = AntimatterDimension(o);
+              if (!od.isAvailableForPurchase) continue;
+              if (od.cost.e === nxtE || od.cost.e === d.cost.e) { collides = true; break; }
+            }
+            if (collides) break;
+            if (!buyManyDimension(t)) break;
+            acted = true;
+          }
+        }
+
+        // Step 3: Buy Tickspeed only while Tickspeed.cost < AD1.cost & nextTickspeedCost() < AD1.cost
+        for (let k = 0; k < 50; k++) {
+          if (!Tickspeed.isAvailableForPurchase || !Tickspeed.isAffordable) break;
+          const ad1 = AntimatterDimension(1);
+          const curTsE = Tickspeed.cost.e;
+          if (!Tickspeed.cost.lt(ad1.cost)) break;
+          if (!nextTickspeedCost().lt(ad1.cost)) break;
+          let tsBump = false;
+          for (let o = 1; o <= 8; o++) {
+            const od = AntimatterDimension(o);
+            if (od.isAvailableForPurchase && od.cost.e === curTsE) { tsBump = true; break; }
+          }
+          if (tsBump) break;
+          if (!buyTickSpeed()) break;
+          acted = true;
+        }
+
+        // Step 4 (anti-deadlock): buy highest affordable dim (preferring non-TS-bumping, but never freeze forever!)
+        if (!acted) {
+          const curTsE = Tickspeed.isAvailableForPurchase ? Tickspeed.cost.e : -999;
+          for (let t = highestTier; t >= 1; t--) {
+            const d = AntimatterDimension(t);
+            if (!d.isAvailableForPurchase || !d.isAffordableUntil10) continue;
+            if (d.cost.e === curTsE) continue;
+            if (buyManyDimension(t)) {
+              acted = true;
+              break;
+            }
+          }
+          if (!acted) {
+            for (let t = highestTier; t >= 1; t--) {
+              const d = AntimatterDimension(t);
+              if (!d.isAvailableForPurchase || !d.isAffordableUntil10) continue;
+              if (buyManyDimension(t)) {
+                acted = true;
+                break;
+              }
+            }
+          }
+        }
+
+        if (!acted) break;
+      }
+      if (fastRegrind) {
+        if (Currency.infinityPoints.exponent < 25 && DimBoost.purchasedBoosts < 4 && DimBoost.canBeBought && DimBoost.requirement.isSatisfied) {
+          requestDimensionBoost(false);
+        }
+      } else {
+        if (Galaxy.canBeBought && Galaxy.requirement.isSatisfied) requestGalaxyReset(true);
+        if (DimBoost.canBeBought && DimBoost.requirement.isSatisfied) requestDimensionBoost(true);
+      }
+      if (Sacrifice.canSacrifice && Sacrifice.nextBoost.gte(2)) sacrificeReset();
+      if (Player.canCrunch) bigCrunchResetRequest(true);
+      return true;
+    }
+
+    if (nc.id === 2 && (!fastRegrind || Time.thisInfinityRealTime.totalSeconds > 3.0)) {
+      // C2: buying halts ALL production to 0% for 3 mins! Never spam Max All (or stop spamming if fastRegrind didn't insta-clear).
+      configureAllAutobuyersActive(false, AUTOBUYER_MODE.BUY_10);
+      Autobuyer.tickspeed.isActive = false;
+      if (Galaxy.canBeBought && Galaxy.requirement.isSatisfied) requestGalaxyReset(true);
+      if (DimBoost.canBeBought && DimBoost.requirement.isSatisfied) requestDimensionBoost(true);
+      if (Sacrifice.canSacrifice && Sacrifice.nextBoost.gte(2)) sacrificeReset();
+      const now = Date.now();
+      const pulseMs = fastRegrind ? 1500 : 3500;
+      if (AntimatterDimension(1).bought === 0 || now - STATE.lastC2BuyAt >= pulseMs) {
+        STATE.lastC2BuyAt = now;
+        maxAll();
+      }
+      return true;
+    }
+
+    configureAllAutobuyersActive(true, AUTOBUYER_MODE.BUY_10);
+    if (fastRegrind) {
+      const ipExp = Currency.infinityPoints.exponent;
+      const galCap = (nc.id === 10 || nc.id === 12) ? 1 : 0;
+      if (Autobuyer.bigCrunch.isUnlocked) {
+        Autobuyer.bigCrunch.isActive = true;
+        Autobuyer.bigCrunch.mode = AUTO_CRUNCH_MODE.AMOUNT;
+        Autobuyer.bigCrunch.amount = new Decimal(0);
+      }
+      if (Autobuyer.galaxy.isUnlocked) {
+        Autobuyer.galaxy.isActive = galCap > 0;
+        Autobuyer.galaxy.limitGalaxies = true;
+        Autobuyer.galaxy.maxGalaxies = galCap;
+      }
+      if (Autobuyer.dimboost.isUnlocked) {
+        if (ipExp >= 25) {
+          Autobuyer.dimboost.isActive = false;
+        } else {
+          Autobuyer.dimboost.isActive = true;
+          Autobuyer.dimboost.limitDimBoosts = true;
+          Autobuyer.dimboost.maxDimBoosts = 4;
+          Autobuyer.dimboost.limitUntilGalaxies = false;
+        }
+      }
+      if (galCap > 0 && player.galaxies < galCap && Galaxy.canBeBought && Galaxy.requirement.isSatisfied) {
+        requestGalaxyReset(false);
+      }
+      if (ipExp < 25 && DimBoost.purchasedBoosts < 4 && DimBoost.canBeBought && DimBoost.requirement.isSatisfied) {
+        requestDimensionBoost(false);
+      }
+      if (Sacrifice.canSacrifice && Sacrifice.nextBoost.gte(2)) sacrificeReset();
+      maxAll();
+      return true;
+    }
+
+    if (Galaxy.canBeBought && Galaxy.requirement.isSatisfied) requestGalaxyReset(true);
+    if (DimBoost.canBeBought && DimBoost.requirement.isSatisfied) requestDimensionBoost(true);
+    if (Sacrifice.canSacrifice && Sacrifice.nextBoost.gte(2)) sacrificeReset();
+    maxAll();
+    return true;
+  }
+
+  function tryRegrindNCTimes() {
+    if (!BreakInfinityUpgrade.slowestChallengeMult.isBought) return false;
+    const worst = GameCache.worstChallengeTime.value;
+    // Milestones aligned with guide Ch. 3.2:
+    // L1 (BIU23, <1e8): <1000ms | L2 (>=1e8, AFTER ID1 unlocked!): <500ms | L3 (>=1e10): <300ms | L4 (>=1e25): <100ms
+    const ipExp = Currency.infinityPoints.exponent;
+    const hasID1 = InfinityDimension(1).isUnlocked;
+    const targetLevel = ipExp >= 25 ? 4 : (ipExp >= 10 && hasID1 ? 3 : (ipExp >= 8 && hasID1 ? 2 : 1));
+    const targetMs = targetLevel === 4 ? 100 : (targetLevel === 3 ? 300 : (targetLevel === 2 ? 500 : 1000));
+
+    if (worst <= targetMs && !STATE.ncRegrindActive) {
+      STATE.ncRegrindLevel = Math.max(STATE.ncRegrindLevel, targetLevel);
+      return false;
+    }
+    if (STATE.ncRegrindLevel >= targetLevel && !STATE.ncRegrindActive) return false;
+
+    // Reset tried set when entering a new milestone level
+    if (STATE.ncRegrindTriedLevel !== targetLevel) {
+      STATE.ncRegrindTriedLevel = targetLevel;
+      STATE.ncRegrindTriedIds = new Set();
+      STATE.ncRegrindPass = 1;
+      STATE.ncRegrindPassStartWorst = worst;
+    }
+
+    // If currently running a regrind challenge
+    if (NormalChallenge.isRunning) {
+      if (!STATE.ncRegrindActive) return false; // User or incomplete NC is running; don't hijack
+      const nc = NormalChallenge.current;
+      // Timeout guard (15s) so a single challenge can never stall the pass
+      if (STATE.ncRegrindStartAt > 0 && Date.now() - STATE.ncRegrindStartAt > 15000) {
+        logMsg(`⏭ 重刷 C${nc.id} 逾時（>15s），跳過並恢復正常推進`);
+        try { nc.exit(); } catch (_) {}
+        if (Autobuyer.bigCrunch.isUnlocked) Autobuyer.bigCrunch.isActive = false;
+        STATE.ncRegrindStartAt = 0;
+        return true;
+      }
+      setPhase("階段 3：重刷挑戰時間", `第 ${STATE.ncRegrindPass} 輪 C${nc.id}（目標 <${targetMs}ms，最慢 ${Math.round(worst)}ms）`);
+      return handleActiveNormalChallenge(true);
+    }
+
+    // Pick SLOWEST untried challenge whose bestTime > targetMs (so BIU23 multiplier grows immediately!)
+    let bestPick = -1;
+    let bestPickTime = targetMs;
+    for (let id = 2; id <= 12; id++) {
+      if (STATE.ncRegrindTriedIds.has(id)) continue;
+      if (NormalChallenge(id).isUnlocked) {
+        const t = player.challenge.normal.bestTimes[id - 2];
+        if (t > bestPickTime) {
+          bestPickTime = t;
+          bestPick = id;
+        }
+      }
+    }
+    if (bestPick > 0) {
+      STATE.ncRegrindTriedIds.add(bestPick);
+      STATE.ncRegrindActive = true;
+      STATE.ncRegrindStartAt = Date.now();
+      NormalChallenge(bestPick).start();
+      setPhase("階段 3：重刷挑戰時間", `第 ${STATE.ncRegrindPass} 輪重刷 C${bestPick}（原 ${Math.round(bestPickTime)}ms → 目標 <${targetMs}ms）`);
+      return true;
+    }
+
+    // If pass 1 dramatically improved worst time (>= 2x faster) and worst is still > targetMs, do 1 bonus pass with the new BIU23 boost!
+    const curWorst = GameCache.worstChallengeTime.value;
+    if (STATE.ncRegrindPass < 2 && curWorst > targetMs && curWorst * 2 <= STATE.ncRegrindPassStartWorst) {
+      STATE.ncRegrindPass = 2;
+      STATE.ncRegrindPassStartWorst = curWorst;
+      STATE.ncRegrindTriedIds = new Set();
+      logMsg(`⚡ 第 1 輪最慢降至 ${Math.round(curWorst)}ms（BIU23 倍率大幅提升），執行第 2 輪加速重刷！`);
+      return true;
+    }
+
+    // Regrind complete! Immediately disable Big Crunch autobuyer so Stage 3 resumes cleanly
+    STATE.ncRegrindActive = false;
+    STATE.ncRegrindStartAt = 0;
+    STATE.ncRegrindLevel = targetLevel;
+    if (Autobuyer.bigCrunch.isUnlocked) {
+      Autobuyer.bigCrunch.isActive = false;
+    }
+    logMsg(`⚡ 完成階段重刷挑戰時間（目前最慢 ${Math.round(curWorst)}ms，已關閉大坍縮自動購買器）`);
+    return false;
+  }
+
+  // ========== PHASE 3: Break Infinity (3e4 -> 5e11 IP) ==========
+  function runBreakInfinity() {
+    // 0. Always unlock & buy affordable IDs first!
+    while (!InfinityDimension(8).isUnlocked && InfinityDimensions.next().canUnlock) {
+      InfinityDimensions.unlockNext();
+    }
+    InfinityDimensions.buyMax();
+
+    // Reserve IP when pushing to unlock ID1 (needs 1e8 IP to buy) or ID2 (needs 1e9 IP to buy)
+    // so ipMult (1e8) / BIU43 never drain IP and interrupt the long push!
+    const preIpVal = Currency.infinityPoints.value;
+    const reserveIP = (!InfinityDimension(1).isUnlocked && preIpVal.gte(1e8))
+      ? new Decimal(1e8)
+      : ((InfinityDimension(1).isUnlocked && !InfinityDimension(2).isUnlocked && preIpVal.gte(1e10))
+        ? new Decimal(1e9)
+        : new Decimal(0));
+    const canSpendAfterReserve = (cost) => Currency.infinityPoints.value.minus(cost).gte(reserveIP);
+
+    if (InfinityUpgrade.ipMult.canBeBought && canSpendAfterReserve(InfinityUpgrade.ipMult.cost)) {
+      InfinityUpgrade.ipMult.purchase(1);
+    }
+
+    const stage3Upgrades = [
+      BreakInfinityUpgrade.totalAMMult,          // 1e4
+      BreakInfinityUpgrade.currentAMMult,        // 5e4
+      BreakInfinityUpgrade.infinitiedMult,       // 1e5
+      BreakInfinityUpgrade.achievementMult,      // 1e6
+      BreakInfinityUpgrade.tickspeedCostMult,    // BIU41: 1e6, 5e6, 2.5e7, 1.25e8...
+      BreakInfinityUpgrade.slowestChallengeMult, // BIU23: 1e7
+      BreakInfinityUpgrade.dimCostMult,          // BIU42: 1e7, 5e10...
+      BreakInfinityUpgrade.infinitiedGen,        // BIU31: 2e7
+      BreakInfinityUpgrade.autobuyMaxDimboosts,  // BIU32: 5e9
+      BreakInfinityUpgrade.galaxyBoost           // BIU33: 5e11
+    ];
+    for (let pass = 0; pass < 4; pass++) {
+      const affordable = stage3Upgrades.filter(u => u && !u.isBought && !u.isCapped && u.canBeBought && canSpendAfterReserve(u.cost));
+      if (!affordable.length) break;
+      affordable.sort((a, b) => {
+        const cmp = Decimal.cmp(a.cost, b.cost);
+        if (cmp !== 0) return cmp;
+        if (a === BreakInfinityUpgrade.slowestChallengeMult) return -1;
+        if (b === BreakInfinityUpgrade.slowestChallengeMult) return 1;
+        return 0;
+      });
+      affordable[0].purchase();
+    }
+    if (BreakInfinityUpgrade.slowestChallengeMult.isBought && BreakInfinityUpgrade.ipGen.canBeBought && Currency.infinityPoints.value.times(0.5).gte(BreakInfinityUpgrade.ipGen.cost) && canSpendAfterReserve(BreakInfinityUpgrade.ipGen.cost)) {
+      BreakInfinityUpgrade.ipGen.purchase();
+    }
+
+    // 1. Finish all remaining Normal Challenges first (exit leftover already-completed NC from before reload)
+    if (NormalChallenge.isRunning) {
+      if (tryRegrindNCTimes()) return;
+      if (NormalChallenge.current.isCompleted && STATE.activeAchTask === "") {
+        NormalChallenge.current.exit();
+        return;
+      }
+      handleActiveNormalChallenge(false);
+      return;
+    }
+    const nextNC = getNextIncompleteNC();
+    if (nextNC > 0) {
+      NormalChallenge(nextNC).start();
+      return;
+    }
+    if (tryRegrindNCTimes()) return;
+
+    configureAllAutobuyersActive(true, AUTOBUYER_MODE.BUY_10);
+    if (reserveIP.eq(0)) upgradeCheapAutobuyers(0.1);
+
+    // Dynamic Stage 3 autobuyer limits strictly per guide Ch. 3.2:
+    // - 3e4 ~ 5e9 IP (pre-BIU32): Galaxy unlimited ON, DimBoost OFF (except long push at 1e8 IP to unlock ID1!)
+    // - 5e9 ~ 5e10 IP (post-BIU32): Galaxy unlimited ON, DimBoost 0/7 ON (long push at 1e10 IP to unlock ID2!)
+    // - 5e10 ~ 5e11 IP: Galaxy unlimited ON, DimBoost 0/8 ON
+    const ipVal = Currency.infinityPoints.value;
+    const hasBulkDB = BreakInfinityUpgrade.autobuyMaxDimboosts.isBought;
+    const pushID1 = !InfinityDimension(1).isUnlocked && ipVal.gte(1e8);
+    const pushID2 = InfinityDimension(1).isUnlocked && !InfinityDimension(2).isUnlocked && ipVal.gte(1e10);
+    const longPush = pushID1 || pushID2;
+
+    let dbModeLabel = "提升:關";
+    let allowManualDB = false;
+
+    if (STATE.activeAchTask === "") {
+      if (Autobuyer.galaxy.isUnlocked) {
+        Autobuyer.galaxy.isActive = true;
+        Autobuyer.galaxy.limitGalaxies = false;
+      }
+      // Always keep the game's own Big Crunch autobuyer OFF in Stage 3
+      // (our script manages peak IP/min crunching with 4s hysteresis, and skips during long pushes).
+      if (Autobuyer.bigCrunch.isUnlocked) {
+        Autobuyer.bigCrunch.isActive = false;
+      }
+      if (Autobuyer.dimboost.isUnlocked) {
+        if (pushID1 && !hasBulkDB) {
+          Autobuyer.dimboost.isActive = true;
+          Autobuyer.dimboost.limitDimBoosts = false;
+          Autobuyer.dimboost.limitUntilGalaxies = false;
+          allowManualDB = true;
+          dbModeLabel = "長跑解鎖ID1(提升開)";
+        } else if (!hasBulkDB) {
+          Autobuyer.dimboost.isActive = false;
+          allowManualDB = false;
+          dbModeLabel = "提升:關";
+        } else {
+          const galGate = ipVal.gte(5e10) ? 8 : 7;
+          Autobuyer.dimboost.isActive = true;
+          Autobuyer.dimboost.buyMaxInterval = 0;
+          Autobuyer.dimboost.limitUntilGalaxies = true;
+          Autobuyer.dimboost.galaxies = galGate;
+          allowManualDB = DimBoost.canUnlockNewDimension || player.galaxies >= galGate;
+          dbModeLabel = pushID2 ? `長跑解鎖ID2(提升:0/${galGate})` : `提升:0/${galGate}`;
+        }
+      }
+    }
+
+    setPhase("階段 3：打破無限推進", `IP ${safeFormat(ipVal)} | ${dbModeLabel} → 目標 5e11 IP`);
+
+    // Respect current Stage 3 limits!
+    if (Galaxy.canBeBought && Galaxy.requirement.isSatisfied) requestGalaxyReset(true);
+    if (allowManualDB && DimBoost.canBeBought && DimBoost.requirement.isSatisfied) requestDimensionBoost(hasBulkDB);
+    if (Sacrifice.canSacrifice && Sacrifice.nextBoost.gte(2)) sacrificeReset();
+    maxAll();
+
+    // Peak IP/min Crunch logic (with hysteresis so Galaxy ramps don't trigger premature crunches)
+    const tInf = Time.thisInfinityRealTime.totalSeconds;
+    const nowMs = Date.now();
+    if (tInf < 1 || !Player.canCrunch) {
+      STATE.s3PeakIPmin = new Decimal(0);
+      STATE.s3LastPeakAt = nowMs;
+    } else if (!longPush) {
+      const gained = gainedInfinityPoints();
+      const curIPmin = tInf > 0 ? gained.dividedBy(tInf / 60) : new Decimal(0);
+      if (curIPmin.gt(STATE.s3PeakIPmin)) {
+        STATE.s3PeakIPmin = curIPmin;
+        STATE.s3LastPeakAt = nowMs;
+      }
+      const nextUpg = stage3Upgrades
+        .filter(u => u && !u.isBought && !u.isCapped)
+        .sort((a, b) => Decimal.cmp(a.cost, b.cost))[0];
+      const nextGoal = nextUpg ? nextUpg.cost : 5e11;
+      const pastPeak = tInf >= 5 && STATE.s3PeakIPmin.gt(0) && curIPmin.lt(STATE.s3PeakIPmin.times(0.85)) && (nowMs - STATE.s3LastPeakAt >= 4000);
+      const galaxyReady = Galaxy.canBeBought && Galaxy.requirement.isSatisfied;
+      if (!galaxyReady && (gained.gte(nextGoal) || pastPeak)) {
+        STATE.s3PeakIPmin = new Decimal(0);
+        STATE.s3LastPeakAt = nowMs;
+        bigCrunchResetRequest(true);
+      }
+    }
+  }
+
+  // ========== PHASE 4: Infinity Challenges (IC1 ~ IC8 -> 1e140 IP) ==========
+  function handleActiveIC() {
+    const ic = InfinityChallenge.current;
+    if (!ic) return false;
+    setPhase("階段 4：無限挑戰", `正在執行 IC${ic.id} (AM ${safeFormat(Currency.antimatter.value)} / 目標 ${safeFormat(ic.goal)})`);
+
+    if (Player.canCrunch) {
+      bigCrunchResetRequest(true);
+      return true;
+    }
+
+    if (ic.id === 4) {
+      // IC4: disable AD1-7 autobuyers, keep AD8 + tickspeed, buy 8 -> 1 in sets of 10 only
+      for (let i = 0; i < 7; i++) Autobuyer.antimatterDimension.zeroIndexed[i].isActive = false;
+      Autobuyer.antimatterDimension.zeroIndexed[7].isActive = true;
+      Autobuyer.tickspeed.isActive = true;
+      if (Galaxy.canBeBought && Galaxy.requirement.isSatisfied) requestGalaxyReset(true);
+      if (DimBoost.canBeBought && DimBoost.requirement.isSatisfied) requestDimensionBoost(true);
+      if (AntimatterDimension(1).bought === 0 && Currency.antimatter.lt(100) && AntimatterDimension(1).isAffordable) {
+        buyOneDimension(1);
+      }
+      for (let t = 8; t >= 1; t--) {
+        buyManyDimension(t);
+      }
+      buyMaxTickSpeed();
+      return true;
+    }
+
+    if (ic.id === 5) {
+      // IC5: AD1-7 Buy Single, AD8 Buy 10, Sacrifice at 2x
+      for (let i = 0; i < 7; i++) {
+        Autobuyer.antimatterDimension.zeroIndexed[i].isActive = true;
+        Autobuyer.antimatterDimension.zeroIndexed[i].mode = AUTOBUYER_MODE.BUY_SINGLE;
+      }
+      Autobuyer.antimatterDimension.zeroIndexed[7].isActive = true;
+      Autobuyer.antimatterDimension.zeroIndexed[7].mode = AUTOBUYER_MODE.BUY_10;
+      if (Galaxy.canBeBought && Galaxy.requirement.isSatisfied) requestGalaxyReset(true);
+      if (DimBoost.canBeBought && DimBoost.requirement.isSatisfied) requestDimensionBoost(true);
+      if (Sacrifice.canSacrifice && Sacrifice.nextBoost.gte(2)) sacrificeReset();
+      buyMaxDimension(8);
+      for (let t = 7; t >= 1; t--) buyOneDimension(t);
+      buyMaxTickSpeed();
+      return true;
+    }
+
+    configureAllAutobuyersActive(true, AUTOBUYER_MODE.BUY_10);
+    if (Galaxy.canBeBought && Galaxy.requirement.isSatisfied) requestGalaxyReset(true);
+    if (DimBoost.canBeBought && DimBoost.requirement.isSatisfied) requestDimensionBoost(true);
+    if (Sacrifice.canSacrifice && Sacrifice.nextBoost.gte(2)) sacrificeReset();
+    maxAll();
+    return true;
+  }
+
+  function runInfinityChallenges() {
+    if (NormalChallenge.isRunning) {
+      if (tryRegrindNCTimes()) return;
+      handleActiveNormalChallenge(false);
+      return;
+    }
+    if (tryRegrindNCTimes()) return;
+
+    if (InfinityChallenge.isRunning) {
+      handleActiveIC();
+      return;
+    }
+
+    // Start next unlocked & incomplete IC
+    for (let id = 1; id <= 8; id++) {
+      const ic = InfinityChallenge(id);
+      if (ic.isUnlocked && !ic.isCompleted) {
+        ic.start();
+        return;
+      }
+    }
+
+    configureAllAutobuyersActive(true, AUTOBUYER_MODE.BUY_10);
+    upgradeCheapAutobuyers(0.05);
+
+    while (!InfinityDimension(8).isUnlocked && InfinityDimensions.next().canUnlock) {
+      InfinityDimensions.unlockNext();
+    }
+    InfinityDimensions.buyMax();
+    InfinityUpgrade.ipMult.buyMax();
+
+    for (const ru of [BreakInfinityUpgrade.autobuyerSpeed, BreakInfinityUpgrade.tickspeedCostMult, BreakInfinityUpgrade.dimCostMult, BreakInfinityUpgrade.ipGen]) {
+      if (ru.canBeBought && Currency.infinityPoints.value.times(0.2).gte(ru.cost)) ru.purchase();
+    }
+
+    if (Currency.infinityPoints.gte(1e140)) {
+      Replicanti.unlock();
+      return;
+    }
+
+    // Stage 4 autobuyer limits per guide Ch. 3.2/4:
+    // Auto Crunch OFF (long run), Auto Galaxy unlimited ON, Auto DimBoost 0 / (maxGalaxies - 5) ON
+    const galGateS4 = Math.max(8, STATE.bestGalaxies - 5);
+    if (STATE.activeAchTask === "") {
+      if (Autobuyer.bigCrunch.isUnlocked) Autobuyer.bigCrunch.isActive = false;
+      if (Autobuyer.galaxy.isUnlocked) {
+        Autobuyer.galaxy.isActive = true;
+        Autobuyer.galaxy.limitGalaxies = false;
+      }
+      if (Autobuyer.dimboost.isUnlocked) {
+        Autobuyer.dimboost.isActive = true;
+        Autobuyer.dimboost.buyMaxInterval = 0;
+        Autobuyer.dimboost.limitUntilGalaxies = true;
+        Autobuyer.dimboost.galaxies = galGateS4;
+      }
+    }
+
+    setPhase("階段 4：無限挑戰推進", `IP ${safeFormat(Currency.infinityPoints.value)} | 提升:0/${galGateS4} → 目標 1e140 IP`);
+
+    if (Galaxy.canBeBought && Galaxy.requirement.isSatisfied) requestGalaxyReset(true);
+    if ((DimBoost.canUnlockNewDimension || player.galaxies >= galGateS4) && DimBoost.canBeBought && DimBoost.requirement.isSatisfied) {
+      requestDimensionBoost(true);
+    }
+    if (Sacrifice.canSacrifice && Sacrifice.nextBoost.gte(2)) sacrificeReset();
+    maxAll();
+
+    // Crunch when gain >= 100x current IP (or enough to unlock Replicanti)
+    if (Player.canCrunch) {
+      const gained = gainedInfinityPoints();
+      if (gained.gte(1e140) || gained.gte(Currency.infinityPoints.value.times(100))) {
+        bigCrunchResetRequest(true);
+      }
+    }
+  }
+
+  // ========== PHASE 5: Replicanti -> First Eternity ==========
+  function runReplicantiToEternity() {
+    if (Player.canEternity) {
+      eternity(false, true);
+      return;
+    }
+
+    configureAllAutobuyersActive(true, AUTOBUYER_MODE.BUY_10);
+    while (!InfinityDimension(8).isUnlocked && InfinityDimensions.next().canUnlock) {
+      InfinityDimensions.unlockNext();
+    }
+
+    // Buy Replicanti upgrades, ipMult, IDs
+    ReplicantiUpgrade.chance.purchase();
+    ReplicantiUpgrade.interval.purchase();
+    ReplicantiUpgrade.galaxies.purchase();
+    InfinityUpgrade.ipMult.buyMax();
+    InfinityDimensions.buyMax();
+
+    if (Replicanti.galaxies.canBuyMore) {
+      replicantiGalaxy(true);
+    }
+
+    setPhase("階段 5：複製子推進", `IP ${safeFormat(Currency.infinityPoints.value)} | RG ${Replicanti.galaxies.bought}/${Replicanti.galaxies.max}`);
+
+    if (Galaxy.canBeBought && Galaxy.requirement.isSatisfied) requestGalaxyReset(true);
+    if (DimBoost.canBeBought && DimBoost.requirement.isSatisfied) requestDimensionBoost(true);
+    if (Sacrifice.canSacrifice && Sacrifice.nextBoost.gte(2)) sacrificeReset();
+    maxAll();
+
+    if (Player.canCrunch) {
+      const ipExp = Currency.infinityPoints.exponent;
+      const gained = gainedInfinityPoints();
+      const needRG = ipExp >= 233 ? Math.min(3, Replicanti.galaxies.max) : (ipExp >= 200 ? 1 : 0);
+      if (Replicanti.galaxies.bought >= needRG && gained.gte(Currency.infinityPoints.value.times(1e4))) {
+        bigCrunchResetRequest(true);
+      }
+    }
+  }
+
+  // ========== Helper: Time Studies & Eternity Helpers ==========
+  function normalizeTreeString(str) {
+    return str.replace(/\s+/g, "").replace(/\|.*$/, "");
+  }
+
+  function currentStudyKey() {
+    return [...player.timestudy.studies].sort((a, b) => a - b).join(",");
+  }
+
+  function targetStudyKey(str) {
+    const tree = new TimeStudyTree(str);
+    return tree.purchasedStudies
+      .filter(s => typeof s.id === "number" && s.id <= 234)
+      .map(s => s.id)
+      .sort((a, b) => a - b)
+      .join(",");
+  }
+
+  function ensureStudyTree(treeStr, forceRespecEternity = false) {
+    const imported = new TimeStudyTree(treeStr);
+    // Try direct purchase first (in case we just need to add studies)
+    TimeStudyTree.commitToGameState(imported.purchasedStudies, true, false);
+
+    // Check if we have extra/wrong studies compared to target
+    const targetIds = new Set(imported.purchasedStudies.map(s => s.id).filter(id => typeof id === "number" && id <= 234));
+    const hasWrongStudy = player.timestudy.studies.some(id => !targetIds.has(id));
+    if (hasWrongStudy || forceRespecEternity) {
+      player.respec = true;
+      if (Player.canEternity) {
+        eternity(false, true);
+      } else {
+        eternity(true, true);
+      }
+      const fresh = new TimeStudyTree(treeStr);
+      TimeStudyTree.commitToGameState(fresh.purchasedStudies, true, false);
+    }
+  }
+
+  function configureEternityAutobuyers() {
+    configureAllAutobuyersActive(true, AUTOBUYER_MODE.BUY_10);
+    if (Autobuyer.sacrifice.isUnlocked) Autobuyer.sacrifice.isActive = true;
+    if (Autobuyer.dimboost.isUnlocked) {
+      Autobuyer.dimboost.isActive = true;
+      Autobuyer.dimboost.limitDimBoosts = false;
+      Autobuyer.dimboost.limitUntilGalaxies = false;
+    }
+    if (Autobuyer.galaxy.isUnlocked) {
+      Autobuyer.galaxy.isActive = true;
+      if (STATE.activeAchTask === "") Autobuyer.galaxy.limitGalaxies = false;
+    }
+    if (Autobuyer.replicantiGalaxy.isUnlocked) {
+      Autobuyer.replicantiGalaxy.isActive = true;
+    }
+    if (Autobuyer.ipMult.isUnlocked) Autobuyer.ipMult.isActive = true;
+    for (const ab of Autobuyer.replicantiUpgrade.zeroIndexed) {
+      if (ab.isUnlocked) ab.isActive = true;
+    }
+    for (const ab of Autobuyer.infinityDimension.zeroIndexed) {
+      if (ab.isUnlocked) ab.isActive = true;
+    }
+    for (const ab of Autobuyer.timeDimension.zeroIndexed) {
+      if (ab.isUnlocked) ab.isActive = true;
+    }
+    if (Autobuyer.epMult.isUnlocked) Autobuyer.epMult.isActive = true;
+    if (Autobuyer.timeTheorem.isUnlocked) Autobuyer.timeTheorem.isActive = true;
+  }
+
+  function buyEternityStuff() {
+    maxAllTimeDimensions();
+    TimeTheorems.buyMax(true);
+    EternityUpgrade.epMult.buyMax(true);
+    for (const eu of [
+      EternityUpgrade.idMultEP,
+      EternityUpgrade.idMultEternities,
+      EternityUpgrade.idMultICRecords,
+      EternityUpgrade.tdMultAchs,
+      EternityUpgrade.tdMultTheorems,
+      EternityUpgrade.tdMultRealTime
+    ]) {
+      if (eu.canBeBought) eu.purchase();
+    }
+    if (Replicanti.areUnlocked) {
+      ReplicantiUpgrade.chance.purchase();
+      ReplicantiUpgrade.interval.purchase();
+      ReplicantiUpgrade.galaxies.purchase();
+      if (Replicanti.galaxies.canBuyMore) replicantiGalaxy(true);
+    }
+    while (!InfinityDimension(8).isUnlocked && InfinityDimensions.next().canUnlock) {
+      InfinityDimensions.unlockNext();
+    }
+    InfinityDimensions.buyMax();
+    InfinityUpgrade.ipMult.buyMax();
+    for (const biu of Object.values(BreakInfinityUpgrade)) {
+      if (biu && biu.canBeBought) biu.purchase();
+    }
+  }
+
+  function doSmartCrunchAndPush() {
+    if (Galaxy.canBeBought && Galaxy.requirement.isSatisfied) requestGalaxyReset(true);
+    if (DimBoost.canBeBought && DimBoost.requirement.isSatisfied) requestDimensionBoost(true);
+    if (Sacrifice.canSacrifice && Sacrifice.nextBoost.gte(2)) sacrificeReset();
+    maxAll();
+
+    if (Player.canCrunch) {
+      if (!player.break) {
+        bigCrunchResetRequest(true);
+        return;
+      }
+      const gained = gainedInfinityPoints();
+      const t = Time.thisInfinityRealTime.totalSeconds;
+      if (TimeStudy(121).isBought) {
+        const rgWait = (TimeStudy(33).isBought ? Replicanti.galaxies.max / 2 : Replicanti.galaxies.max) + 5;
+        if (gained.gte(Currency.infinityPoints.value.times(1e10)) || t > Math.min(rgWait, 20)) {
+          bigCrunchResetRequest(true);
+        }
+      } else if (gained.gte(Currency.infinityPoints.value.times(1e10))) {
+        bigCrunchResetRequest(true);
+      }
+    }
+  }
+
+  function farmEternities(targetCount) {
+    setPhase("刷永恆次數", `目前 ${safeFormat(Currency.eternities.value)} / 目標 ${targetCount}`);
+    ensureStudyTree(ETERNITY_FARM_TREE);
+    if (Autobuyer.galaxy.isUnlocked) Autobuyer.galaxy.isActive = false;
+    if (Autobuyer.dimboost.isUnlocked) Autobuyer.dimboost.isActive = false;
+    if (Player.canEternity) {
+      eternity(false, true);
+      return;
+    }
+    if (Player.canCrunch && gainedInfinityPoints().gte(Currency.infinityPoints.value.times(1e50).clampMin(1e100))) {
+      bigCrunchResetRequest(true);
+      return;
+    }
+    maxAll();
+  }
+
+  function farmInfinities(targetCount) {
+    setPhase("刷無限次數", `目前 ${safeFormat(Currency.infinitiesTotal.value)} / 目標 ${safeFormat(targetCount)}`);
+    if (Autobuyer.galaxy.isUnlocked) Autobuyer.galaxy.isActive = false;
+    if (Autobuyer.dimboost.isUnlocked) Autobuyer.dimboost.isActive = true;
+    // Disable eternity autobuyer so game's offline/idle autoInfinitiesAvailable() stays active
+    if (Autobuyer.eternity.isUnlocked) Autobuyer.eternity.isActive = false;
+    maxAll();
+
+    const useR87 = Achievement(87).isUnlocked;
+    const targetTime = useR87 ? 5 : 0.05;
+    if (Autobuyer.bigCrunch.isUnlocked && Autobuyer.bigCrunch.hasAdditionalModes) {
+      Autobuyer.bigCrunch.mode = AUTO_CRUNCH_MODE.TIME;
+      Autobuyer.bigCrunch.time = targetTime;
+      Autobuyer.bigCrunch.isActive = true;
+      return;
+    }
+
+    // Fallback when time mode is not unlocked yet
+    const waitTime = useR87 ? 5.08 : 0.15;
+    if (Player.canCrunch && Time.thisInfinityRealTime.totalSeconds >= waitTime) {
+      bigCrunchResetRequest(true);
+    }
+  }
+
+  // ========== PHASE 6: Early Eternity (0 -> 130 TT) ==========
+  function runEarlyEternity() {
+    configureEternityAutobuyers();
+    buyEternityStuff();
+
+    // Quick re-run IC1..IC8 once EU3 is bought if EU3 < 1e14
+    if (EternityUpgrade.idMultICRecords.isBought && !STATE.icRegrindDone && EternityUpgrade.idMultICRecords.effectValue.lt(1e14) && Currency.infinityPoints.exponent >= 600) {
+      if (InfinityChallenge.isRunning) {
+        handleActiveIC();
+        return;
+      }
+      for (let id = 1; id <= 8; id++) {
+        if (player.challenge.infinity.bestTimes[id - 1] > 100) {
+          InfinityChallenge(id).start();
+          return;
+        }
+      }
+      STATE.icRegrindDone = true;
+    }
+
+    const tt = totalTT();
+    // At >= 117 TT, ensure at least 20k eternities for EC1x1
+    if (tt >= 117 && Currency.eternities.lt(STATE.farmEternityTarget)) {
+      farmEternities(STATE.farmEternityTarget);
+      return;
+    }
+
+    const picked = EARLY_ETERNITY_TREES.find(x => tt >= x.minTT) || EARLY_ETERNITY_TREES[EARLY_ETERNITY_TREES.length - 1];
+    ensureStudyTree(picked.tree);
+
+    setPhase("階段 6：早期永恆", `TT ${tt} / 130 | EP ${safeFormat(Currency.eternityPoints.value)}`);
+    doSmartCrunchAndPush();
+
+    if (Player.canEternity) {
+      const gainedEP = gainedEternityPoints();
+      const epVal = Currency.eternityPoints.value;
+      if (epVal.lt(10) || gainedEP.gte(epVal.times(2)) || Time.thisEternityRealTime.totalSeconds > 15) {
+        if (TimeStudy(181).isBought && Player.canCrunch) bigCrunchResetRequest(true);
+        eternity(false, true);
+      }
+    }
+  }
+
+  // ========== PHASE 7-8: 60 Eternity Challenges (130 -> 12,900 TT) ==========
+  function getNextECStep() {
+    for (const step of EC_PLAN) {
+      if (step.type === "EC") {
+        if (EternityChallenge(step.ecId).completions < step.comp) return step;
+      } else {
+        // PUSH step: skip if the next EC step is already completed or TT >= next EC's tt
+        const idx = EC_PLAN.indexOf(step);
+        const nextEC = EC_PLAN.slice(idx + 1).find(s => s.type === "EC");
+        if (nextEC && EternityChallenge(nextEC.ecId).completions >= nextEC.comp) continue;
+        if (nextEC && totalTT() >= nextEC.tt) continue;
+        return step;
+      }
+    }
+    return null;
+  }
+
+  function runECPlan() {
+    configureEternityAutobuyers();
+    buyEternityStuff();
+
+    const step = getNextECStep();
+    if (!step) return;
+
+    const tt = totalTT();
+
+    // If running an EC right now
+    if (EternityChallenge.isRunning) {
+      const curEC = EternityChallenge.current;
+      setPhase("階段 8：永恆挑戰進行中", `${step.label} (目前 EC${curEC.id}×${curEC.completions + 1}) | IP ${safeFormat(Currency.infinityPoints.value)}`);
+
+      if (curEC.id === 4) {
+        // EC4: do NOT spam crunch — crunch only every 60s and stop before hitting the infinity cap
+        if (Autobuyer.bigCrunch.isUnlocked) Autobuyer.bigCrunch.isActive = false;
+        if (Galaxy.canBeBought && Galaxy.requirement.isSatisfied) requestGalaxyReset(true);
+        if (DimBoost.canBeBought && DimBoost.requirement.isSatisfied) requestDimensionBoost(true);
+        if (Sacrifice.canSacrifice && Sacrifice.nextBoost.gte(2)) sacrificeReset();
+        maxAll();
+        if (Player.canEternity) {
+          eternity(false, true);
+          return;
+        }
+        const maxInfs = curEC.config.restriction(curEC.completions);
+        const curInfs = Currency.infinities.value.toNumber();
+        if (Player.canCrunch && curInfs + 1 < maxInfs && Time.thisInfinityRealTime.totalSeconds >= 60) {
+          bigCrunchResetRequest(true);
+        }
+        return;
+      }
+      if (curEC.id === 8) {
+        // EC8 special: buy ID1 only, Replicanti chance 9%, RG as needed, rest interval
+        if (InfinityDimension(1).isUnlocked) InfinityDimension(1).buyMax();
+        if (ReplicantiUpgrade.chance.value < 0.09) ReplicantiUpgrade.chance.purchase();
+        ReplicantiUpgrade.galaxies.purchase();
+        ReplicantiUpgrade.interval.purchase();
+      }
+      if (curEC.id === 12 && Autobuyer.eternity.isUnlocked) {
+        Autobuyer.eternity.isActive = true;
+        Autobuyer.eternity.mode = AUTO_ETERNITY_MODE.AMOUNT;
+        Autobuyer.eternity.amount = new Decimal(0);
+      }
+
+      if (Player.canEternity) {
+        eternity(false, true);
+        return;
+      }
+      doSmartCrunchAndPush();
+      return;
+    }
+
+    // 1. Check TT requirement
+    if (tt < step.tt) {
+      setPhase("階段 8：累積 TT", `目前 ${tt} TT → 需要 ${step.tt} TT (${step.label})`);
+      ensureStudyTree(TD_PUSH_BASE);
+      doSmartCrunchAndPush();
+      if (Player.canEternity && gainedEternityPoints().gte(Currency.eternityPoints.value.times(2))) {
+        eternity(false, true);
+      }
+      return;
+    }
+
+    // 2. PUSH node
+    if (step.type === "PUSH") {
+      setPhase("階段 8：TT 推進農樹", `${step.label} (${tt} TT)`);
+      ensureStudyTree(step.tree);
+      doSmartCrunchAndPush();
+      if (Player.canEternity && gainedEternityPoints().gte(Currency.eternityPoints.value.times(3))) {
+        eternity(false, true);
+      }
+      return;
+    }
+
+    // 3. EC node: check secondary requirements
+    const ecId = step.ecId;
+    if (ecId === 1 && Currency.eternities.lt(20000 * step.comp)) {
+      farmEternities(20000 * step.comp);
+      return;
+    }
+    if (ecId === 4 && Currency.infinitiesTotal.lt((100 + 25 * (step.comp - 1)) * 1e6)) {
+      farmInfinities((100 + 25 * (step.comp - 1)) * 1e6);
+      return;
+    }
+    if (Autobuyer.bigCrunch.isUnlocked && Autobuyer.bigCrunch.isActive && Autobuyer.bigCrunch.mode === AUTO_CRUNCH_MODE.TIME) {
+      Autobuyer.bigCrunch.isActive = false;
+    }
+
+    // Unlock EC if not unlocked yet
+    const ecStudy = TimeStudy.eternityChallenge(ecId);
+    if (!EternityChallenge(ecId).isUnlocked) {
+      setPhase("階段 8：解鎖挑戰", `正在滿足 ${step.label} 次要條件...`);
+      // Use target tree without EC first, or TD push if EC3/EC7 needs stronger push
+      if (ecId === 3 || ecId === 7) {
+        const pushIds = TD_PUSH_BASE;
+        ensureStudyTree(pushIds);
+      } else {
+        ensureStudyTree(step.tree.replace(/\|\d+!?$/, "|0"));
+      }
+      if (ecStudy.canBeBought) {
+        ecStudy.purchase();
+      } else {
+        doSmartCrunchAndPush();
+        return;
+      }
+    }
+
+    // Load exact EC tree & start EC
+    setPhase("階段 8：準備進入挑戰", `${step.label} (${step.tt} TT)`);
+    ensureStudyTree(step.tree);
+    if (EternityChallenge(ecId).isUnlocked) {
+      EternityChallenge(ecId).start(true);
+    }
+  }
+
+  // ========== PHASE 9-10: Time Dilation -> First Reality ==========
+  function buyDilationStuff() {
+    for (const key of [
+      "dtGain", "galaxyThreshold", "tachyonGain",
+      "doubleGalaxies", "tdMultReplicanti", "ndMultDT",
+      "ipMultDT", "timeStudySplit", "dilationPenalty", "ttGenerator"
+    ]) {
+      const upg = DilationUpgrade[key];
+      if (upg && upg.canBeBought) upg.purchase();
+    }
+    tryUnlockTimeDimensions();
+    maxAllTimeDimensions();
+    TimeTheorems.buyMax(true);
+  }
+
+  function runDilationToReality() {
+    configureEternityAutobuyers();
+    buyEternityStuff();
+    buyDilationStuff();
+
+    if (TimeStudy.reality.isBought && isRealityAvailable()) {
+      setPhase("🎉 達成首次現實！", "已解鎖「現實」研究且達 1e4000 EP，可點擊「現實」按鈕！");
+      if (STATE.stopAtReality) {
+        STATE.running = false;
+        updatePanelUI();
+      }
+      return;
+    }
+
+    // Unlock Time Dilation first
+    if (!PlayerProgress.dilationUnlocked()) {
+      setPhase("階段 9：解鎖時間膨脹", `TT ${totalTT()} / 12,900`);
+      if (totalTT() < 12900) {
+        ensureStudyTree(TD_PUSH_BASE);
+        doSmartCrunchAndPush();
+        if (Player.canEternity && gainedEternityPoints().gte(Currency.eternityPoints.value.times(2))) {
+          eternity(false, true);
+        }
+        return;
+      }
+      ensureStudyTree(DILATION_TREE);
+      if (TimeStudy.dilation.canBeBought) {
+        TimeStudy.dilation.purchase();
+      }
+      return;
+    }
+
+    // Buy TimeStudy.reality as soon as possible
+    if (TimeStudy.reality.canBeBought) {
+      TimeStudy.reality.purchase();
+    }
+
+    const now = Date.now();
+    if (STATE.dilationPhaseStart === 0) STATE.dilationPhaseStart = now;
+
+    if (player.dilation.active) {
+      setPhase("階段 9-10：時間膨脹中", `TP ${safeFormat(Currency.tachyonParticles.value)} | DT ${safeFormat(Currency.dilatedTime.value)}`);
+      doSmartCrunchAndPush();
+
+      const curGainTP = getTachyonGain(true);
+      const elapsed = (now - STATE.dilationPhaseStart) / 1000;
+      if (Player.canEternity && (elapsed > 20 || (curGainTP.gt(0) && elapsed > 8))) {
+        eternity(false, true);
+        STATE.dilationPhase = "PUSH";
+        STATE.dilationPhaseStart = now;
+      }
+      return;
+    }
+
+    // Outside Dilation: decide whether to Dilate or Push EP
+    const potentialTP = getTachyonGain(false);
+    const currentTP = Currency.tachyonParticles.value;
+    if (currentTP.eq(0) || potentialTP.gt(currentTP.times(0.5))) {
+      ensureStudyTree(DILATION_TREE);
+      STATE.dilationPhase = "DILATE";
+      STATE.dilationPhaseStart = now;
+      startDilatedEternity(true);
+      return;
+    }
+
+    setPhase("階段 10：衝擊首次現實 EP", `EP ${safeFormat(Currency.eternityPoints.value)} / 1e4000 | DT ${safeFormat(Currency.dilatedTime.value)}`);
+    ensureStudyTree(DILATION_TREE);
+    doSmartCrunchAndPush();
+
+    if (Player.canEternity) {
+      const gained = gainedEternityPoints();
+      const elapsed = (now - STATE.dilationPhaseStart) / 1000;
+      if (gained.gte(Currency.eternityPoints.value.times(1e10)) || elapsed > 25) {
+        if (TimeStudy(181).isBought && Player.canCrunch) bigCrunchResetRequest(true);
+        eternity(false, true);
+        STATE.dilationPhaseStart = now;
+      }
+    }
+  }
+
+  // ========== Auto Achievement Solver (r11 ~ r138) ==========
+  function getMissingPreRealityAchs() {
+    if (typeof Achievements === "undefined" || !Achievements.preReality) return [];
+    return Achievements.preReality.filter(a => !a.isUnlocked).map(a => a.id);
+  }
+
+  function setAchTask(name) {
+    if (STATE.activeAchTask !== name) {
+      STATE.activeAchTask = name;
+      STATE.achTaskStartedAt = Date.now();
+      if (name) logMsg(`🏆 補成就：${name}`);
+    }
+  }
+
+  function trySolveInstantAchievements() {
+    // r28: buy a single 1st AD when you have >= 1e150 of them
+    if (!Achievement(28).isUnlocked && AntimatterDimension(1).amount.exponent >= 150) {
+      if (buyOneDimension(1)) logMsg("🏆 已觸發成就 r28 (單買 1st AD)");
+    }
+    // r23: have exactly 99 8th ADs
+    if (!Achievement(23).isUnlocked && !PlayerProgress.infinityUnlocked()) {
+      const ad8 = AntimatterDimension(8).amount.toNumber();
+      if (ad8 >= 90 && ad8 < 99 && AntimatterDimension(8).isAvailableForPurchase && AntimatterDimension(8).isAffordable) {
+        buyOneDimension(8);
+        return true;
+      }
+    }
+    // r88: >= 1.8e308x single sacrifice
+    if (!Achievement(88).isUnlocked && Sacrifice.canSacrifice && Sacrifice.nextBoost.gte(Decimal.NUMBER_MAX_VALUE)) {
+      sacrificeReset();
+      logMsg("🏆 已觸發成就 r88 (單次獻祭 ≥ 1e308x)");
+    }
+    // r32: >= 600x sacrifice outside C8
+    if (!Achievement(32).isUnlocked && !NormalChallenge(8).isRunning && Sacrifice.canSacrifice && Sacrifice.nextBoost.gte(600)) {
+      sacrificeReset();
+      logMsg("🏆 已觸發成就 r32 (非 C8 獻祭 ≥ 600x)");
+    }
+    return false;
+  }
+
+  function trySolveActiveAchievement() {
+    // Safe helper: only run active detours when we won't stall core progression
+    const ipExp = Currency.infinityPoints.exponent;
+    const epExp = Currency.eternityPoints.exponent;
+    const tt = totalTT();
+
+    // Pre-break C8 helper: r43 (8 > 7 > ... > 1 multiplier) once we have Break Infinity & decent IP
+    if (!Achievement(43).isUnlocked && player.break && ipExp >= 12) {
+      if (!NormalChallenge(8).isRunning) {
+        setAchTask("r43 (反客為主：8>7>...>1 倍率)");
+        NormalChallenge(8).start();
+        return true;
+      }
+      // Pause AD1..7 autobuyers so we control tier multipliers cleanly
+      for (let i = 0; i < 7; i++) Autobuyer.antimatterDimension.zeroIndexed[i].isActive = false;
+      Autobuyer.antimatterDimension.zeroIndexed[7].isActive = true;
+      if (Autobuyer.dimboost.isUnlocked) Autobuyer.dimboost.isActive = false;
+      if (Autobuyer.galaxy.isUnlocked) Autobuyer.galaxy.isActive = false;
+      buyDimensionsSmart(false);
+      // Try buying strictly from higher tier down only if lower tier mult >= higher tier mult
+      for (let t = 8; t >= 2; t--) {
+        if (AntimatterDimension(t - 1).multiplier.gte(AntimatterDimension(t).multiplier)) {
+          buyOneDimension(t);
+        }
+      }
+      if (Sacrifice.canSacrifice && Sacrifice.nextBoost.gte(1e10)) sacrificeReset();
+      // Safety bailout if taking > 25s
+      if (Date.now() - STATE.achTaskStartedAt > 25000) {
+        NormalChallenge(8).exit();
+        setAchTask("");
+      }
+      return true;
+    }
+
+    // r34: Infinity with no 8th AD (C10 disables 8th AD)
+    if (!Achievement(34).isUnlocked && player.break && ipExp >= 8 && NormalChallenge(10).isUnlocked) {
+      setAchTask("r34 (無第 8 維無限)");
+      if (!NormalChallenge(10).isRunning) {
+        NormalChallenge(10).start();
+        return true;
+      }
+      handleActiveNormalChallenge(false);
+      return true;
+    }
+
+    // r36: Infinity with exactly 1 Antimatter Galaxy
+    if (!Achievement(36).isUnlocked && player.break && ipExp >= 12 && !NormalChallenge.isRunning && !InfinityChallenge.isRunning) {
+      setAchTask("r36 (僅 1 星系無限)");
+      if (Autobuyer.galaxy.isUnlocked) {
+        Autobuyer.galaxy.limitGalaxies = true;
+        Autobuyer.galaxy.maxGalaxies = 1;
+      }
+      if (player.galaxies === 0 && Galaxy.canBeBought && Galaxy.requirement.isSatisfied) requestGalaxyReset(false);
+      if (player.galaxies > 1 && Player.canCrunch) { bigCrunchResetRequest(true); return true; }
+      maxAll();
+      if (Player.canCrunch && player.galaxies === 1) bigCrunchResetRequest(true);
+      return true;
+    }
+
+    // r64: Normal Challenge infinity with 0 DimBoosts & 0 Galaxies
+    if (!Achievement(64).isUnlocked && player.break && ipExp >= 15) {
+      setAchTask("r64 (挑戰中 0 提升 0 星系無限)");
+      if (!NormalChallenge(3).isRunning) {
+        NormalChallenge(3).start();
+        return true;
+      }
+      if (Autobuyer.dimboost.isUnlocked) Autobuyer.dimboost.isActive = false;
+      if (Autobuyer.galaxy.isUnlocked) Autobuyer.galaxy.isActive = false;
+      maxAll();
+      if (Player.canCrunch) bigCrunchResetRequest(true);
+      return true;
+    }
+
+    // r71: ERROR 909 - C2 with only a single 1st AD, 0 boosts, 0 galaxies
+    if (!Achievement(71).isUnlocked && player.break && ipExp >= 55 && !EternityChallenge.isRunning) {
+      setAchTask("r71 (錯誤 909：C2 單買 1 個第 1 維)");
+      if (!NormalChallenge(2).isRunning) {
+        if (Autobuyer.dimboost.isUnlocked) Autobuyer.dimboost.isActive = false;
+        if (Autobuyer.galaxy.isUnlocked) Autobuyer.galaxy.isActive = false;
+        for (let i = 0; i < 8; i++) Autobuyer.antimatterDimension.zeroIndexed[i].isActive = false;
+        NormalChallenge(2).start();
+        return true;
+      }
+      if (AntimatterDimension(1).amount.eq(0)) buyOneDimension(1);
+      if (Player.canCrunch) {
+        bigCrunchResetRequest(true);
+        configureAllAutobuyersActive(true, AUTOBUYER_MODE.BUY_10);
+      }
+      return true;
+    }
+
+    // r115: Start an Infinity Challenge inside an Eternity Challenge
+    if (!Achievement(115).isUnlocked && EternityChallenge.isRunning && InfinityChallenge(1).isUnlocked) {
+      setAchTask("r115 (EC 中進入 IC)");
+      InfinityChallenge(1).start();
+      return true;
+    }
+
+    // r114: Fail an Eternity Challenge (do once inside EC4)
+    if (!Achievement(114).isUnlocked && EternityChallenge(4).isRunning && Player.canCrunch) {
+      setAchTask("r114 (EC4 故意失敗)");
+      bigCrunchReset(true, false);
+      return true;
+    }
+
+    // r101: Eternity without buying AD 1-7 (once >= EM100 / 150 TT)
+    if (!Achievement(101).isUnlocked && PlayerProgress.eternityUnlocked() && tt >= 150 && !EternityChallenge.isRunning) {
+      setAchTask("r101 (不買第 1~7 維永恆)");
+      if (player.requirementChecks.eternity.onlyAD8) {
+        for (let i = 0; i < 7; i++) Autobuyer.antimatterDimension.zeroIndexed[i].isActive = false;
+        Autobuyer.antimatterDimension.zeroIndexed[7].isActive = true;
+        buyMaxDimension(8);
+        buyMaxTickSpeed();
+        if (Player.canEternity) { eternity(false, true); setAchTask(""); return true; }
+        if (Player.canCrunch) bigCrunchResetRequest(true);
+        return true;
+      }
+      if (Player.canEternity) eternity(false, true);
+      else eternity(true, true);
+      return true;
+    }
+
+    // r122: Eternity without buying AD 2-8 (once >= 150 TT)
+    if (!Achievement(122).isUnlocked && PlayerProgress.eternityUnlocked() && tt >= 150 && !EternityChallenge.isRunning) {
+      setAchTask("r122 (不買第 2~8 維永恆)");
+      if (player.requirementChecks.eternity.onlyAD1) {
+        Autobuyer.antimatterDimension.zeroIndexed[0].isActive = true;
+        for (let i = 1; i < 8; i++) Autobuyer.antimatterDimension.zeroIndexed[i].isActive = false;
+        buyMaxDimension(1);
+        buyMaxTickSpeed();
+        if (Player.canEternity) { eternity(false, true); setAchTask(""); return true; }
+        if (Player.canCrunch) bigCrunchResetRequest(true);
+        return true;
+      }
+      if (Player.canEternity) eternity(false, true);
+      else eternity(true, true);
+      return true;
+    }
+
+    // r126: 180x more Replicanti Galaxies than Antimatter Galaxies
+    if (!Achievement(126).isUnlocked && PlayerProgress.eternityUnlocked() && Replicanti.galaxies.max >= 180 && !EternityChallenge.isRunning) {
+      setAchTask("r126 (流行音樂：RG ≥ 180×星系)");
+      if (Autobuyer.galaxy.isUnlocked) {
+        Autobuyer.galaxy.limitGalaxies = true;
+        Autobuyer.galaxy.maxGalaxies = 1;
+      }
+      if (player.galaxies > 1) { eternity(true, true); return true; }
+      if (Replicanti.galaxies.canBuyMore) replicantiGalaxy(true);
+      doSmartCrunchAndPush();
+      return true;
+    }
+
+    // r128: e22000 IP without Time Studies
+    if (!Achievement(128).isUnlocked && PlayerProgress.eternityUnlocked() && tt >= 2500 && !EternityChallenge.isRunning) {
+      setAchTask("r128 (無技能樹達 e22000 IP)");
+      if (player.timestudy.studies.length > 0) {
+        player.respec = true;
+        eternity(true, true);
+        return true;
+      }
+      doSmartCrunchAndPush();
+      return true;
+    }
+
+    // r125: e90 IP with no Infinities and no AD1
+    if (!Achievement(125).isUnlocked && PlayerProgress.eternityUnlocked() && tt >= 1500 && !EternityChallenge.isRunning) {
+      setAchTask("r125 (0 無限 0 第 1 維達 e90 IP)");
+      if (!player.requirementChecks.eternity.noAD1 || Currency.infinities.gt(0)) {
+        Autobuyer.antimatterDimension.zeroIndexed[0].isActive = false;
+        if (Autobuyer.bigCrunch.isUnlocked) Autobuyer.bigCrunch.isActive = false;
+        eternity(true, true);
+        return true;
+      }
+      for (let t = 2; t <= 8; t++) buyMaxDimension(t);
+      buyMaxTickSpeed();
+      return true;
+    }
+
+    // r132: 569 Antimatter Galaxies with 0 RG (post-Dilation)
+    if (!Achievement(132).isUnlocked && PlayerProgress.dilationUnlocked() && epExp >= 1500 && !EternityChallenge.isRunning) {
+      setAchTask("r132 (0 RG 達 569 星系)");
+      if (!player.requirementChecks.eternity.noRG) {
+        if (Autobuyer.replicantiGalaxy.isUnlocked) Autobuyer.replicantiGalaxy.isActive = false;
+        eternity(true, true);
+        return true;
+      }
+      doSmartCrunchAndPush();
+      return true;
+    }
+
+    // r133: e200000 IP with no IDs and no ipMult (post-Dilation)
+    if (!Achievement(133).isUnlocked && PlayerProgress.dilationUnlocked() && epExp >= 2000 && !EternityChallenge.isRunning) {
+      setAchTask("r133 (不買 ID 與 IP 倍率達 e200000 IP)");
+      const hasID = Array.from({ length: 8 }, (_, i) => InfinityDimension(i + 1).baseAmount).some(x => x > 0);
+      if (hasID || player.IPMultPurchases > 0) {
+        for (const ab of Autobuyer.infinityDimension.zeroIndexed) ab.isActive = false;
+        if (Autobuyer.ipMult.isUnlocked) Autobuyer.ipMult.isActive = false;
+        eternity(true, true);
+        return true;
+      }
+      doSmartCrunchAndPush();
+      return true;
+    }
+
+    // r138: e26000 IP without Time Studies while Dilated (post-Dilation)
+    if (!Achievement(138).isUnlocked && PlayerProgress.dilationUnlocked() && epExp >= 2500 && !EternityChallenge.isRunning) {
+      setAchTask("r138 (膨脹且無技能樹達 e26000 IP)");
+      if (player.timestudy.studies.length > 0) {
+        player.respec = true;
+        eternity(true, true);
+        return true;
+      }
+      if (!player.dilation.active) {
+        startDilatedEternity(true);
+        return true;
+      }
+      doSmartCrunchAndPush();
+      return true;
+    }
+
+    setAchTask("");
+    return false;
+  }
+
+  // ========== Post-Reality Module (v2.0: Reality -> Cel-1~7 -> End) ==========
+  const PERK_ORDER = [
+    "firstPerk", "startAM", "startIP1", "startIP2", "startEP1", "startEP2", "startEP3", "startTP",
+    "antimatterNoReset", "studyPassive", "autounlockEU1", "autounlockEU2",
+    "autounlockDilation1", "autounlockDilation2", "autounlockDilation3", "autounlockTD", "autounlockReality",
+    "bypassIDAntimatter", "bypassTGReset", "bypassECDilation",
+    "bypassEC1Lock", "bypassEC2Lock", "bypassEC3Lock", "bypassEC5Lock",
+    "autocompleteEC1", "autocompleteEC2", "autocompleteEC3",
+    "studyActiveEP", "studyIdleEP", "studyECRequirement"
+  ];
+
+  function buyPerksSmart() {
+    if (typeof Perks === "undefined" || !Currency.perkPoints || Currency.perkPoints.value < 1) return;
+    for (const key of PERK_ORDER) {
+      const pk = Perk[key];
+      if (pk && !pk.isBought && pk.canBeBought) {
+        pk.purchase();
+        logMsg(`🌳 購買技能點數：${key}`);
+        if (Currency.perkPoints.value < 1) return;
+      }
+    }
+    // Buy any remaining unlocked perks
+    for (const pk of Perks.all) {
+      if (pk && !pk.isBought && pk.canBeBought) {
+        pk.purchase();
+        if (Currency.perkPoints.value < 1) return;
+      }
+    }
+  }
+
+  function buyRealityAndImaginaryUpgrades() {
+    if (typeof RealityUpgrades !== "undefined") {
+      for (const ru of RealityUpgrades.all) {
+        if (!ru) continue;
+        if (ru.isRebuyable) {
+          if (ru.canBeBought && Currency.realityMachines.value.times(0.2).gte(ru.cost)) {
+            ru.purchase();
+          }
+        } else if (!ru.isBought && ru.canBeBought) {
+          ru.purchase();
+          logMsg(`✨ 購買現實升級：RU${ru.id}`);
+        }
+      }
+    }
+    if (typeof ImaginaryUpgrades !== "undefined") {
+      for (const iu of ImaginaryUpgrades.all) {
+        if (!iu) continue;
+        if (iu.isRebuyable) {
+          if (iu.canBeBought && Currency.imaginaryMachines.value * 0.25 >= iu.cost) {
+            iu.purchase();
+          }
+        } else if (!iu.isBought && iu.canBeBought) {
+          iu.purchase();
+          logMsg(`💫 購買虛幻升級：iU${iu.id}`);
+        }
+      }
+    }
+  }
+
+  function maintainBlackHoles() {
+    if (typeof BlackHoles === "undefined" || (typeof Pelle !== "undefined" && Pelle.isDoomed)) return;
+    if (!BlackHole(1).isUnlocked && Currency.realityMachines.gte(100)) {
+      try { BlackHoles.unlock(); logMsg("🕳 已解鎖黑洞！"); } catch (_) {}
+    }
+    for (let i = 1; i <= 2; i++) {
+      const bh = BlackHole(i);
+      if (!bh || !bh.isUnlocked) continue;
+      if (bh.intervalUpgrade.canBeBought && Currency.realityMachines.value.times(0.15).gte(bh.intervalUpgrade.cost)) {
+        bh.intervalUpgrade.purchase();
+      }
+      if (bh.durationUpgrade.canBeBought && Currency.realityMachines.value.times(0.15).gte(bh.durationUpgrade.cost)) {
+        bh.durationUpgrade.purchase();
+      }
+      if (bh.powerUpgrade.canBeBought && Currency.realityMachines.value.times(0.15).gte(bh.powerUpgrade.cost)) {
+        bh.powerUpgrade.purchase();
+      }
+    }
+  }
+
+  function scoreGlyphBasic(g) {
+    if (!g) return -1;
+    const fxCount = Array.isArray(g.effects) ? g.effects.length : 1;
+    const lvl = g.level || 1;
+    const str = g.strength || 1;
+    const typeBonus = ({ power: 1.3, time: 1.25, replication: 1.25, dilation: 1.2, infinity: 1.15, effarig: 1.4, reality: 1.5, companion: 1.0 })[g.type] || 1;
+    return lvl * str * (1 + fxCount * 0.25) * typeBonus;
+  }
+
+  function maintainGlyphs() {
+    if (typeof Glyphs === "undefined" || (typeof Pelle !== "undefined" && Pelle.isDoomed)) return;
+    const now = Date.now();
+    if (now - STATE.lastGlyphEquipAt < 1500) return;
+    STATE.lastGlyphEquipAt = now;
+
+    // v2.6: keep AutoGlyphProcessor filter synced to current preset & missing glyphs
+    const gate = syncAutoGlyphFilter(STATE.activeLoadout);
+    if (gate) {
+      STATE.waitingForGlyphs = !gate.allMatched;
+    }
+
+    // Auto-equip empty slots with highest scoring inventory glyphs
+    const maxSlots = Glyphs.activeSlotCount || 3;
+    for (let slot = 0; slot < maxSlots; slot++) {
+      if (Glyphs.active[slot]) continue;
+      const candidates = (Glyphs.inventory || []).filter(g => g && g.type !== "cursed");
+      if (!candidates.length) break;
+      candidates.sort((a, b) => scoreGlyphForPreset(b, STATE.activeLoadout) - scoreGlyphForPreset(a, STATE.activeLoadout));
+      try { Glyphs.equip(candidates[0], slot); } catch (_) {}
+    }
+
+    // Keep at least 1 free inventory slot so Reality never blocks
+    if (typeof GameCache !== "undefined" && GameCache.glyphInventorySpace && GameCache.glyphInventorySpace.value === 0) {
+      if (typeof AutoGlyphProcessor !== "undefined" && typeof Glyphs.autoClean === "function") {
+        try { Glyphs.autoClean(1, false); } catch (_) {}
+      }
+      if (GameCache.glyphInventorySpace.value === 0 && typeof GlyphSacrificeHandler !== "undefined") {
+        const unprotected = (Glyphs.inventory || []).filter(g => g && g.idx >= (Glyphs.protectedSlots || 0));
+        if (unprotected.length) {
+          unprotected.sort((a, b) => scoreGlyphBasic(a) - scoreGlyphBasic(b));
+          try { GlyphSacrificeHandler.sacrificeGlyph(unprotected[0], true); } catch (_) {}
+        }
+      }
+    }
+  }
+
+  function maintainCelestials() {
+    if (typeof Pelle !== "undefined" && Pelle.isDoomed) return;
+
+    // Cel-1 Teresa: Perk Shop & safe RM pouring
+    if (typeof Teresa !== "undefined" && Teresa.isUnlocked) {
+      if (typeof PerkShopUpgrade !== "undefined") {
+        for (const key of Object.keys(PerkShopUpgrade)) {
+          const u = PerkShopUpgrade[key];
+          if (u && u.canBeBought) u.purchase();
+        }
+      }
+      if (Currency.realityMachines.gte(1e14) && Teresa.pouredRM < 1e24) {
+        try { Teresa.pourRM(100); } catch (_) {}
+      }
+    }
+
+    // Cel-2 Effarig: auto-buy Relic Shard unlocks
+    if (typeof Effarig !== "undefined" && Effarig.isUnlocked && typeof EffarigUnlock !== "undefined") {
+      for (const u of EffarigUnlock.all) {
+        if (u && !u.isUnlocked && u.canBeBought) {
+          u.purchase();
+          logMsg(`🦌 解鎖鹿頸長升級：${u.id}`);
+        }
+      }
+    }
+
+    // Cel-3 Nameless Ones: auto-buy Tesseracts
+    if (typeof Tesseracts !== "undefined" && Tesseracts.canBuyTesseract) {
+      try { Tesseracts.buyTesseract(); } catch (_) {}
+    }
+
+    // Cel-4 V: check for new V achievement completions
+    if (typeof V !== "undefined" && V.isUnlocked) {
+      try { V.checkForUnlocks(); } catch (_) {}
+    }
+
+    // Cel-5 Ra: buy memory/chunk upgrades & level up pets
+    if (typeof Ra !== "undefined" && Ra.isUnlocked && Ra.pets && Array.isArray(Ra.pets.all)) {
+      for (const pet of Ra.pets.all) {
+        if (!pet || !pet.isUnlocked) continue;
+        if (pet.canBuyMemoryUpgrade && !pet.memoryUpgradeCapped) pet.purchaseMemoryUpgrade();
+        if (pet.canBuyChunkUpgrade && !pet.chunkUpgradeCapped) pet.purchaseChunkUpgrade();
+        if (pet.level < (Ra.levelCap || 25) && pet.memories >= pet.requiredMemories) {
+          pet.levelUp();
+          logMsg(`☀ 太陽神寵物升級：${pet.id} Lv.${pet.level}`);
+        }
+      }
+    }
+
+    // Cel-6 Lai'tela: Dark Matter Dimensions & Singularity
+    if (typeof Laitela !== "undefined" && Laitela.isUnlocked) {
+      if (typeof DarkMatterDimensions !== "undefined") {
+        for (const d of DarkMatterDimensions.all) {
+          if (!d || !d.isUnlocked) continue;
+          if (typeof d.buyManyInterval === "function") d.buyManyInterval();
+          else if (typeof d.buyInterval === "function") d.buyInterval();
+          if (typeof d.buyManyPowerDM === "function") d.buyManyPowerDM();
+          else if (typeof d.buyPowerDM === "function") d.buyPowerDM();
+          if (typeof d.buyManyPowerDE === "function") d.buyManyPowerDE();
+          else if (typeof d.buyPowerDE === "function") d.buyPowerDE();
+          if (d.canAscend) d.ascend();
+        }
+      }
+      if (typeof Singularity !== "undefined" && Singularity.capIsReached) {
+        try { Singularity.perform(); logMsg("⚫ 已執行奇點重置！"); } catch (_) {}
+      }
+    }
+  }
+
+  // ========== v2.2: Exact "全流程編號" Glyph Engine (Guide Ch.11.2 / 15.1 / 16.2) ==========
+  // Numbering rule: 1=左上, 2=右上, 3=左下, 4=右下; Effarig E1~E7 clockwise from bottom-left RM mult
+  const GLYPH_FX_TO_NUM = {
+    power:       { powermult: 1, powerdimboost: 2, powerpow: 3, powerbuy10: 4 },
+    infinity:    { infinityrate: 1, infinityIP: 2, infinitypow: 3, infinityinfmult: 4 },
+    replication: { replicationpow: 1, replicationdtgain: 2, replicationspeed: 3, replicationglyphlevel: 4 },
+    time:        { timespeed: 1, timeetermult: 2, timepow: 3, timeEP: 4 },
+    dilation:    { dilationgalaxyThreshold: 1, dilationTTgen: 2, dilationDT: 3, dilationpow: 4 },
+    effarig:     { effarigrm: 1, effarigglyph: 2, effarigblackhole: 3, effarigachievement: 4, effarigforgotten: 5, effarigdimensions: 6, effarigantimatter: 7 }
+  };
+
+  const GLYPH_TYPE_LETTER = {
+    power: "P", infinity: "I", replication: "R", time: "T", dilation: "D", effarig: "E", reality: "Y", companion: "C"
+  };
+
+  function getGlyphEffectNums(g) {
+    if (!g || !Array.isArray(g.effects)) return [];
+    const map = GLYPH_FX_TO_NUM[g.type];
+    if (!map) return [];
+    const nums = [];
+    for (const fx of g.effects) {
+      if (map[fx] !== undefined) nums.push(map[fx]);
+    }
+    return nums.sort((a, b) => a - b);
+  }
+
+  function getGlyphCode(g) {
+    if (!g) return "?";
+    const letter = GLYPH_TYPE_LETTER[g.type] || g.type[0].toUpperCase();
+    const nums = getGlyphEffectNums(g);
+    return letter + nums.join("");
+  }
+
+  // Exact formations from guide:
+  // formation: array of preferred slot types (in order), or fallback order
+  // wanted[type]: array of desired effect numbers (guide 全流程編號)
+  // forbidden[type]: array of penalized effect numbers (e.g. R4 when farming RM!)
+  const GLYPH_PRESETS = {
+    default: {
+      label: "自動陣型 (依進度)",
+      dynamic: true
+    },
+    early: {
+      label: "前期開荒 TPDD",
+      formation: ["time", "power", "dilation", "dilation", "replication"],
+      wanted: { time: [3, 4], power: [2, 3, 4], dilation: [1, 3], replication: [2, 3, 4], infinity: [3, 4] },
+      forbidden: {}
+    },
+    rm: {
+      label: "刷 RM (ETRRR)",
+      formation: ["effarig", "time", "replication", "replication", "replication"],
+      wanted: { effarig: [1, 3, 4, 6, 7], time: [1, 2, 3], replication: [1, 2, 3], power: [2, 3, 4], infinity: [1, 3, 4] },
+      forbidden: { replication: [4], effarig: [2] } // 刷 RM 的 R 不要 4 號 GL 詞條，E 不要 2 號
+    },
+    rmHigh: {
+      label: "刷 RM 30ST+ (E1347)",
+      formation: ["effarig", "time", "replication", "replication", "replication"],
+      wanted: { effarig: [1, 3, 4, 7], time: [1, 2, 3], replication: [1, 2, 3], power: [2, 3, 4] },
+      forbidden: { replication: [4], effarig: [2] }
+    },
+    gl: {
+      label: "刷古文字等級 (EDRRR)",
+      formation: ["effarig", "dilation", "replication", "replication", "replication"],
+      wanted: { effarig: [2, 3], dilation: [1, 2, 3], replication: [2, 3, 4] },
+      forbidden: { effarig: [1] }
+    },
+    teresa: {
+      label: "Cel-1 特蕾莎 (ETTRR)",
+      formation: ["effarig", "time", "time", "replication", "replication"],
+      wanted: { effarig: [3, 5, 6, 7], time: [1, 2, 3], replication: [1, 2, 3], power: [2, 3, 4] },
+      forbidden: {}
+    },
+    nameless: {
+      label: "Cel-3 無名氏 (ETRRP)",
+      formation: ["effarig", "time", "replication", "replication", "power"],
+      wanted: { effarig: [3, 5, 6, 7], time: [1, 2, 3], replication: [1, 2, 3], power: [2, 3, 4] },
+      forbidden: { infinity: [1, 2, 3, 4], dilation: [1, 2, 3, 4] },
+      banTypes: ["infinity", "dilation"]
+    },
+    glyphKnight: {
+      label: "V1 古文騎士 (DR/R)",
+      formation: ["replication", "dilation", "power", "time", "effarig"],
+      wanted: { replication: [1, 2, 3], dilation: [1, 2, 3], power: [2, 3, 4], time: [1, 2, 3, 4], effarig: [3, 5, 7] },
+      forbidden: {}
+    },
+    antiStellar: {
+      label: "V2 反．恆星 (EDDDR)",
+      formation: ["effarig", "dilation", "dilation", "dilation", "replication"],
+      wanted: { effarig: [3, 4, 5, 7], dilation: [1, 2, 3], replication: [2, 3, 4] },
+      forbidden: { infinity: [1, 2, 3, 4] }
+    },
+    se7en: {
+      label: "V3 致命7質 (EPPPP)",
+      formation: ["effarig", "power", "power", "power", "power"],
+      wanted: { effarig: [3, 5, 7], power: [1, 2, 3, 4] },
+      forbidden: { infinity: [1, 2, 3, 4] },
+      banTypes: ["infinity"]
+    },
+    youngBoy: {
+      label: "V4 菜就多練 (ETTTT)",
+      formation: ["effarig", "time", "time", "time", "time"],
+      wanted: { effarig: [3, 5, 6, 7], time: [1, 2, 3, 4] },
+      forbidden: { dilation: [1, 2, 3, 4] },
+      banTypes: ["dilation"]
+    },
+    eternalSunshine: {
+      label: "V5 永恆曙光 (ETRRR)",
+      formation: ["effarig", "time", "replication", "replication", "replication"],
+      wanted: { effarig: [3, 4, 5, 6, 7], time: [1, 2, 3, 4], replication: [1, 2, 3, 4] },
+      forbidden: {}
+    },
+    matterception: {
+      label: "V6 物質感知 (EDDDP)",
+      formation: ["effarig", "dilation", "dilation", "dilation", "power"],
+      wanted: { effarig: [3, 5, 6, 7], dilation: [1, 2, 3, 4], power: [1, 2, 3, 4] },
+      forbidden: {}
+    }
+  };
+
+  function resolveEffectivePresetKey(presetKey) {
+    if (presetKey && presetKey !== "default" && GLYPH_PRESETS[presetKey]) return presetKey;
+    const rmExp = (typeof Currency !== "undefined" && Currency.realityMachines) ? Currency.realityMachines.exponent : 0;
+    const has30ST = (typeof V !== "undefined" && V.spaceTheorems >= 30);
+    if (rmExp < 14) return "early";
+    if (rmExp < 30) return "rm";
+    return has30ST ? "rmHigh" : "rm";
+  }
+
+  // Guide priority: 詞條種類 (effect match) ＞ 數值效果 (rarity/level)
+  function scoreGlyphForType(g, targetType, presetKey) {
+    if (!g || g.type === "cursed" || g.type === "companion") return -1;
+    const effKey = resolveEffectivePresetKey(presetKey);
+    const preset = GLYPH_PRESETS[effKey] || GLYPH_PRESETS.rm;
+    if (preset.banTypes && preset.banTypes.includes(g.type)) return -1;
+    if (targetType && g.type !== targetType) return -1;
+
+    const nums = getGlyphEffectNums(g);
+    const want = (preset.wanted && preset.wanted[g.type]) || [];
+    const forb = (preset.forbidden && preset.forbidden[g.type]) || [];
+
+    let fxScore = 1;
+    if (g.type === "reality") {
+      fxScore = 1e6; // Reality glyphs always top priority for matching slots
+    } else {
+      let hits = 0;
+      for (const n of nums) {
+        if (want.includes(n)) {
+          hits++;
+          fxScore *= 10; // Strict: each wanted 全流程編號 effect multiplies score by 10x!
+        } else if (forb.includes(n)) {
+          fxScore *= 0.01; // Heavy penalty for forbidden effects (e.g. R4 when farming RM)
+        }
+      }
+      // Bonus if ALL core wanted effects are present
+      if (want.length > 0 && hits >= Math.min(3, want.length)) fxScore *= 5;
+    }
+
+    const lvl = g.level || 1;
+    const str = g.strength || 1;
+    // Secondary tie-breaker: rarity & level
+    return fxScore * (1 + Math.log10(Math.max(10, lvl))) * (1 + str);
+  }
+
+  function scoreGlyphForPreset(g, presetKey) {
+    return scoreGlyphForType(g, null, presetKey);
+  }
+
+  // ========== v2.6: AutoGlyphProcessor Filter Sync & Missing-Glyph Gate ==========
+  // Maps each glyph type's 全流程編號 (guide) to local index in player.reality.glyphs.filter.types[type].effectScores
+  // Verified from src/core/secret-formula/reality/glyph-effects.js bitmaskIndex - bitmaskIndexOffset(type)
+  const GLYPH_FX_LOCAL_IDX = {
+    time:        { 1: 1, 2: 2, 3: 0, 4: 3 },               // offset 0: 0=timepow(3), 1=timespeed(1), 2=timeetermult(2), 3=timeEP(4)
+    dilation:    { 1: 1, 2: 2, 3: 0, 4: 3 },               // offset 4: 0=dilationDT(3), 1=galaxyThreshold(1), 2=TTgen(2), 3=pow(4)
+    replication: { 1: 1, 2: 2, 3: 0, 4: 3 },               // offset 8: 0=speed(3), 1=pow(1), 2=dtgain(2), 3=glyphlevel(4)
+    infinity:    { 1: 1, 2: 2, 3: 0, 4: 3 },               // offset 12: 0=pow(3), 1=rate(1), 2=IP(2), 3=infmult(4)
+    power:       { 1: 1, 2: 2, 3: 0, 4: 3 },               // offset 16: 0=pow(3), 1=mult(1), 2=dimboost(2), 3=buy10(4)
+    effarig:     { 1: 0, 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 7: 6 } // offset 20: E1..E7 clockwise
+  };
+
+  function hasRequiredGlyphsForPreset(presetKey) {
+    const effKey = resolveEffectivePresetKey(presetKey);
+    const preset = GLYPH_PRESETS[effKey] || GLYPH_PRESETS.rm;
+    const maxSlots = (typeof Glyphs !== "undefined" && Glyphs.activeSlotCount) ? Glyphs.activeSlotCount : 3;
+    let targetCount = maxSlots;
+    if (effKey === "glyphKnight" && typeof VRunUnlock !== "undefined") {
+      const comps = VRunUnlock(0) ? VRunUnlock(0).completions : 0;
+      targetCount = Math.max(0, 5 - comps);
+    }
+    const formation = (preset.formation || ["effarig", "time", "replication", "replication", "replication"]).slice(0, targetCount);
+
+    const pool = [];
+    if (typeof Glyphs !== "undefined") {
+      for (const g of (Glyphs.active || [])) if (g && g.type !== "cursed" && g.type !== "companion") pool.push(g);
+      for (const g of (Glyphs.inventory || [])) if (g && g.type !== "cursed" && g.type !== "companion") pool.push(g);
+    }
+
+    const usedIds = new Set();
+    const missingTypes = [];
+    const missingCounts = {};
+    let matched = 0;
+
+    for (const wantType of formation) {
+      const wantNums = (preset.wanted && preset.wanted[wantType]) || [];
+      const forbNums = (preset.forbidden && preset.forbidden[wantType]) || [];
+      const cands = pool.filter(g => {
+        if (usedIds.has(g.id) || g.type !== wantType) return false;
+        const nums = getGlyphEffectNums(g);
+        // Must have NO forbidden effects
+        if (forbNums.some(f => nums.includes(f))) return false;
+        // Must match wanted effects
+        if (wantNums.length === 0) return true;
+        const hits = nums.filter(n => wantNums.includes(n)).length;
+        const minHits = effKey === "early" ? 1 : Math.min(2, wantNums.length, Math.max(1, nums.length));
+        return hits >= minHits;
+      });
+      if (cands.length > 0) {
+        cands.sort((a, b) => scoreGlyphForType(b, wantType, effKey) - scoreGlyphForType(a, wantType, effKey));
+        usedIds.add(cands[0].id);
+        matched++;
+      } else {
+        missingTypes.push(wantType);
+        missingCounts[wantType] = (missingCounts[wantType] || 0) + 1;
+      }
+    }
+
+    const missingSummary = Object.entries(missingCounts)
+      .map(([t, c]) => `${GLYPH_TYPE_LETTER[t] || t[0].toUpperCase()}×${c}`)
+      .join(" ");
+
+    return {
+      presetKey: effKey,
+      label: preset.label || effKey,
+      allMatched: missingTypes.length === 0,
+      matched,
+      total: formation.length,
+      missingTypes: [...new Set(missingTypes)],
+      missingCounts,
+      missingSummary
+    };
+  }
+
+  function syncAutoGlyphFilter(presetKey) {
+    if (!STATE.autoGlyphFilter) return null;
+    if (typeof AutoGlyphProcessor === "undefined" || typeof AUTO_GLYPH_SCORE === "undefined") return null;
+    const filter = player && player.reality && player.reality.glyphs && player.reality.glyphs.filter;
+    if (!filter || !filter.types) return null;
+
+    const gate = hasRequiredGlyphsForPreset(presetKey);
+    const preset = GLYPH_PRESETS[gate.presetKey] || GLYPH_PRESETS.rm;
+    const missingSet = new Set(gate.missingTypes);
+    const banSet = new Set(preset.banTypes || []);
+
+    const filterSig = `${gate.presetKey}|${[...missingSet].sort().join(",")}`;
+    if (STATE.lastFilterKey !== filterSig) {
+      STATE.lastFilterKey = filterSig;
+      AutoGlyphProcessor.scoreMode = AUTO_GLYPH_SCORE.EFFECT_SCORE;
+      for (const [type, idxMap] of Object.entries(GLYPH_FX_LOCAL_IDX)) {
+        const cfg = filter.types[type];
+        if (!cfg || !Array.isArray(cfg.effectScores)) continue;
+        const isBanned = banSet.has(type);
+        const isMissing = missingSet.has(type);
+        const wantNums = (preset.wanted && preset.wanted[type]) || [];
+        const forbNums = (preset.forbidden && preset.forbidden[type]) || [];
+        const wantedScore = isBanned ? -500 : (isMissing ? 200 : 40);
+        const neutralScore = isBanned ? -500 : (isMissing ? 10 : 0);
+        const forbScore = -500;
+
+        for (let i = 0; i < cfg.effectScores.length; i++) cfg.effectScores[i] = neutralScore;
+        for (const num of wantNums) {
+          const localIdx = idxMap[num];
+          if (localIdx !== undefined && localIdx < cfg.effectScores.length) cfg.effectScores[localIdx] = wantedScore;
+        }
+        for (const num of forbNums) {
+          const localIdx = idxMap[num];
+          if (localIdx !== undefined && localIdx < cfg.effectScores.length) cfg.effectScores[localIdx] = forbScore;
+        }
+        cfg.score = isBanned ? 999 : (isMissing ? 150 : 80);
+      }
+      if (gate.allMatched) {
+        logMsg(`✅ 符文已全數符合 ${gate.label}（${gate.matched}/${gate.total}），已恢復平衡過濾器`);
+      } else {
+        logMsg(`🧪 自動調整符文過濾器：目標 ${gate.label}（缺 ${gate.missingSummary}），只挑符合詞條直到齊全`);
+      }
+    }
+    return gate;
+  }
+
+  function equipPresetLoadout(presetKey, forceSwap = false) {
+    if (typeof Glyphs === "undefined" || (typeof Pelle !== "undefined" && Pelle.isDoomed)) return 0;
+    const effKey = resolveEffectivePresetKey(presetKey);
+    const preset = GLYPH_PRESETS[effKey] || GLYPH_PRESETS.rm;
+    STATE.activeLoadout = presetKey;
+
+    const maxSlots = Glyphs.activeSlotCount || 3;
+    let targetCount = maxSlots;
+    if (presetKey === "glyphKnight" && typeof VRunUnlock !== "undefined") {
+      const comps = VRunUnlock(0) ? VRunUnlock(0).completions : 0;
+      targetCount = Math.max(0, 5 - comps);
+    }
+
+    // Build pool from inventory (+ active if forceSwap)
+    const pool = [...(Glyphs.inventory || []).filter(g => g && g.type !== "cursed" && g.type !== "companion")];
+    if (forceSwap) {
+      for (const ag of (Glyphs.active || [])) {
+        if (ag && ag.type !== "cursed" && ag.type !== "companion") pool.push(ag);
+      }
+    }
+
+    // Match each formation slot strictly by type first, picking the highest 全流程編號 effect score
+    const formation = (preset.formation || ["effarig", "time", "replication", "replication", "replication"]).slice(0, targetCount);
+    const chosen = [];
+    const usedIds = new Set();
+
+    // Pass 1: exact formation type match
+    for (let i = 0; i < formation.length; i++) {
+      const wantType = formation[i];
+      const cands = pool.filter(g => !usedIds.has(g.id) && g.type === wantType);
+      if (!cands.length) continue;
+      cands.sort((a, b) => scoreGlyphForType(b, wantType, effKey) - scoreGlyphForType(a, wantType, effKey));
+      if (scoreGlyphForType(cands[0], wantType, effKey) > 0) {
+        chosen.push(cands[0]);
+        usedIds.add(cands[0].id);
+      }
+    }
+
+    // Pass 2: fill any remaining slots with best non-banned glyphs
+    while (chosen.length < targetCount) {
+      const cands = pool.filter(g => !usedIds.has(g.id) && scoreGlyphForType(g, null, effKey) > 0);
+      if (!cands.length) break;
+      cands.sort((a, b) => scoreGlyphForType(b, null, effKey) - scoreGlyphForType(a, null, effKey));
+      chosen.push(cands[0]);
+      usedIds.add(cands[0].id);
+    }
+
+    if (!forceSwap) {
+      let equipped = 0;
+      for (let slot = 0; slot < targetCount; slot++) {
+        if (Glyphs.active[slot]) continue;
+        const pick = chosen.find(c => c && Glyphs.inventory.includes(c));
+        if (!pick) break;
+        try { Glyphs.equip(pick, slot); equipped++; } catch (_) {}
+      }
+      return equipped;
+    }
+
+    // Force-swap: unequip active glyphs not in chosen (respecting free inventory space)
+    const chosenIds = new Set(chosen.map(c => c.id));
+    for (let slot = 0; slot < maxSlots; slot++) {
+      const ag = Glyphs.active[slot];
+      if (!ag || ag.type === "companion") continue;
+      if (slot >= targetCount || !chosenIds.has(ag.id)) {
+        const freeIdx = Glyphs.findFreeIndex ? Glyphs.findFreeIndex(false) : Glyphs.inventory.findIndex(x => x === null);
+        if (freeIdx >= 0) {
+          try { Glyphs.unequip(slot, freeIdx); } catch (_) {}
+        }
+      }
+    }
+    for (let slot = 0; slot < targetCount; slot++) {
+      if (Glyphs.active[slot]) continue;
+      const pick = chosen.find(c => !Glyphs.active.includes(c) && Glyphs.inventory.includes(c));
+      if (!pick) break;
+      try { Glyphs.equip(pick, slot); } catch (_) {}
+    }
+    const codes = chosen.map(getGlyphCode).join(" ");
+    logMsg(`💎 配裝 ${preset.label}：${codes || "無"}`);
+    return chosen.length;
+  }
+
+  function detectNextVAchievementPreset() {
+    if (typeof VRunUnlock === "undefined") return "default";
+    // Order: easiest/recommended first
+    const order = [
+      [0, "glyphKnight"],
+      [1, "antiStellar"],
+      [2, "se7en"],
+      [3, "youngBoy"],
+      [4, "eternalSunshine"],
+      [5, "matterception"]
+    ];
+    for (const [id, key] of order) {
+      const vu = VRunUnlock(id);
+      if (vu && vu.completions < 6) return key;
+    }
+    return "default";
+  }
+
+  function getNamelessPuzzleStatus() {
+    if (typeof EnslavedProgress === "undefined") return { done: 0, total: 7, next: "" };
+    const checks = [
+      ["secretStudy", "隱藏研究 TS12 (+100 TT)"],
+      ["feelEternity", "FEEL ETERNITY"],
+      ["storedTime", "釋放 1 年儲存時間"],
+      ["ec1", "一次拿超過 5 次 EC1"],
+      ["ec6", "EC6 完成 5 次後再進入"],
+      ["challengeCombo", "EC6 內進入 C10"],
+      ["c10", "C10 買超過 1 個星系"]
+    ];
+    let done = 0;
+    let next = "";
+    for (const [k, label] of checks) {
+      const prog = EnslavedProgress[k];
+      if (prog && prog.hasProgress) done++;
+      else if (!next) next = label;
+    }
+    return { done, total: checks.length, next };
+  }
+
+  function solveNamelessPuzzle() {
+    if (typeof Enslaved === "undefined" || !Enslaved.isRunning) return false;
+    const status = getNamelessPuzzleStatus();
+    setPhase("🕰 Cel-3 無名氏解謎", `已完成 ${status.done}/${status.total} 項線索`);
+
+    // 1. Secret Time Study (TS12) for +100 TT
+    if (!player.celestials.enslaved.hasSecretStudy) {
+      player.celestials.enslaved.hasSecretStudy = true;
+      Currency.timeTheorems.add(100);
+      if (EnslavedProgress.secretStudy) EnslavedProgress.secretStudy.giveProgress();
+      logMsg("🕰 已點擊隱藏研究 TS12 (+100 TT)");
+    }
+
+    // 2. FEEL ETERNITY button (replaces Fix Infinity inside Nameless)
+    if (player.break && EnslavedProgress.feelEternity && !EnslavedProgress.feelEternity.hasProgress) {
+      try {
+        Enslaved.feelEternity();
+        logMsg("🕰 已觸發 FEEL ETERNITY！");
+      } catch (_) {}
+    }
+
+    // 3. Discharge stored game time (>= 1 year = 31536000000 ms)
+    const ONE_YEAR_MS = 365 * 24 * 3600 * 1000;
+    if (EnslavedProgress.storedTime && !EnslavedProgress.storedTime.hasProgress) {
+      const stored = player.celestials.enslaved.stored || 0;
+      if (stored >= ONE_YEAR_MS) {
+        try {
+          Enslaved.useStoredTime(false);
+          logMsg("🕰 已釋放 >1 年儲存時間！");
+        } catch (_) {}
+      }
+    }
+
+    // 4. EC6 + C10 Combo (cheaper RGs & galaxies without 8th ADs)
+    if (EternityChallenge(6).completions >= 5 && EnslavedProgress.challengeCombo && !EnslavedProgress.challengeCombo.hasProgress) {
+      if (!EternityChallenge(6).isRunning) {
+        if (EternityChallenge(6).isUnlocked) {
+          EternityChallenge(6).start(true);
+          logMsg("🕰 已於完成 5 次後再次進入 EC6！");
+        }
+      } else if (!NormalChallenge(10).isRunning) {
+        NormalChallenge(10).start();
+        logMsg("🕰 已在 EC6 內進入 C10（解鎖組合技）！");
+      }
+    }
+
+    // 5. Auto-equip Nameless glyph preset if enabled
+    if (STATE.autoLoadoutEnabled && STATE.activeLoadout !== "nameless") {
+      equipPresetLoadout("nameless", false);
+    }
+
+    return true;
+  }
+
+  // ---------- Cel-7: Pelle (Doomed Reality) — Full Guide Limits (Ch. 19~22) ----------
+  const CEL7_EARLY_TREES = [
+    { minTT: 103, tree: "11,21,22,32,42,51,61,73,83,93,103,111,123,133,143,151,161,171|0" },
+    { minTT: 75,  tree: "11,21,22,32,42,51,61,71,81,91,101,111,123,133,143,151,161,171|0" },
+    { minTT: 48,  tree: "11,21,22,32,42,51,61,71,81,91,101,111,123,133|0" },
+    { minTT: 11,  tree: "11,21,22,32,42,51,61,71,81,91,101|0" },
+    { minTT: 0,   tree: "11,21,22|0" }
+  ];
+  const CEL7_DILATION_TREE = "11,21,22,31,32,33,41,42,51,61,62,73,83,93,103,71,72,81,82,91,92,101,102,111,123,133,143,151,161,162,171,181,191,192,193,214,201,211,212,213,222,223,226,228,232,234|0";
+
+  function buyPelleUpgradesSmart() {
+    if (typeof PelleUpgrade === "undefined") return;
+    // Per guide Ch. 19.1: PU11 (AD mult) is #1 highest priority!
+    const pu11 = PelleUpgrade.antimatterDimensionMult;
+    const pu13 = PelleUpgrade.glyphLevels;
+    const pu14 = PelleUpgrade.infConversion;
+    const pu15 = PelleUpgrade.galaxyPower;
+    const pu12 = PelleUpgrade.timeSpeedMult;
+    if (pu11 && pu11.canBeBought) pu11.purchase();
+
+    // Buy affordable one-time QoL / keep upgrades next
+    const rebuyKeys = new Set(["antimatterDimensionMult", "timeSpeedMult", "glyphLevels", "infConversion", "galaxyPower"]);
+    if (Array.isArray(PelleUpgrade.all)) {
+      for (const u of PelleUpgrade.all) {
+        if (u && !rebuyKeys.has(u.id) && !u.isBought && u.canBeBought) {
+          u.purchase();
+          logMsg(`🔥 購買佩勒保留升級：${u.id}`);
+        }
+      }
+    }
+
+    // Remaining rebuyables: PU13/PU14 > PU15 >> skip PU12 (timeSpeedMult) unless <1% RS
+    const rs = Currency.realityShards ? Currency.realityShards.value : new Decimal(0);
+    const pu11Cap = !pu11 || pu11.isCapped;
+    const pu11Cost = pu11 ? pu11.cost : new Decimal("1e308");
+
+    if (pu13 && pu13.canBeBought && (pu11Cap || pu13.cost.lte(pu11Cost.times(0.5)))) pu13.purchase();
+    if (pu14 && pu14.canBeBought && (pu11Cap || pu14.cost.lte(pu11Cost.times(0.5)))) pu14.purchase();
+    if (pu15 && pu15.canBeBought && (pu11Cap || pu15.cost.lte(pu11Cost.times(0.3)))) pu15.purchase();
+    // Skip PU12 (game speed) unless practically free (<1% of current RS) to save RS for walls
+    if (pu12 && pu12.canBeBought && rs.times(0.01).gte(pu12.cost)) pu12.purchase();
+  }
+
+  function buyGalaxyGeneratorSmart() {
+    if (typeof GalaxyGenerator === "undefined" || !GalaxyGenerator.isUnlocked || typeof GalaxyGeneratorUpgrades === "undefined") return;
+    // Per guide Ch. 22.2: prioritize upgrades 3~5 (AM/IP/EP) which don't spend galaxies
+    const freeKeys = ["galaxyGeneratorAntimatterMult", "galaxyGeneratorIPMult", "galaxyGeneratorEPMult"];
+    for (const k of freeKeys) {
+      const u = GalaxyGeneratorUpgrades[k];
+      if (u && u.canBeBought) u.purchase();
+    }
+    // Only spend galaxies on upgrades 1~2 when we hold >= 2x their cost
+    const galKeys = ["galaxyGeneratorAdditive", "galaxyGeneratorMultiplicative"];
+    const curGals = Currency.galaxyGeneratorGalaxies ? Currency.galaxyGeneratorGalaxies.value : 0;
+    for (const k of galKeys) {
+      const u = GalaxyGeneratorUpgrades[k];
+      if (u && u.canBeBought && curGals >= u.cost * 2) u.purchase();
+    }
+  }
+
+  function managePelleRifts() {
+    if (typeof PelleRifts === "undefined") return;
+    const r = {
+      vacuum: PelleRifts.vacuum,
+      decay: PelleRifts.decay,
+      chaos: PelleRifts.chaos,
+      recursion: PelleRifts.recursion,
+      paradox: PelleRifts.paradox
+    };
+    const unlocked = key => r[key] && r[key].canBeApplied && !r[key].isMaxed;
+
+    // Choose up to 2 highest-priority rifts for current Pelle stage
+    const desired = [];
+    const pick = key => {
+      if (desired.length < 2 && unlocked(key) && !desired.includes(key)) desired.push(key);
+    };
+
+    if (unlocked("paradox")) {
+      // Dilation stage: always fill Paradox (Rift 5); pair with Recursion (Rift 4) once EP >= 1e1000 or Paradox >= 50%
+      pick("paradox");
+      if (unlocked("recursion") && (Currency.eternityPoints.exponent >= 1000 || r.paradox.percentage >= 0.5)) {
+        pick("recursion");
+      }
+      pick("chaos");
+      pick("vacuum");
+    } else if (unlocked("chaos")) {
+      // Eternity stage: rush Chaos 9% (locks Decay) & 15% (unlocks glyph effects)
+      if (r.chaos.percentage < 0.09) {
+        pick("chaos");
+        pick("decay");
+      } else if (r.chaos.percentage < 0.15) {
+        pick("chaos");
+        pick("vacuum");
+      } else {
+        pick("recursion");
+        pick("chaos");
+        pick("vacuum");
+        pick("decay");
+      }
+    } else {
+      // Pre-Eternity: Decay (Rift 2) & Vacuum (Rift 1)
+      pick("decay");
+      pick("vacuum");
+    }
+
+    // Turn OFF any active rift not in desired first (strictly respects max 2 active rifts)
+    for (const key of Object.keys(r)) {
+      const rift = r[key];
+      if (rift && rift.isActive && !desired.includes(key)) {
+        try { rift.toggle(); } catch (_) {}
+      }
+    }
+    // Turn ON desired rifts
+    for (const key of desired) {
+      const rift = r[key];
+      if (rift && !rift.isActive && rift.canBeApplied && !rift.isMaxed) {
+        try { rift.toggle(); } catch (_) {}
+      }
+    }
+  }
+
+  function equipPelleSingleGlyph(wantedType) {
+    if (typeof Glyphs === "undefined" || typeof PelleRifts === "undefined") return;
+    // Pelle unlocks 1 glyph slot at Vacuum Rift 4%
+    if (!PelleRifts.vacuum || !PelleRifts.vacuum.milestones[0] || !PelleRifts.vacuum.milestones[0].canBeApplied) return;
+    const cur = Glyphs.active[0];
+    if (cur && cur.type === wantedType) return;
+    // Never force-unequip mid-EC; only equip into empty slot safely
+    if (cur) return;
+    const cands = (Glyphs.inventory || []).filter(g => g && g.type === wantedType);
+    if (!cands.length) return;
+    cands.sort((a, b) => (b.strength || 1) - (a.strength || 1) || (b.level || 1) - (a.level || 1));
+    try {
+      Glyphs.equip(cands[0], 0);
+      logMsg(`🔥 佩勒單槽裝備古文字：${wantedType}`);
+    } catch (_) {}
+  }
+
+  function isPelleHoldingTimeGlyph() {
+    return typeof Glyphs !== "undefined" && Glyphs.active[0] && Glyphs.active[0].type === "time";
+  }
+
+  function getNextCel7ECStep() {
+    for (const step of CEL7_EC_PLAN) {
+      if (step.type === "EC") {
+        if (EternityChallenge(step.ecId).completions < step.comp) return step;
+      } else {
+        const idx = CEL7_EC_PLAN.indexOf(step);
+        const nextEC = CEL7_EC_PLAN.slice(idx + 1).find(s => s.type === "EC");
+        if (nextEC && EternityChallenge(nextEC.ecId).completions >= nextEC.comp) continue;
+        if (nextEC && totalTT() >= nextEC.tt) continue;
+        return step;
+      }
+    }
+    return null;
+  }
+
+  function runPelleDilation() {
+    configureEternityAutobuyers();
+    buyEternityStuff();
+    equipPelleSingleGlyph("dilation");
+
+    // Pre-Dilation check (Ch. 21 footer): unlock Dilation once >= 14,700 TT
+    if (!PlayerProgress.dilationUnlocked()) {
+      ensureStudyTree(CEL7_DILATION_TREE);
+      if (TimeStudy.dilation.canBeBought) TimeStudy.dilation.purchase();
+      setPhase("🔥 Cel-7 佩勒膨脹前", `TT ${totalTT()} | 裂痕4 ${(PelleRifts.recursion.percentage * 100).toFixed(1)}%`);
+      doSmartCrunchAndPush();
+      return;
+    }
+
+    ensureStudyTree(CEL7_DILATION_TREE);
+    tryUnlockTimeDimensions();
+    maxAllTimeDimensions();
+    TimeTheorems.buyMax(true);
+
+    // Ch. 22.1: pause DU spending at 1e15 / 1e25 / 1e50 DT until Paradox Rift hits 15% / 25% / 50%
+    const dtExp = Currency.dilatedTime.exponent;
+    const pPct = PelleRifts.paradox ? PelleRifts.paradox.percentage : 0;
+    const holdForParadox =
+      (dtExp >= 15 && pPct < 0.15) ||
+      (dtExp >= 25 && pPct < 0.25) ||
+      (dtExp >= 50 && pPct < 0.50);
+
+    if (!holdForParadox) {
+      // One-time DUs first, then rebuyable priority: DU4 > DU1 > DU5 > DU6 > DU2 (DU3 only after Paradox >= 50%)
+      const duOrder = [
+        "doubleGalaxies", "tdMultReplicanti", "ndMultDT", "ipMultDT",
+        "timeStudySplit", "dilationPenalty", "ttGenerator", "galaxyThresholdPelle", "flatDilationMult",
+        "dtGainPelle", "dtGain", "galaxyMultiplier", "tickspeedPower", "galaxyThreshold"
+      ];
+      if (pPct >= 0.50) duOrder.push("tachyonGain");
+      for (const k of duOrder) {
+        const u = DilationUpgrade[k];
+        if (u && u.canBeBought) u.purchase();
+      }
+    }
+
+    // Buy Tesseracts at Galaxy Generator end-game (~1e12 galaxies)
+    if (typeof Tesseracts !== "undefined" && Tesseracts.canBuyTesseract) {
+      try { Tesseracts.buyTesseract(); } catch (_) {}
+    }
+
+    setPhase("🔥 Cel-7 佩勒膨脹終局", `DT ${safeFormat(Currency.dilatedTime.value)} | 裂痕5 ${(pPct * 100).toFixed(1)}%${holdForParadox ? " (存DT填裂痕5)" : ""}`);
+    doSmartCrunchAndPush();
+  }
+
+  function runPelle() {
+    if (typeof GameEnd !== "undefined" && GameEnd.creditsEverClosed) {
+      setPhase("🏆 全遊戲通關！", "佩勒終局已完成");
+      return;
+    }
+
+    buyPelleUpgradesSmart();
+    buyGalaxyGeneratorSmart();
+    managePelleRifts();
+
+    // Strike 1 pre-crunch safety (Ch. 19.2):
+    // 1) Before 2nd remnant at 5e13 AM, don't reset with DimBoost — armageddon first
+    // 2) At 1.8e308 AM before Strike 1, armageddon once for ~118 remnants before crunching
+    const now = Date.now();
+    const curRem = Currency.remnants ? Currency.remnants.value : 0;
+    const gainRem = (typeof Pelle !== "undefined" && Pelle.remnantsGain) ? Pelle.remnantsGain : 0;
+    if (!PelleStrikes.infinity.hasStrike) {
+      if (Player.canCrunch && curRem < 100 && gainRem >= 80 && typeof Pelle.armageddon === "function") {
+        STATE.lastArmageddonAt = now;
+        try { Pelle.armageddon(true); logMsg(`🔥 衝擊1前末日：+${safeFormat(gainRem)} 遺物`); } catch (_) {}
+        return;
+      }
+    }
+
+    // Safe periodic Armageddon when remnants jump >= 10x (skip while inside EC or holding DT for Paradox)
+    if (now - STATE.lastArmageddonAt > 30000 && !EternityChallenge.isRunning && typeof Pelle !== "undefined" && typeof Pelle.armageddon === "function") {
+      if (gainRem > 0 && (curRem === 0 || gainRem >= curRem * 10)) {
+        STATE.lastArmageddonAt = now;
+        try { Pelle.armageddon(true); logMsg(`🔥 執行世界末日！+${safeFormat(gainRem)} 遺物`); } catch (_) {}
+        return;
+      }
+    }
+
+    // Equip Power glyph once Vacuum 4% unlocks the slot (before Chaos 15%)
+    if (PelleRifts.chaos && PelleRifts.chaos.percentage < 0.15) {
+      equipPelleSingleGlyph("power");
+    }
+
+    // Pre-Eternity inside Pelle reuses our Stage 1~5 dynamic limits (Stage 2 1G/8DB, Stage 3 提升:關/0/7/0/8, Stage 4 0/(maxG-5))
+    if (!PlayerProgress.infinityUnlocked()) {
+      // Ch. 19.2: before 2nd remnant at 5e13 AM, hold DimBoosts so we grab remnant #2 first
+      if (!PelleStrikes.infinity.hasStrike && curRem < 2 && Currency.antimatter.exponent >= 12) {
+        if (gainRem >= 2) {
+          STATE.lastArmageddonAt = now;
+          try { Pelle.armageddon(true); } catch (_) {}
+          return;
+        }
+        buyDimensionsSmart(false);
+        return;
+      }
+      runPreInfinity();
+    } else if (!player.break) {
+      runFirstInfinityToBreak();
+    } else if (!BreakInfinityUpgrade.galaxyBoost.isBought) {
+      runBreakInfinity();
+    } else if (!Replicanti.areUnlocked) {
+      runInfinityChallenges();
+    } else if (!PlayerProgress.eternityUnlocked()) {
+      runReplicantiToEternity();
+    } else if (totalTT() < 143 && !allECsDone()) {
+      // Ch. 20: Cel-7 Early Eternity (1 EP -> 143 TT)
+      configureEternityAutobuyers();
+      // Time Glyph key limit (Ch. 20.1): keep EP unspent when holding Time glyph at >= 1e15 EP
+      const holdTDForTimeGlyph = isPelleHoldingTimeGlyph() && Currency.eternityPoints.exponent >= 15;
+      if (holdTDForTimeGlyph) {
+        for (const ab of Autobuyer.timeDimension.zeroIndexed) ab.isActive = false;
+      } else {
+        maxAllTimeDimensions();
+      }
+      TimeTheorems.buyMax(true);
+      for (const eu of [
+        EternityUpgrade.idMultEP, EternityUpgrade.idMultEternities,
+        EternityUpgrade.idMultICRecords, EternityUpgrade.tdMultAchs,
+        EternityUpgrade.tdMultTheorems, EternityUpgrade.tdMultRealTime
+      ]) {
+        if (eu.canBeBought) eu.purchase();
+      }
+      if (Replicanti.areUnlocked) {
+        ReplicantiUpgrade.chance.purchase();
+        ReplicantiUpgrade.interval.purchase();
+        ReplicantiUpgrade.galaxies.purchase();
+        if (Replicanti.galaxies.canBuyMore) replicantiGalaxy(true);
+      }
+      InfinityDimensions.buyMax();
+      InfinityUpgrade.ipMult.buyMax();
+
+      const tt = totalTT();
+      const picked = CEL7_EARLY_TREES.find(x => tt >= x.minTT) || CEL7_EARLY_TREES[CEL7_EARLY_TREES.length - 1];
+      ensureStudyTree(picked.tree);
+      setPhase("🔥 Cel-7 永恆開局", `TT ${tt} / 143 | EP ${safeFormat(Currency.eternityPoints.value)}${holdTDForTimeGlyph ? " (關自動TD保EP)" : ""}`);
+      doSmartCrunchAndPush();
+      if (Player.canEternity && (Currency.eternityPoints.lt(10) || gainedEternityPoints().gte(Currency.eternityPoints.value.times(2)))) {
+        eternity(false, true);
+      }
+    } else if (!allECsDone()) {
+      const step = getNextCel7ECStep();
+      if (!step) return;
+      configureEternityAutobuyers();
+
+      const holdTDForTimeGlyph = isPelleHoldingTimeGlyph() && Currency.eternityPoints.exponent >= 15;
+      if (holdTDForTimeGlyph) {
+        for (const ab of Autobuyer.timeDimension.zeroIndexed) ab.isActive = false;
+      } else {
+        maxAllTimeDimensions();
+      }
+      TimeTheorems.buyMax(true);
+      for (const eu of [
+        EternityUpgrade.idMultEP, EternityUpgrade.idMultEternities,
+        EternityUpgrade.idMultICRecords, EternityUpgrade.tdMultAchs,
+        EternityUpgrade.tdMultTheorems, EternityUpgrade.tdMultRealTime
+      ]) {
+        if (eu.canBeBought) eu.purchase();
+      }
+
+      // Equip recommended Cel-7 glyph if slot is free
+      if (step.glyph) equipPelleSingleGlyph(step.glyph);
+
+      const tt = totalTT();
+      if (EternityChallenge.isRunning) {
+        const curEC = EternityChallenge.current;
+        setPhase("🔥 Cel-7 佩勒 EC", `${step.label} (${step.glyph || "Infin"}) | IP ${safeFormat(Currency.infinityPoints.value)}`);
+
+        // Cel-7 EC-specific limits:
+        if (curEC.id === 4) {
+          // EC4: do NOT spam crunch — crunch only every 60s and stop at last infinity
+          if (Autobuyer.bigCrunch.isUnlocked) Autobuyer.bigCrunch.isActive = false;
+          if (Galaxy.canBeBought && Galaxy.requirement.isSatisfied) requestGalaxyReset(true);
+          if (DimBoost.canBeBought && DimBoost.requirement.isSatisfied) requestDimensionBoost(true);
+          maxAll();
+          const maxInfs = curEC.config.restriction(curEC.completions);
+          const curInfs = Currency.infinities.value.toNumber();
+          if (Player.canCrunch && curInfs + 1 < maxInfs && Time.thisInfinityRealTime.totalSeconds >= 60) {
+            bigCrunchResetRequest(true);
+          }
+          if (Player.canEternity) eternity(false, true);
+          return;
+        }
+        if (curEC.id === 8) {
+          // EC8: disable ID & Replicanti autobuyers, buy ID1 only, chance cap 10%/5%/3%
+          for (const ab of Autobuyer.infinityDimension.zeroIndexed) ab.isActive = false;
+          for (const ab of Autobuyer.replicantiUpgrade.zeroIndexed) ab.isActive = false;
+          if (InfinityDimension(1).isUnlocked) InfinityDimension(1).buyMax();
+          const chanceCap = curEC.completions >= 4 ? 0.03 : (curEC.completions === 3 ? 0.05 : 0.10);
+          if (ReplicantiUpgrade.chance.value < chanceCap) ReplicantiUpgrade.chance.purchase();
+          ReplicantiUpgrade.galaxies.purchase();
+          ReplicantiUpgrade.interval.purchase();
+        }
+        if (curEC.id === 10) {
+          // EC10: hold C to rapidly build Infinities
+          maxAll();
+          if (Player.canCrunch) bigCrunchResetRequest(true);
+          if (Player.canEternity) eternity(false, true);
+          return;
+        }
+        if (curEC.id === 12 && Autobuyer.eternity.isUnlocked) {
+          Autobuyer.eternity.isActive = true;
+          Autobuyer.eternity.mode = AUTO_ETERNITY_MODE.AMOUNT;
+          Autobuyer.eternity.amount = new Decimal(0);
+        }
+
+        if (Player.canEternity) eternity(false, true);
+        else doSmartCrunchAndPush();
+        return;
+      }
+
+      // Check TT threshold before entering next Cel-7 EC
+      if (tt < step.tt) {
+        setPhase("🔥 Cel-7 累積 TT", `目前 ${tt} / ${step.tt} TT（為了 ${step.label}，建議古文字 ${step.glyph}）`);
+        ensureStudyTree(CEL7_EARLY_TREES[0].tree);
+        doSmartCrunchAndPush();
+        if (Player.canEternity && gainedEternityPoints().gte(Currency.eternityPoints.value.times(2))) {
+          eternity(false, true);
+        }
+        return;
+      }
+
+      setPhase("🔥 Cel-7 佩勒推進", `準備 ${step.label} (${step.tt} TT, ${step.glyph})`);
+      ensureStudyTree(step.tree);
+      if (step.type === "EC") {
+        const ecStudy = TimeStudy.eternityChallenge(step.ecId);
+        if (!EternityChallenge(step.ecId).isUnlocked && ecStudy.canBeBought) ecStudy.purchase();
+        if (EternityChallenge(step.ecId).isUnlocked) EternityChallenge(step.ecId).start(true);
+        else doSmartCrunchAndPush();
+      } else {
+        doSmartCrunchAndPush();
+        if (Player.canEternity && gainedEternityPoints().gte(Currency.eternityPoints.value.times(2))) {
+          eternity(false, true);
+        }
+      }
+    } else {
+      runPelleDilation();
+    }
+  }
+
+  // ========== v2.5: Automator Co-op Engine ==========
+  function findAutomatorScriptByKeywords(keywordGroups) {
+    try {
+      const raw = player && player.reality && player.reality.automator && player.reality.automator.scripts;
+      if (!raw) return null;
+      const list = Array.isArray(raw) ? raw : Object.values(raw);
+      for (const kw of keywordGroups) {
+        const norm = kw.toLowerCase().replace(/\s+/g, "");
+        const hit = list.find(sc => sc && typeof sc.name === "string" && sc.name.toLowerCase().replace(/\s+/g, "").includes(norm));
+        if (hit && hit.id !== undefined) return { id: hit.id, name: hit.name };
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function getDesiredCoopScript() {
+    if (typeof Teresa !== "undefined" && Teresa.isRunning && !STATE.waitingForGlyphs) {
+      const sc = findAutomatorScriptByKeywords(["cel1"]);
+      if (sc) return { ...sc, reason: "Cel-1 特蕾莎首次現實" };
+    }
+    if (typeof V !== "undefined" && V.isRunning && !STATE.waitingForGlyphs) {
+      const sc = findAutomatorScriptByKeywords(["cel4"]);
+      if (sc) return { ...sc, reason: "Cel-4 V 挑戰" };
+    }
+    if ((typeof Ra !== "undefined" && Ra.isUnlocked) || (typeof Laitela !== "undefined" && Laitela.isUnlocked)) {
+      const sc = findAutomatorScriptByKeywords(["cel5", "cel6"]);
+      if (sc) return { ...sc, reason: "Cel-5/Cel-6 後期推進" };
+    }
+    if (Currency.realityMachines.gte(1e9)) {
+      const sc = findAutomatorScriptByKeywords(["e9toe60", "e9 to e60"]);
+      if (sc) return { ...sc, reason: "e9~e60 RM 推進" };
+    }
+    const sacObj = player && player.reality && player.reality.glyphs && player.reality.glyphs.sac;
+    const hasGlyphSac = (sacObj && Object.values(sacObj).some(v => new Decimal(v).gt(0))) ||
+      (typeof GlyphSacrificeHandler !== "undefined" && GlyphSacrificeHandler.canSacrifice) ||
+      player.realities >= 30 || Currency.realityMachines.gte(1e4);
+    if (hasGlyphSac) {
+      const sc = findAutomatorScriptByKeywords(["glyphsac", "glyph sac"]);
+      if (sc) return { ...sc, reason: "符文獻祭 → e9 RM" };
+    }
+    const pre = findAutomatorScriptByKeywords(["preecr", "pre ecr"]);
+    if (pre) return { ...pre, reason: "自動機解鎖 → 符文獻祭前" };
+    return null;
+  }
+
+  function syncCel4AutomatorConstants() {
+    try {
+      const consts = player && player.reality && player.reality.automator && player.reality.automator.constants;
+      if (!consts) return;
+      const inV = typeof V !== "undefined" && V.isRunning;
+      const preset = inV ? detectNextVAchievementPreset() : "";
+      const desired = {
+        SE7EN: preset === "se7en" ? "1" : "0",
+        MATTER: preset === "matterception" ? "1" : "0",
+        YOUNG: preset === "youngBoy" ? "1" : "0"
+      };
+      for (const [k, v] of Object.entries(desired)) {
+        if (Object.prototype.hasOwnProperty.call(consts, k) && String(consts[k]) !== v) {
+          consts[k] = v;
+          logMsg(`🔧 切換自動機常數 ${k} = ${v}`);
+        }
+      }
+    } catch (_) {}
+  }
+
+  function runAutomatorCoopTick() {
+    if (!STATE.automatorCoop) { STATE.coopScriptName = ""; return false; }
+    if (typeof Player === "undefined" || !Player.automatorUnlocked) { STATE.coopScriptName = ""; return false; }
+    if (typeof AutomatorBackend === "undefined") return false;
+    if (typeof Pelle !== "undefined" && Pelle.isDoomed) return false;
+    if (typeof Enslaved !== "undefined" && Enslaved.isRunning) return false;
+
+    const target = getDesiredCoopScript();
+    if (!target) {
+      STATE.coopScriptName = "未找到匹配腳本";
+      return false;
+    }
+
+    // Companion tasks that Automator does not handle
+    buyPerksSmart();
+    buyRealityAndImaginaryUpgrades();
+    maintainBlackHoles();
+    if (Currency.realityMachines.gte(1e9) && typeof BLACK_HOLE_PAUSE_MODE !== "undefined") {
+      player.blackHoleAutoPauseMode = BLACK_HOLE_PAUSE_MODE.NO_PAUSE;
+    }
+    maintainGlyphs();
+    maintainCelestials();
+
+    // Per Ninja PreECR / GlyphSac notes: buy Dilation upgrades, TDs & Reality study when auto-buyers aren't unlocked yet
+    const duAutoUnlocked = typeof Autobuyer !== "undefined" && Autobuyer.dilationUpgrade && Autobuyer.dilationUpgrade.zeroIndexed && Autobuyer.dilationUpgrade.zeroIndexed[0] && Autobuyer.dilationUpgrade.zeroIndexed[0].isUnlocked;
+    if (PlayerProgress.dilationUnlocked() && !duAutoUnlocked) {
+      buyDilationStuff();
+      if (typeof TimeStudy !== "undefined" && TimeStudy.reality && !TimeStudy.reality.isBought && TimeStudy.reality.canBeBought) {
+        TimeStudy.reality.purchase();
+      }
+    }
+
+    // Sync V challenge constants (SE7EN / MATTER / YOUNG) & v2.6 glyph filter gate
+    syncCel4AutomatorConstants();
+    const filterTarget = (typeof V !== "undefined" && V.isRunning)
+      ? (detectNextVAchievementPreset() || STATE.activeLoadout)
+      : (typeof Teresa !== "undefined" && Teresa.isRunning ? "teresa" : STATE.activeLoadout);
+    const gate = syncAutoGlyphFilter(filterTarget);
+    if (gate) {
+      if (!gate.allMatched) {
+        STATE.waitingForGlyphs = true;
+      } else {
+        if (STATE.waitingForGlyphs && STATE.autoLoadoutEnabled) {
+          equipPresetLoadout(filterTarget, true);
+          logMsg(`✅ 目標符文已全數符合 ${gate.label}（${gate.matched}/${gate.total}），繼續推進！`);
+        }
+        STATE.waitingForGlyphs = false;
+      }
+    }
+    if (typeof V !== "undefined" && V.isRunning && STATE.autoLoadoutEnabled) {
+      const vPreset = detectNextVAchievementPreset();
+      if (vPreset && STATE.activeLoadout !== vPreset && (!gate || gate.allMatched)) {
+        equipPresetLoadout(vPreset, false);
+      }
+    }
+
+    // Ensure matching Automator script is active & running
+    const now = Date.now();
+    const curId = AutomatorBackend.state ? AutomatorBackend.state.topLevelScript : null;
+    if ((curId !== target.id || !AutomatorBackend.isRunning) && now - STATE.lastCoopSwitchAt > 3000) {
+      STATE.lastCoopSwitchAt = now;
+      try {
+        AutomatorBackend.start(target.id, typeof AUTOMATOR_MODE !== "undefined" ? AUTOMATOR_MODE.RUN : 0, true);
+        logMsg(`🤝 自動機協作切換：${target.name}（${target.reason}）`);
+      } catch (_) {}
+    }
+    STATE.coopScriptName = target.name;
+    const waitSuffix = (gate && !gate.allMatched) ? `｜⏳ 缺符文 ${gate.missingSummary}` : "";
+    setPhase("🤝 自動機協作模式", `接管腳本：${target.name}（${target.reason}）${waitSuffix}`);
+    return true;
+  }
+
+  function runPostReality() {
+    // Pelle (Cel-7 Doomed Reality) takes over its own loop
+    if (typeof Pelle !== "undefined" && Pelle.isDoomed) {
+      runPelle();
+      return;
+    }
+
+    // v2.5: Hand main loop over to player's Ninja Automator when unlocked & enabled
+    if (runAutomatorCoopTick()) {
+      return;
+    }
+
+    buyPerksSmart();
+    buyRealityAndImaginaryUpgrades();
+    maintainBlackHoles();
+    maintainGlyphs();
+    maintainCelestials();
+
+    // Cel-3 Nameless Puzzle active solver
+    if (typeof Enslaved !== "undefined" && Enslaved.isRunning) {
+      solveNamelessPuzzle();
+    } else if (typeof V !== "undefined" && V.isRunning && STATE.autoLoadoutEnabled) {
+      // Cel-4 V auto-glyph preset detection
+      const vPreset = detectNextVAchievementPreset();
+      if (vPreset && STATE.activeLoadout !== vPreset) {
+        equipPresetLoadout(vPreset, false);
+      }
+    }
+
+    // Trigger Reality automatically once available (and not inside a Celestial run unless completed)
+    if (isRealityAvailable() && !isInCelestialReality()) {
+      const gainedRM = (typeof MachineHandler !== "undefined" && MachineHandler.gainedRealityMachines) ? MachineHandler.gainedRealityMachines : new Decimal(0);
+      if (gainedRM.gte(STATE.autoRealityMinRM)) {
+        try {
+          processManualReality(false);
+          logMsg(`🌌 自動執行現實！第 ${player.realities} 次 (+${safeFormat(gainedRM)} RM)`);
+          return;
+        } catch (_) {}
+      }
+    }
+
+    // Reuse core progression loop inside each Reality
+    if (!PlayerProgress.infinityUnlocked()) {
+      runPreInfinity();
+    } else if (!player.break) {
+      runFirstInfinityToBreak();
+    } else if (!BreakInfinityUpgrade.galaxyBoost.isBought) {
+      runBreakInfinity();
+    } else if (!Replicanti.areUnlocked) {
+      runInfinityChallenges();
+    } else if (!PlayerProgress.eternityUnlocked()) {
+      runReplicantiToEternity();
+    } else if (totalTT() < 130 && !allECsDone()) {
+      runEarlyEternity();
+    } else if (!allECsDone()) {
+      runECPlan();
+    } else {
+      runDilationToReality();
+    }
+  }
+
+  // ========== Next Goal Summary ==========
+  function computeNextGoal() {
+    try {
+      if (typeof Pelle !== "undefined" && Pelle.isDoomed) {
+        if (!PlayerProgress.eternityUnlocked()) {
+          const base = !PlayerProgress.infinityUnlocked() ? "首次無限/衝擊1" : (!player.break ? "打破無限/裂痕1" : (!BreakInfinityUpgrade.galaxyBoost.isBought ? "5e11 IP/衝擊2" : "裂痕2/首次永恆"));
+          return `🔥 佩勒 ${base}（遺物 ${safeFormat(Currency.remnants.value)}）`;
+        }
+        const ttNow = totalTT();
+        if (ttNow < 143 && !allECsDone()) {
+          return `🔥 佩勒永恆開局 ${ttNow}/143 TT（遺物 ${safeFormat(Currency.remnants.value)}）`;
+        }
+        const step = getNextCel7ECStep();
+        if (step) {
+          return `🔥 佩勒 ${step.label} [${step.glyph || "Infin"}｜需 ${step.tt} TT，目前 ${ttNow}]`;
+        }
+        const p5 = (typeof PelleRifts !== "undefined" && PelleRifts.paradox) ? (PelleRifts.paradox.percentage * 100).toFixed(1) : "0.0";
+        return `🔥 佩勒膨脹終局（DT ${safeFormat(Currency.dilatedTime.value)}｜裂痕5 ${p5}%）`;
+      }
+      if (typeof Enslaved !== "undefined" && Enslaved.isRunning) {
+        const st = getNamelessPuzzleStatus();
+        return `🕰 無名氏解謎 ${st.done}/${st.total}${st.next ? "｜下項：" + st.next : "（可衝刺通關！）"}`;
+      }
+      if (typeof V !== "undefined" && V.isRunning) {
+        const vp = detectNextVAchievementPreset();
+        const label = (GLYPH_PRESETS[vp] && GLYPH_PRESETS[vp].label) || vp;
+        return `Ⓥ 挑戰中｜建議配裝：${label}`;
+      }
+      if (PlayerProgress.realityUnlocked() && !STATE.stopAtReality) {
+        if (isRealityAvailable()) return `🌌 可執行現實！（第 ${player.realities + 1} 次，RM ${safeFormat(Currency.realityMachines.value)}）`;
+        return `🌌 現實 #${player.realities + 1} 推進中（RM ${safeFormat(Currency.realityMachines.value)} | iM ${safeFormat(Currency.imaginaryMachines.value)}）`;
+      }
+      if (TimeStudy.reality.isBought && isRealityAvailable()) {
+        return "🎉 已滿足全部條件，可點擊「現實」按鈕！";
+      }
+      if (STATE.activeAchTask) {
+        return `🏆 補解成就：${STATE.activeAchTask}`;
+      }
+
+      // Phase 1: Pre-Infinity
+      if (!PlayerProgress.infinityUnlocked()) {
+        if (Player.canCrunch) return "執行首次大坍縮 → 獲得 1 IP";
+        const boosts = DimBoost.purchasedBoosts;
+        if (player.galaxies === 0) {
+          if (boosts < 8) {
+            const req = DimBoost.requirement;
+            const cur = safeFormat(AntimatterDimension(req.tier).totalAmount);
+            return `維度提升 ${boosts + 1}/8（需 ${req.amount} 個第 ${req.tier} 維，目前 ${cur}）`;
+          }
+          const gReq = Galaxy.requirement;
+          const cur = safeFormat(AntimatterDimension(gReq.tier).totalAmount);
+          return `反物質星系 1（需 ${gReq.amount} 個第 ${gReq.tier} 維，目前 ${cur}）`;
+        }
+        if (player.galaxies === 1) {
+          if (boosts < 13) {
+            const req = DimBoost.requirement;
+            const cur = safeFormat(AntimatterDimension(req.tier).totalAmount);
+            return `維度提升 ${boosts + 1}/13（需 ${req.amount} 個第 ${req.tier} 維，目前 ${cur}）`;
+          }
+          const gReq = Galaxy.requirement;
+          const cur = safeFormat(AntimatterDimension(gReq.tier).totalAmount);
+          return `反物質星系 2（需 ${gReq.amount} 個第 ${gReq.tier} 維，目前 ${cur}）`;
+        }
+        return `衝刺首次大坍縮 (目前 e${Currency.antimatter.exponent} / e308 AM)`;
+      }
+
+      // Phase 2: First Infinity -> Break Infinity
+      if (!player.break) {
+        if (!InfinityUpgrade.totalTimeMult.isBought) return "買無限升級 IU11 (1 IP) → 解鎖 C8 刷 IP";
+        if (!InfinityUpgrade.galaxyBoost.isBought) {
+          const next = [
+            ["IU12 (買10倍率)", InfinityUpgrade.buy10Mult],
+            ["IU21 (1/8維倍率)", InfinityUpgrade.dim18mult],
+            ["IU22 (2/7維倍率)", InfinityUpgrade.dim27mult],
+            ["IU31 (3/6維倍率)", InfinityUpgrade.dim36mult],
+            ["IU32 (4/5維倍率)", InfinityUpgrade.dim45mult],
+            ["IU41 (提升/星系需求-9)", InfinityUpgrade.resetBoost],
+            ["IU42 (星系效果2倍)", InfinityUpgrade.galaxyBoost]
+          ].find(([, u]) => !u.isBought);
+          return next ? `C8 刷 IP → 買 ${next[0]} (${safeFormat(next[1].cost)} IP)` : "退出 C8";
+        }
+        const nextLate = [
+          ["IU13 (本次無限時間倍率)", InfinityUpgrade.thisInfinityTimeMult],
+          ["IU23 (未花費IP倍率)", InfinityUpgrade.unspentIPMult],
+          ["IU33 (提升倍率)", InfinityUpgrade.dimboostMult],
+          ["IU14 (初始1提升)", InfinityUpgrade.skipReset1],
+          ["IU24 (初始2提升)", InfinityUpgrade.skipReset2],
+          ["IU43 (自動生IP)", InfinityUpgrade.ipGen],
+          ["IU34 (初始3提升)", InfinityUpgrade.skipReset3],
+          ["IU44 (初始4提升+1星系)", InfinityUpgrade.skipResetGalaxy]
+        ].find(([, u]) => !u.isBought);
+        if (nextLate) {
+          if (InfinityUpgrade.dimboostMult.isBought && !NormalChallenge(11).isCompleted) {
+            return "完成普通挑戰 C11（拿 r47）";
+          }
+          return `購買 ${nextLate[0]} (${safeFormat(nextLate[1].cost)} IP)`;
+        }
+        if (InfinityUpgrade.ipMult.purchaseCount < 4) {
+          return `買 IP 翻倍 ${InfinityUpgrade.ipMult.purchaseCount + 1}/4 (${safeFormat(InfinityUpgrade.ipMult.cost)} IP)`;
+        }
+        if (!NormalChallenge(12).isCompleted) return "完成普通挑戰 C12（解鎖自動大坍縮升級）";
+        if (!Autobuyer.bigCrunch.hasMaxedInterval) {
+          return `升滿大坍縮間隔至 0.1s (目前 ${Math.round(Autobuyer.bigCrunch.interval)}ms，需 ${safeFormat(Autobuyer.bigCrunch.cost)} IP)`;
+        }
+        return "點擊「打破無限」";
+      }
+
+      // Phase 3: Break Infinity -> 5e11 IP
+      if (!BreakInfinityUpgrade.galaxyBoost.isBought) {
+        const nextNC = getNextIncompleteNC();
+        if (nextNC > 0) {
+          const left = [2,3,4,5,6,7,8,9,10,11,12].filter(i => !NormalChallenge(i).isCompleted).length;
+          return `完成普通挑戰 C${nextNC}（剩餘 ${left} 個）`;
+        }
+        const preID1BIU = [
+          ["BIU11 (總 AM 倍率)", BreakInfinityUpgrade.totalAMMult],
+          ["BIU12 (本次 AM 倍率)", BreakInfinityUpgrade.currentAMMult],
+          ["BIU21 (無限次數倍率)", BreakInfinityUpgrade.infinitiedMult],
+          ["BIU22 (成就倍率)", BreakInfinityUpgrade.achievementMult],
+          ["BIU23 (挑戰時間倍率)", BreakInfinityUpgrade.slowestChallengeMult],
+          ["BIU31 (自動無限次數)", BreakInfinityUpgrade.infinitiedGen]
+        ].find(([, u]) => !u.isBought);
+        if (preID1BIU) return `購買 ${preID1BIU[0]}（需 ${safeFormat(preID1BIU[1].cost)} IP）`;
+        if (!InfinityDimension(1).isUnlocked) {
+          if (Currency.infinityPoints.lt(1e8)) {
+            return `存至 1.00e8 IP 準備解鎖 ID1（目前 ${safeFormat(Currency.infinityPoints.value)} IP）`;
+          }
+          return `長跑至 1e1100 AM 解鎖並購買 ID1（目前 e${Currency.antimatter.exponent}/1100，星系 ${player.galaxies}，提升 ${DimBoost.purchasedBoosts}）`;
+        }
+        if (!BreakInfinityUpgrade.autobuyMaxDimboosts.isBought) {
+          return `購買 BIU32 (批量維度提升)（需 ${safeFormat(BreakInfinityUpgrade.autobuyMaxDimboosts.cost)} IP）`;
+        }
+        if (!InfinityDimension(2).isUnlocked) {
+          if (Currency.infinityPoints.lt(1e10)) {
+            return `存至 1.00e10 IP 準備解鎖 ID2（目前 ${safeFormat(Currency.infinityPoints.value)} IP）`;
+          }
+          return `長跑至 1e1900 AM 解鎖並購買 ID2（目前 e${Currency.antimatter.exponent}/1900，星系 ${player.galaxies}，提升 ${DimBoost.purchasedBoosts}）`;
+        }
+        return `購買 BIU13 (星系效果 +50%)（需 ${safeFormat(BreakInfinityUpgrade.galaxyBoost.cost)} IP）`;
+      }
+
+      // Phase 4: Infinity Challenges -> 1e140 IP
+      if (!Replicanti.areUnlocked) {
+        if (InfinityChallenge.isRunning) {
+          const ic = InfinityChallenge.current;
+          return `完成 IC${ic.id}（AM e${Currency.antimatter.exponent} / e${ic.goal.exponent}）`;
+        }
+        for (let id = 1; id <= 8; id++) {
+          const ic = InfinityChallenge(id);
+          if (!ic.isCompleted) {
+            if (ic.isUnlocked) return `進入並完成 IC${id}`;
+            return `推至 e${ic.unlockAM.exponent} AM 解鎖 IC${id}（目前 IP ${safeFormat(Currency.infinityPoints.value)}）`;
+          }
+        }
+        return `累積至 1e140 IP 解鎖複製子（目前 e${Currency.infinityPoints.exponent}/140）`;
+      }
+
+      // Phase 5: Replicanti -> First Eternity
+      if (!PlayerProgress.eternityUnlocked()) {
+        if (Player.canEternity) return "執行首次永恆 → 獲得 1 EP！";
+        return `複製子推至 1.8e308 IP 首次永恆（e${Currency.infinityPoints.exponent}/308，RG ${Replicanti.galaxies.bought}/${Replicanti.galaxies.max}）`;
+      }
+
+      // Phase 6: Early Eternity (0 -> 130 TT)
+      const tt = totalTT();
+      if (tt < 130 && !allECsDone()) {
+        if (tt >= 117 && Currency.eternities.lt(STATE.farmEternityTarget)) {
+          return `刷永恆次數（${safeFormat(Currency.eternities.value)} / ${STATE.farmEternityTarget}）`;
+        }
+        const stops = [9, 11, 17, 22, 40, 54, 67, 100, 130];
+        const nextTT = stops.find(x => tt < x) || 130;
+        return `推進至 ${nextTT} TT（目前 ${tt} TT，目標 130 TT 進 EC1×1）`;
+      }
+
+      // Phase 7-8: 60 ECs
+      if (!allECsDone()) {
+        const step = getNextECStep();
+        if (!step) return "檢查所有永恆挑戰進度";
+        if (EternityChallenge.isRunning) {
+          const cur = EternityChallenge.current;
+          return `完成 EC${cur.id}×${cur.completions + 1}（IP e${Currency.infinityPoints.exponent} / e${cur.currentGoal.exponent}）`;
+        }
+        if (tt < step.tt) return `累積 TT：${tt} / ${step.tt} TT（為了 ${step.label}）`;
+        if (step.type === "EC" && step.ecId === 1 && Currency.eternities.lt(20000 * step.comp)) {
+          return `${step.label} 需永恆次數：${safeFormat(Currency.eternities.value)} / ${20000 * step.comp}`;
+        }
+        if (step.type === "EC" && step.ecId === 4 && Currency.infinitiesTotal.lt((100 + 25 * (step.comp - 1)) * 1e6)) {
+          return `${step.label} 需無限次數：${safeFormat(Currency.infinitiesTotal.value)} / ${safeFormat((100 + 25 * (step.comp - 1)) * 1e6)}`;
+        }
+        return step.type === "EC" ? `解鎖並進入 ${step.label}` : `執行 TT 農樹：${step.label}`;
+      }
+
+      // Phase 9-10: Dilation -> Reality
+      if (!PlayerProgress.dilationUnlocked()) {
+        return `推進至 12,900 TT 解鎖時間膨脹（目前 ${tt} TT）`;
+      }
+      if (!TimeStudy.reality.isBought) {
+        const nextTD = [5, 6, 7, 8].find(t => !TimeStudy.timeDimension(t).isBought);
+        if (nextTD) return `解鎖第 ${nextTD} 時間維度研究（TT ${tt}）`;
+        const missing = getMissingPreRealityAchs();
+        if (missing.length > 0 && Currency.eternityPoints.exponent >= 4000) {
+          return `缺成就無法買現實研究：r${missing.slice(0, 6).join(", r")}${missing.length > 6 ? "…" : ""} (r22/r35/r76 需新聞/真實時間)`;
+        }
+        return `衝刺 1e4000 EP 購買「現實」研究（目前 e${Currency.eternityPoints.exponent}/4000，剩 ${missing.length} 成就）`;
+      }
+      return `衝刺 1e4000 EP 解鎖首次現實（目前 e${Currency.eternityPoints.exponent}/4000）`;
+    } catch {
+      return "計算中…";
+    }
+  }
+
+  // ========== v2.3: Goal & Achievement Completion Logger ==========
+  function normalizeGoalKey(goalText) {
+    if (!goalText) return "";
+    // Strip dynamic parenthetical progress counters so we only log real milestone transitions
+    return goalText
+      .replace(/（[^）]*）/g, "")
+      .replace(/\([^)]*\)/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function trackGoalAndAchievements(currentGoalText) {
+    // 1. Track newly unlocked Normal & Secret Achievements
+    if (typeof Achievements !== "undefined" && Array.isArray(Achievements.all)) {
+      const hasSecret = typeof SecretAchievements !== "undefined" && Array.isArray(SecretAchievements.all);
+      if (!STATE.achTrackerInit) {
+        for (const a of Achievements.all) {
+          if (a && a.isUnlocked) STATE.seenNormalAchs.add(a.id);
+        }
+        if (hasSecret) {
+          for (const sa of SecretAchievements.all) {
+            if (sa && sa.isUnlocked) STATE.seenSecretAchs.add(sa.id);
+          }
+        }
+        STATE.achTrackerInit = true;
+      } else {
+        for (const a of Achievements.all) {
+          if (a && a.isUnlocked && !STATE.seenNormalAchs.has(a.id)) {
+            STATE.seenNormalAchs.add(a.id);
+            const nm = ACH_NORMAL_NAMES[String(a.id)] || (a.config && a.config.name) || "";
+            logMsg(`🏆 達成成就 r${a.id}${nm ? " " + nm : ""}`);
+          }
+        }
+        if (hasSecret) {
+          for (const sa of SecretAchievements.all) {
+            if (sa && sa.isUnlocked && !STATE.seenSecretAchs.has(sa.id)) {
+              STATE.seenSecretAchs.add(sa.id);
+              const nm = ACH_SECRET_NAMES[String(sa.id)] || (sa.config && sa.config.name) || "";
+              logMsg(`🎉 秘密成就 S${sa.id}${nm ? " " + nm : ""}`);
+            }
+          }
+        }
+      }
+    }
+
+    // 2. Track goal milestone completion
+    if (!currentGoalText || currentGoalText.startsWith("待機中") || currentGoalText.startsWith("計算中")) return;
+    const key = normalizeGoalKey(currentGoalText);
+    if (!key) return;
+    if (STATE.lastGoalKey && key !== STATE.lastGoalKey) {
+      logMsg(`✅ 完成目標：${STATE.lastGoalKey}`);
+    }
+    STATE.lastGoalKey = key;
+  }
+
+  function ensureFastUpdateRate() {
+    try {
+      if (player && player.options && player.options.updateRate !== 33) {
+        const prev = player.options.updateRate;
+        player.options.updateRate = 33;
+        if (typeof GameOptions !== "undefined" && typeof GameOptions.refreshUpdateRate === "function") {
+          GameOptions.refreshUpdateRate();
+        }
+        logMsg(`⚡ 已自動將遊戲更新頻率由 ${prev}ms 調整為 33ms（30 ticks/秒）`);
+      }
+    } catch (_) {}
+  }
+
+  // ========== Main Loop ==========
+  function botTick() {
+    if (!STATE.running) return;
+    if (typeof window.player === "undefined" || typeof window.maxAll !== "function") return;
+    try {
+      disableConfirmations();
+      ensureFastUpdateRate();
+      unlockSlowAutobuyers();
+      const etSig = `${Currency.eternities.value.toString()}_${player.realities}`;
+      if (STATE.lastEternitySig !== etSig) {
+        STATE.lastEternitySig = etSig;
+        STATE.bestGalaxies = player.galaxies;
+      } else if (player.galaxies > STATE.bestGalaxies) {
+        STATE.bestGalaxies = player.galaxies;
+      }
+      if (trySolveInstantAchievements()) { updatePanelUI(); return; }
+      trackGoalAndAchievements(computeNextGoal());
+
+      if (PlayerProgress.realityUnlocked() && !STATE.stopAtReality) {
+        runPostReality();
+        updatePanelUI();
+        return;
+      }
+
+      if (TimeStudy.reality.isBought && isRealityAvailable()) {
+        setPhase("🎉 達成首次現實！", "已滿足全部首次現實條件 (1e4000+ EP & Reality Study)");
+        if (STATE.stopAtReality) {
+          STATE.running = false;
+          updatePanelUI();
+          return;
+        }
+        runPostReality();
+        updatePanelUI();
+        return;
+      }
+
+      if (trySolveActiveAchievement()) {
+        setPhase("🏆 自動補解成就", STATE.activeAchTask);
+        updatePanelUI();
+        return;
+      }
+
+      if (!PlayerProgress.infinityUnlocked()) {
+        runPreInfinity();
+      } else if (!player.break) {
+        runFirstInfinityToBreak();
+      } else if (!BreakInfinityUpgrade.galaxyBoost.isBought) {
+        runBreakInfinity();
+      } else if (!Replicanti.areUnlocked) {
+        runInfinityChallenges();
+      } else if (!PlayerProgress.eternityUnlocked()) {
+        runReplicantiToEternity();
+      } else if (totalTT() < 130 && !allECsDone()) {
+        runEarlyEternity();
+      } else if (!allECsDone()) {
+        runECPlan();
+      } else {
+        runDilationToReality();
+      }
+    } catch (err) {
+      logMsg(`錯誤: ${err && err.message ? err.message : err}`);
+    }
+    updatePanelUI();
+  }
+
+  // ========== Floating UI ==========
+  let uiRefs = null;
+  function buildUI() {
+    if (document.getElementById("ad-auto-panel")) return;
+    const panel = document.createElement("div");
+    panel.id = "ad-auto-panel";
+    panel.style.cssText = [
+      "position:fixed", "top:12px", "right:12px", "z-index:999999",
+      "width:290px", "background:rgba(15,23,42,0.94)", "color:#e2e8f0",
+      "border:1px solid #38bdf8", "border-radius:10px",
+      "font-family:system-ui,-apple-system,sans-serif", "font-size:12px",
+      "box-shadow:0 8px 24px rgba(0,0,0,0.45)", "user-select:none"
+    ].join(";");
+
+    panel.innerHTML = `
+      <div id="ad-auto-hdr" style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:#0f172a;border-bottom:1px solid #334155;border-radius:10px 10px 0 0;cursor:move;">
+        <span style="font-weight:700;color:#38bdf8;">⚡ AD 全流程自動 v2.6</span>
+        <button id="ad-auto-min" style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:14px;padding:0 4px;">─</button>
+      </div>
+      <div id="ad-auto-body" style="padding:10px;display:flex;flex-direction:column;gap:8px;">
+        <button id="ad-auto-toggle" style="padding:8px;border:none;border-radius:6px;font-weight:700;font-size:13px;cursor:pointer;background:#10b981;color:#052e16;">▶ 啟動開荒自動</button>
+        <div style="background:#1e293b;padding:7px 9px;border-radius:6px;line-height:1.45;">
+          <div id="ad-auto-phase" style="font-weight:700;color:#fbbf24;">階段：待機中</div>
+          <div id="ad-auto-detail" style="color:#cbd5e1;font-size:11px;margin-top:2px;word-break:break-word;">點擊「啟動開荒自動」開始</div>
+          <div id="ad-auto-goal" style="color:#67e8f9;font-size:11px;font-weight:600;margin-top:5px;padding:4px 6px;background:rgba(14,116,144,0.22);border-left:2px solid #22d3ee;border-radius:3px;word-break:break-word;">🎯 下個目標：偵測中…</div>
+          <div id="ad-auto-stats" style="color:#94a3b8;font-size:11px;margin-top:5px;border-top:1px solid #334155;padding-top:4px;"></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:4px;font-size:11px;color:#cbd5e1;">
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+            <input type="checkbox" id="ad-auto-noconf" checked /> 自動關閉遊戲確認彈窗
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+            <input type="checkbox" id="ad-auto-stopreal" checked /> 僅跑到首次現實（取消則續跑現實後）
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+            <input type="checkbox" id="ad-auto-glyph" checked /> 自動配裝古文字（無名氏 / V 6成就）
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+            <input type="checkbox" id="ad-auto-filter" checked /> 🧪 自動調整符文過濾器（都符合才繼續）
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+            <input type="checkbox" id="ad-auto-coop" checked /> 🤝 自動機協作模式（解鎖後由內建自動機跑主線）
+          </label>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:4px;" id="ad-auto-presets">
+          <button data-preset="default" style="flex:1 0 22%;padding:3px 4px;font-size:10px;border:1px solid #334155;border-radius:4px;background:#1e293b;color:#e2e8f0;cursor:pointer;">自動陣型</button>
+          <button data-preset="rm" style="flex:1 0 22%;padding:3px 4px;font-size:10px;border:1px solid #334155;border-radius:4px;background:#1e293b;color:#67e8f9;cursor:pointer;">刷RM</button>
+          <button data-preset="gl" style="flex:1 0 22%;padding:3px 4px;font-size:10px;border:1px solid #334155;border-radius:4px;background:#1e293b;color:#86efac;cursor:pointer;">刷GL</button>
+          <button data-preset="teresa" style="flex:1 0 22%;padding:3px 4px;font-size:10px;border:1px solid #334155;border-radius:4px;background:#1e293b;color:#f9a8d4;cursor:pointer;">特蕾莎</button>
+          <button data-preset="nameless" style="flex:1 0 22%;padding:3px 4px;font-size:10px;border:1px solid #334155;border-radius:4px;background:#1e293b;color:#fcd34d;cursor:pointer;">無名氏</button>
+          <button data-preset="glyphKnight" style="flex:1 0 22%;padding:3px 4px;font-size:10px;border:1px solid #334155;border-radius:4px;background:#1e293b;color:#a5b4fc;cursor:pointer;">V1騎士</button>
+          <button data-preset="antiStellar" style="flex:1 0 22%;padding:3px 4px;font-size:10px;border:1px solid #334155;border-radius:4px;background:#1e293b;color:#a5b4fc;cursor:pointer;">V2反星</button>
+          <button data-preset="se7en" style="flex:1 0 22%;padding:3px 4px;font-size:10px;border:1px solid #334155;border-radius:4px;background:#1e293b;color:#a5b4fc;cursor:pointer;">V3致命7</button>
+          <button data-preset="youngBoy" style="flex:1 0 22%;padding:3px 4px;font-size:10px;border:1px solid #334155;border-radius:4px;background:#1e293b;color:#a5b4fc;cursor:pointer;">V4菜練</button>
+          <button data-preset="eternalSunshine" style="flex:1 0 22%;padding:3px 4px;font-size:10px;border:1px solid #334155;border-radius:4px;background:#1e293b;color:#a5b4fc;cursor:pointer;">V5曙光</button>
+          <button data-preset="matterception" style="flex:1 0 22%;padding:3px 4px;font-size:10px;border:1px solid #334155;border-radius:4px;background:#1e293b;color:#a5b4fc;cursor:pointer;">V6感知</button>
+        </div>
+        <div id="ad-auto-log" style="background:#020617;padding:6px;border-radius:6px;font-size:10px;color:#94a3b8;max-height:118px;overflow-y:auto;line-height:1.35;"></div>
+      </div>
+    `;
+    document.body.appendChild(panel);
+
+    const hdr = document.getElementById("ad-auto-hdr");
+    const body = document.getElementById("ad-auto-body");
+    const minBtn = document.getElementById("ad-auto-min");
+    const toggleBtn = document.getElementById("ad-auto-toggle");
+    const noConf = document.getElementById("ad-auto-noconf");
+    const stopReal = document.getElementById("ad-auto-stopreal");
+
+    minBtn.onclick = () => {
+      const collapsed = body.style.display === "none";
+      body.style.display = collapsed ? "flex" : "none";
+      minBtn.textContent = collapsed ? "─" : "＋";
+    };
+
+    toggleBtn.onclick = () => {
+      STATE.running = !STATE.running;
+      logMsg(STATE.running ? "已啟動開荒自動化" : "已暫停");
+      updatePanelUI();
+    };
+
+    noConf.onchange = () => { STATE.autoDisableConfirm = noConf.checked; };
+    stopReal.onchange = () => { STATE.stopAtReality = stopReal.checked; };
+    const autoGlyph = document.getElementById("ad-auto-glyph");
+    if (autoGlyph) autoGlyph.onchange = () => { STATE.autoLoadoutEnabled = autoGlyph.checked; };
+    const autoFilter = document.getElementById("ad-auto-filter");
+    if (autoFilter) autoFilter.onchange = () => { STATE.autoGlyphFilter = autoFilter.checked; STATE.lastFilterKey = ""; };
+    const autoCoop = document.getElementById("ad-auto-coop");
+    if (autoCoop) autoCoop.onchange = () => { STATE.automatorCoop = autoCoop.checked; };
+    const presetBar = document.getElementById("ad-auto-presets");
+    if (presetBar) {
+      presetBar.querySelectorAll("button[data-preset]").forEach(btn => {
+        btn.onclick = () => {
+          STATE.lastFilterKey = "";
+          equipPresetLoadout(btn.dataset.preset, true);
+          syncAutoGlyphFilter(btn.dataset.preset);
+          updatePanelUI();
+        };
+      });
+    }
+
+    // Drag support
+    let dragging = false, ox = 0, oy = 0;
+    hdr.onmousedown = e => {
+      if (e.target === minBtn) return;
+      dragging = true;
+      const rect = panel.getBoundingClientRect();
+      ox = e.clientX - rect.left;
+      oy = e.clientY - rect.top;
+    };
+    window.addEventListener("mousemove", e => {
+      if (!dragging) return;
+      panel.style.left = `${Math.max(0, e.clientX - ox)}px`;
+      panel.style.top = `${Math.max(0, e.clientY - oy)}px`;
+      panel.style.right = "auto";
+    });
+    window.addEventListener("mouseup", () => { dragging = false; });
+
+    uiRefs = {
+      toggleBtn,
+      phase: document.getElementById("ad-auto-phase"),
+      detail: document.getElementById("ad-auto-detail"),
+      goal: document.getElementById("ad-auto-goal"),
+      stats: document.getElementById("ad-auto-stats"),
+      log: document.getElementById("ad-auto-log")
+    };
+    updatePanelUI();
+  }
+
+  function updatePanelUI() {
+    if (!uiRefs) return;
+    uiRefs.toggleBtn.textContent = STATE.running ? "⏸ 暫停開荒自動" : "▶ 啟動開荒自動";
+    uiRefs.toggleBtn.style.background = STATE.running ? "#ef4444" : "#10b981";
+    uiRefs.toggleBtn.style.color = STATE.running ? "#ffffff" : "#052e16";
+    uiRefs.phase.textContent = STATE.phase;
+    uiRefs.detail.textContent = STATE.detail;
+    if (typeof window.player !== "undefined") {
+      STATE.nextGoal = computeNextGoal();
+      trackGoalAndAchievements(STATE.nextGoal);
+      if (uiRefs.goal) uiRefs.goal.textContent = `🎯 下個目標：${STATE.nextGoal}`;
+      uiRefs.stats.textContent = `AM ${safeFormat(Currency.antimatter.value)} | IP ${safeFormat(Currency.infinityPoints.value)} | EP ${safeFormat(Currency.eternityPoints.value)} | TT ${totalTT()}`;
+    }
+    uiRefs.log.innerHTML = STATE.logs.map(l => `<div>${l}</div>`).join("");
+  }
+
+  // Expose debug handle for testing
+  window.__AD_AUTO__ = {
+    state: STATE,
+    start: () => { STATE.running = true; updatePanelUI(); },
+    stop: () => { STATE.running = false; updatePanelUI(); },
+    tickOnce: botTick,
+    equipPresetLoadout,
+    getGlyphCode,
+    scoreGlyphForType,
+    solveNamelessPuzzle,
+    getNamelessPuzzleStatus,
+    detectNextVAchievementPreset,
+    findAutomatorScriptByKeywords,
+    getDesiredCoopScript,
+    syncCel4AutomatorConstants,
+    runAutomatorCoopTick,
+    GLYPH_FX_LOCAL_IDX,
+    hasRequiredGlyphsForPreset,
+    syncAutoGlyphFilter
+  };
+
+  function getTickIntervalMs() {
+    try {
+      if (STATE.running && (STATE.ncRegrindActive || (typeof NormalChallenge !== "undefined" && NormalChallenge.isRunning) || (typeof InfinityChallenge !== "undefined" && InfinityChallenge.isRunning))) {
+        return 40;
+      }
+    } catch (_) {}
+    return 120;
+  }
+
+  function runTickLoop() {
+    botTick();
+    STATE.tickTimer = setTimeout(runTickLoop, getTickIntervalMs());
+  }
+
+  function init() {
+    buildUI();
+    if (!STATE.tickTimer) {
+      STATE.tickTimer = setTimeout(runTickLoop, 120);
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+})();
