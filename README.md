@@ -9,7 +9,7 @@
 | 腳本 | 版本 | 功能說明 | 一鍵安裝 |
 | --- | --- | --- | --- |
 | **🌐 繁體中文翻譯腳本** | `v1.1.0` | 採用 Android 官方 `zh-rTW (v3.22.1)` 詞庫即時翻譯網頁版介面，右上角可一鍵切換中／英 | **[👉 點此安裝](https://raw.githubusercontent.com/x11335252/antimatter-dimensions-tw-userscripts/main/antimatter-dimensions-zh-tw.user.js)** |
-| **🤖 全流程自動化腳本** | `v2.6.0` | 10 AM → 首次現實開荒 → 現實後自動機協作／符文過濾器／天神挑戰 → Cel-7 佩勒全破 | **[👉 點此安裝](https://raw.githubusercontent.com/x11335252/antimatter-dimensions-tw-userscripts/main/antimatter-dimensions-auto.user.js)** |
+| **🤖 全流程自動化腳本** | `v2.7.0` | 10 AM → 首次現實開荒 → 現實後自動機協作（內建一鍵匯入 Ninja）／符文過濾器／天神挑戰 → Cel-7 佩勒全破 | **[👉 點此安裝](https://raw.githubusercontent.com/x11335252/antimatter-dimensions-tw-userscripts/main/antimatter-dimensions-auto.user.js)** |
 
 > 💡 **電腦版**：安裝 [Tampermonkey](https://www.tampermonkey.net/)（Chrome / Edge / Firefox 皆可）後，直接點擊上方「點此安裝」連結即可。  
 > 💡 **手機版（Android）**：手機 Chrome 不支援擴充功能，請使用 **Firefox for Android**、**Kiwi Browser** 或 **Lemur Browser** 安裝 Tampermonkey 後再點擊安裝連結。
@@ -43,7 +43,10 @@
 - **自動補解成就**：支援常見開荒與中後期成就自動觸發，並於面板與 Console 即時記錄完成目標與新解鎖成就。
 
 ### 2. 現實後自動化（取消勾選「僅跑到首次現實」即可續跑）
-- **🤝 自動機協作模式（預設開啟）**：解鎖遊戲內建自動機後自動交給玩家匯入的 Ninja 腳本跑主線並依進度自動切換，本腳本專注處理 Perks、RU/iU、黑洞、符文、天神與 Cel-4 常數（`SE7EN / MATTER / YOUNG`）。
+- **🤝 自動機協作模式（預設開啟）**：
+  - 解鎖遊戲內建自動機後，自動交給 Ninja 腳本跑主線並依進度自動切換，本腳本專注處理 Perks、RU/iU、黑洞、符文、天神與 Cel-4 常數（`SE7EN / MATTER / YOUNG`）。
+  - **📥 內建「一鍵匯入 Ninja 自動機腳本與常數」按鈕**：解鎖自動機後在面板按一下即可自動寫入 7 份 Ninja 腳本與 8 組常數（自動去重）；想手動複製匯入碼也可參考 **[AUTOMATOR.md](./AUTOMATOR.md)**。
+  - **零門檻安全降級**：即使完全不匯入任何自動機腳本，協作模式偵測不到匹配腳本時會自動退回本腳本內建的現實後主線，完全不會卡關。
 - **🧪 自動調整符文過濾器（都符合才繼續，預設開啟）**：依攻略「全流程編號」精確同步遊戲內 `AutoGlyphProcessor` 詞條評分，缺目標符文時暫緩切入天神挑戰，湊齊後自動換裝並繼續推進。
 - **全流程編號古文字引擎**：優先度為 `詞條種類 ＞ 數值效果 ＞ 稀有度／等級`，內建 11 組一鍵配裝按鈕（自動陣型 / 刷RM / 刷GL / 特蕾莎 / 無名氏 / V1~V6）。
 - **Cel-3 無名氏解謎自動化** ＆ **Cel-7 佩勒完整 66 步研究樹與裂痕控管**。
