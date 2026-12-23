@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Antimatter Dimensions 開荒自動化 (首次現實前)
 // @namespace    https://ivark.github.io/AntimatterDimensions/
-// @version      2.7.1
-// @description  依攻略自動執行全流程 (10 AM → 首次現實 → 自動機協作+一鍵匯入Ninja/符文過濾器/古文字/技能樹/黑洞 → Cel-1~Cel-6 → Cel-7 佩勒 66 組研究樹 → 終局)
+// @version      2.8.0
+// @description  依攻略自動執行全流程 (10 AM → 首次現實 → 自動機協作+一鍵匯入Ninja/符文過濾器/古文字/黑洞 → Cel-1~Cel-6 全自動化 → Cel-7 佩勒 66 組研究樹 → 終局)
 // @author       x11335252
 // @homepageURL  https://github.com/x11335252/antimatter-dimensions-tw-userscripts
 // @downloadURL  https://raw.githubusercontent.com/x11335252/antimatter-dimensions-tw-userscripts/main/antimatter-dimensions-auto.user.js
@@ -1817,10 +1817,15 @@
     }
 
     // Auto-equip empty slots with highest scoring inventory glyphs
+    // Protect special slot-limited challenges: Cel-6 Tier 9 (iU55: <= 1 non-companion glyph) and V1 Glyph Knight
     const maxSlots = Glyphs.activeSlotCount || 3;
+    const isCel6Tier9 = typeof Laitela !== "undefined" && Laitela.isRunning && Laitela.maxAllowedDimension === 0;
+    const activeNonComp = (Glyphs.active || []).filter(g => g && g.type !== "companion").length;
+    const allowedSlots = isCel6Tier9 ? 1 : maxSlots;
     for (let slot = 0; slot < maxSlots; slot++) {
       if (Glyphs.active[slot]) continue;
-      const candidates = (Glyphs.inventory || []).filter(g => g && g.type !== "cursed");
+      if (isCel6Tier9 && ((Glyphs.active || []).filter(g => g && g.type !== "companion").length >= allowedSlots)) break;
+      const candidates = (Glyphs.inventory || []).filter(g => g && g.type !== "cursed" && (!isCel6Tier9 || g.type === "dilation"));
       if (!candidates.length) break;
       candidates.sort((a, b) => scoreGlyphForPreset(b, STATE.activeLoadout) - scoreGlyphForPreset(a, STATE.activeLoadout));
       try { Glyphs.equip(candidates[0], slot); } catch (_) {}
@@ -1841,10 +1846,255 @@
     }
   }
 
+  // ========== v2.8: Full Cel-5 (Ra) Automation (Guide Ch.17) ==========
+  const RA_CHARGE_INSIDE = [
+    "totalTimeMult", "thisInfinityTimeMult", "unspentIPMult",
+    "dim18mult", "dim27mult", "dim36mult", "dim45mult",
+    "buy10Mult", "dimboostMult", "galaxyBoost", "resetBoost", "ipGen"
+  ];
+  const RA_CHARGE_OUTSIDE = [
+    "resetBoost", "totalTimeMult", "thisInfinityTimeMult", "unspentIPMult",
+    "dim18mult", "dim27mult", "dim36mult", "dim45mult",
+    "dimboostMult", "galaxyBoost", "buy10Mult", "ipGen"
+  ];
+
+  function getTargetRaPet() {
+    if (typeof Ra === "undefined" || !Ra.pets) return null;
+    const cap = Ra.levelCap || 25;
+    const ter = Ra.pets.teresa, eff = Ra.pets.effarig, ens = Ra.pets.enslaved, vp = Ra.pets.v;
+    // Guide Ch.17.2 exact milestone order:
+    // T8 -> E8 -> T10 -> N8 -> V6 -> E10 -> N10 -> E15 -> E20 -> E25 -> lowest < 25
+    const checks = [
+      [ter, 8], [eff, 8], [ter, 10], [ens, 8], [vp, 6],
+      [eff, 10], [ens, 10], [eff, 15], [eff, 20], [eff, 25]
+    ];
+    for (const [pet, targetLv] of checks) {
+      if (pet && pet.isUnlocked && pet.level < Math.min(targetLv, cap)) return pet;
+    }
+    const unlocked = (Ra.pets.all || []).filter(p => p && p.isUnlocked && p.level < cap);
+    if (!unlocked.length) return null;
+    unlocked.sort((a, b) => a.level - b.level);
+    return unlocked[0];
+  }
+
+  function maintainRa() {
+    if (typeof Ra === "undefined" || !Ra.isUnlocked) return;
+    const cap = Ra.levelCap || 25;
+
+    // 1. Guide Ch.17.1 exact memory priority: Level Up > Chunk Upgrade (+50%) > Memory Upgrade (+30%)
+    if (Ra.pets && Array.isArray(Ra.pets.all)) {
+      for (const pet of Ra.pets.all) {
+        if (!pet || !pet.isUnlocked) continue;
+        if (pet.level < cap && pet.memories >= pet.requiredMemories) {
+          pet.levelUp();
+          logMsg(`☀ 太陽神寵物升級：${pet.id} Lv.${pet.level}`);
+        }
+        if (pet.canBuyChunkUpgrade && !pet.chunkUpgradeCapped) {
+          pet.purchaseChunkUpgrade();
+        }
+        if (pet.canBuyMemoryUpgrade && !pet.memoryUpgradeCapped) {
+          pet.purchaseMemoryUpgrade();
+        }
+      }
+    }
+
+    // 2. Auto-select Remembrance for the current milestone pet (unlocked at total pet level >= 20)
+    if (Ra.remembrance && Ra.remembrance.isUnlocked) {
+      const targetPet = getTargetRaPet();
+      const wantName = targetPet ? targetPet.name : "";
+      if (Ra.petWithRemembrance !== wantName) {
+        Ra.petWithRemembrance = wantName;
+        logMsg(wantName ? `☀ 切換太陽神懷念目標：${wantName}` : "☀ 四天神全滿 25 級，已關閉懷念");
+      }
+    }
+
+    // 3. Auto-charge Infinity Upgrades per Guide Ch.17.1 (inside vs outside Cel-5)
+    if (Ra.totalCharges > 0 && typeof InfinityUpgrade !== "undefined") {
+      const order = Ra.isRunning ? RA_CHARGE_INSIDE : RA_CHARGE_OUTSIDE;
+      if (Ra.chargesLeft > 0) {
+        for (const key of order) {
+          if (Ra.chargesLeft <= 0) break;
+          const upg = InfinityUpgrade[key];
+          if (upg && upg.canCharge) upg.charge();
+        }
+      } else if (Ra.totalCharges < 12) {
+        // Schedule discharge on next Reality if current charged set doesn't match the desired top N
+        const desiredTop = order.slice(0, Ra.totalCharges);
+        const mismatch = desiredTop.some(key => InfinityUpgrade[key] && !InfinityUpgrade[key].isCharged);
+        if (mismatch && player.celestials && player.celestials.ra && !player.celestials.ra.disCharge) {
+          player.celestials.ra.disCharge = true;
+        }
+      }
+    }
+
+    // 4. Inside Ra's Reality: disable Auto-Reality + Pulse / Discharge Black Hole (skip BH release if doing iU54 inverted BH!)
+    const doingIU54 = Ra.isRunning && !isIUUnlocked(24) && player.blackHoleNegative < 1;
+    if (Ra.isRunning) {
+      if (typeof Autobuyer !== "undefined" && Autobuyer.reality && Autobuyer.reality.isUnlocked && Autobuyer.reality.isActive) {
+        Autobuyer.reality.isActive = false;
+      }
+      if (!doingIU54 && typeof Enslaved !== "undefined") {
+        if (Ra.unlocks && Ra.unlocks.autoPulseTime && Ra.unlocks.autoPulseTime.canBeApplied) {
+          if (!player.celestials.enslaved.isAutoReleasing) {
+            player.celestials.enslaved.isAutoReleasing = true;
+            logMsg("☀ 已開啟黑洞脈衝（Pulse）");
+          }
+        } else if (player.celestials.enslaved.stored > 1000 && Enslaved.canRelease(false)) {
+          try { Enslaved.useStoredTime(false); } catch (_) {}
+        }
+      }
+    }
+    // Restore inverted Black Hole once iU54 is unlocked!
+    if (isIUUnlocked(24) && player.blackHoleNegative < 1) {
+      player.blackHoleNegative = 1;
+      logMsg("✅ 已解鎖 iU54，恢復黑洞正常流速");
+    }
+
+    // 5. Glyph Alchemy automation: REFINE_TO_CAP + guard T4 resources >= 15,000 when Reality alchemy reaction is on
+    if (Ra.unlocks && Ra.unlocks.unlockGlyphAlchemy && Ra.unlocks.unlockGlyphAlchemy.canBeApplied) {
+      if (typeof AutoGlyphProcessor !== "undefined" && typeof AUTO_GLYPH_REJECT !== "undefined") {
+        if (AutoGlyphProcessor.sacMode !== AUTO_GLYPH_REJECT.REFINE_TO_CAP) {
+          AutoGlyphProcessor.sacMode = AUTO_GLYPH_REJECT.REFINE_TO_CAP;
+        }
+      }
+      if (typeof AlchemyResource !== "undefined" && AlchemyResource.reality && AlchemyResource.reality.isUnlocked) {
+        const t4Low = ["effarig", "exponential", "force", "uncountability", "boundless", "multiversal", "unpredictability"]
+          .some(k => AlchemyResource[k] && AlchemyResource[k].isUnlocked && AlchemyResource[k].amount < 15000);
+        if (t4Low && AlchemyResource.reality.isActive) {
+          AlchemyResource.reality.isActive = false;
+          logMsg("🧪 第四層煉金資源 < 15,000，已暫停現實古文字合成保護資源");
+        }
+      }
+    }
+  }
+
+  // ========== v2.8: Full Cel-6 (Lai'tela) Automation (Guide Ch.18) ==========
+  function isIUUnlocked(id) {
+    if (typeof ImaginaryUpgrade === "undefined") return false;
+    const u = ImaginaryUpgrade(id);
+    return Boolean(u && (u.isBought || u.isAvailableForPurchase));
+  }
+
+  function getTargetAnnihilationGain(curMult) {
+    if (curMult === undefined) curMult = (typeof Laitela !== "undefined" ? Laitela.darkMatterMult : 1) || 1;
+    if (curMult < 100) return 5;
+    if (curMult < 1000) return 10;
+    if (curMult < 2e4) return 100;
+    if (curMult < 2e5) return 200;
+    if (curMult < 2e7) return 13000;
+    if (curMult < 1e8) return 130000;
+    if (curMult < 1e9) return 200000;
+    return Infinity; // Stop farming Annihilation once >= 1e9x!
+  }
+
+  function maintainLaitela() {
+    if (typeof Laitela === "undefined" || !Laitela.isUnlocked) return;
+
+    const sings = (typeof Currency !== "undefined" && Currency.singularities) ? Currency.singularities.value : 0;
+    const mult = Laitela.darkMatterMult || 1;
+    const annTarget = getTargetAnnihilationGain(mult);
+    const waitingManualAnn = Laitela.annihilationUnlocked && mult < 1000 && Laitela.canAnnihilate && Laitela.darkMatterMultGain < annTarget;
+
+    // 1. DMD Upgrades: greedy cheapest-first via native Laitela.maxAllDMDimensions(4)
+    // (pause buying DM upgrades briefly while waiting for early manual annihilation gain to tick up)
+    if (!waitingManualAnn) {
+      if (typeof Laitela.maxAllDMDimensions === "function") {
+        try { Laitela.maxAllDMDimensions(4); } catch (_) {}
+      } else if (typeof DarkMatterDimensions !== "undefined") {
+        for (const d of DarkMatterDimensions.all) {
+          if (!d || !d.isUnlocked) continue;
+          if (typeof d.buyManyInterval === "function") d.buyManyInterval();
+          if (typeof d.buyManyPowerDM === "function") d.buyManyPowerDM();
+          if (typeof d.buyManyPowerDE === "function") d.buyManyPowerDE();
+        }
+      }
+    }
+
+    // 2. DMD Ascension with STRICT Guide Ch.18.2 safeguard:
+    // NEVER ascend DMD 1 before 1.2e5 Singularities (negative gain at ~1.5e3 Singularities!)
+    const canAscendDMD1 = sings >= 1.2e5;
+    if (typeof Autobuyer !== "undefined" && Autobuyer.darkMatterDimsAscension && Autobuyer.darkMatterDimsAscension.isUnlocked) {
+      // Keep auto-ascension OFF until 1.2e5 Singularities or while burst-annihilating
+      const annAutoOn = Autobuyer.annihilation && Autobuyer.annihilation.isUnlocked && Autobuyer.annihilation.isActive;
+      Autobuyer.darkMatterDimsAscension.isActive = canAscendDMD1 && !annAutoOn;
+    }
+    if (typeof DarkMatterDimensions !== "undefined") {
+      for (const d of DarkMatterDimensions.all) {
+        if (!d || !d.isUnlocked || !d.canAscend) continue;
+        if (d.tier === 1 && !canAscendDMD1) continue;
+        d.ascend();
+      }
+    }
+
+    // 3. Dark Matter Annihilation (Guide Ch.18.2: +5 -> +10 -> +100 -> ... -> stop at 1e9x)
+    if (Laitela.annihilationUnlocked) {
+      const hasAutoAnn = typeof Autobuyer !== "undefined" && Autobuyer.annihilation && Autobuyer.annihilation.isUnlocked;
+      if (mult >= 1e9) {
+        if (hasAutoAnn && Autobuyer.annihilation.isActive) {
+          Autobuyer.annihilation.isActive = false;
+          logMsg("✅ 暗物質湮滅倍率已達 1e9×，自動停刷湮滅");
+        }
+      } else if (hasAutoAnn) {
+        Autobuyer.annihilation.multiplier = annTarget;
+        Autobuyer.annihilation.isActive = true;
+      } else if (Laitela.canAnnihilate && Laitela.darkMatterMultGain >= annTarget) {
+        try {
+          if (Laitela.annihilate(false)) {
+            logMsg(`💥 執行暗物質湮滅！（目前總倍率 ${safeFormat(Laitela.darkMatterMult)}×）`);
+          }
+        } catch (_) {}
+      }
+    }
+
+    // 4. Singularity Condensing + STRICT iU42 protection (never manually perform when waiting for auto-condense >= 20!)
+    if (typeof Singularity !== "undefined") {
+      const autoCondUnlocked = typeof SingularityMilestone !== "undefined" && SingularityMilestone.autoCondense && SingularityMilestone.autoCondense.canBeApplied;
+      const needIU42 = !isIUUnlocked(17) && autoCondUnlocked && sings >= 50;
+
+      if (needIU42) {
+        if (typeof Autobuyer !== "undefined" && Autobuyer.singularity && Autobuyer.singularity.isUnlocked) {
+          Autobuyer.singularity.isActive = true;
+        }
+        // Raise cap until a single auto-condense yields >= 20 Singularities (NEVER call Singularity.perform() manually!)
+        if (Singularity.singularitiesGained < 20) {
+          Singularity.increaseCap();
+          logMsg(`⚫ 上調奇點上限以自動凝聚 ≥20 奇點解鎖 iU42（目前單次 ${Singularity.singularitiesGained}）`);
+        }
+      } else if (autoCondUnlocked && sings >= 10) {
+        if (typeof Autobuyer !== "undefined" && Autobuyer.singularity && Autobuyer.singularity.isUnlocked) {
+          Autobuyer.singularity.isActive = true;
+        }
+        // Dynamic cap tuning: raise if < 5s per condense for better bulk mult; lower if > 600s
+        const tCond = Singularity.timePerCondense;
+        if (Number.isFinite(tCond) && tCond > 0) {
+          if (tCond < 5 && player.celestials.laitela.singularityCapIncreases < 50) {
+            Singularity.increaseCap();
+          } else if (tCond > 600 && player.celestials.laitela.singularityCapIncreases > 0) {
+            Singularity.decreaseCap();
+          }
+        }
+      } else if (Singularity.capIsReached) {
+        try { Singularity.perform(); logMsg("⚫ 已執行奇點重置！"); } catch (_) {}
+      }
+    }
+
+    // 5. Special iU51 (restore Continuum once unlocked) & iU55 (Tier 9 single-D Dilation push)
+    if (isIUUnlocked(21) && player.auto && player.auto.disableContinuum) {
+      Laitela.setContinuum(true);
+      logMsg("✅ 已解鎖 iU51，自動重新啟用連續體");
+    }
+    // Inside Lai'tela Tier 9 (maxAllowedDimension === 0) for iU55: enter Dilation & push to 1e4000 EP
+    if (Laitela.isRunning && Laitela.maxAllowedDimension === 0 && !isIUUnlocked(25)) {
+      if (PlayerProgress.dilationUnlocked() && !player.dilation.active && typeof startDilatedEternity === "function") {
+        try { startDilatedEternity(true); } catch (_) {}
+      }
+    }
+  }
+
   function maintainCelestials() {
     if (typeof Pelle !== "undefined" && Pelle.isDoomed) return;
 
-    // Cel-1 Teresa: Perk Shop & safe RM pouring
+    // Cel-1 Teresa: Perk Shop & RM pouring (continue pouring as RM grows until iU52 maxes all sacrifices to 1e100)
     if (typeof Teresa !== "undefined" && Teresa.isUnlocked) {
       if (typeof PerkShopUpgrade !== "undefined") {
         for (const key of Object.keys(PerkShopUpgrade)) {
@@ -1852,7 +2102,8 @@
           if (u && u.canBeBought) u.purchase();
         }
       }
-      if (Currency.realityMachines.gte(1e14) && Teresa.pouredRM < 1e24) {
+      const hasIU52 = typeof ImaginaryUpgrade !== "undefined" && ImaginaryUpgrade(22) && ImaginaryUpgrade(22).isBought;
+      if (!hasIU52 && Currency.realityMachines.gte(1e14) && Teresa.pouredRM < Teresa.rmCap) {
         try { Teresa.pourRM(100); } catch (_) {}
       }
     }
@@ -1877,37 +2128,9 @@
       try { V.checkForUnlocks(); } catch (_) {}
     }
 
-    // Cel-5 Ra: buy memory/chunk upgrades & level up pets
-    if (typeof Ra !== "undefined" && Ra.isUnlocked && Ra.pets && Array.isArray(Ra.pets.all)) {
-      for (const pet of Ra.pets.all) {
-        if (!pet || !pet.isUnlocked) continue;
-        if (pet.canBuyMemoryUpgrade && !pet.memoryUpgradeCapped) pet.purchaseMemoryUpgrade();
-        if (pet.canBuyChunkUpgrade && !pet.chunkUpgradeCapped) pet.purchaseChunkUpgrade();
-        if (pet.level < (Ra.levelCap || 25) && pet.memories >= pet.requiredMemories) {
-          pet.levelUp();
-          logMsg(`☀ 太陽神寵物升級：${pet.id} Lv.${pet.level}`);
-        }
-      }
-    }
-
-    // Cel-6 Lai'tela: Dark Matter Dimensions & Singularity
-    if (typeof Laitela !== "undefined" && Laitela.isUnlocked) {
-      if (typeof DarkMatterDimensions !== "undefined") {
-        for (const d of DarkMatterDimensions.all) {
-          if (!d || !d.isUnlocked) continue;
-          if (typeof d.buyManyInterval === "function") d.buyManyInterval();
-          else if (typeof d.buyInterval === "function") d.buyInterval();
-          if (typeof d.buyManyPowerDM === "function") d.buyManyPowerDM();
-          else if (typeof d.buyPowerDM === "function") d.buyPowerDM();
-          if (typeof d.buyManyPowerDE === "function") d.buyManyPowerDE();
-          else if (typeof d.buyPowerDE === "function") d.buyPowerDE();
-          if (d.canAscend) d.ascend();
-        }
-      }
-      if (typeof Singularity !== "undefined" && Singularity.capIsReached) {
-        try { Singularity.perform(); logMsg("⚫ 已執行奇點重置！"); } catch (_) {}
-      }
-    }
+    // Cel-5 Ra & Cel-6 Lai'tela full automation (v2.8)
+    maintainRa();
+    maintainLaitela();
   }
 
   // ========== v2.2: Exact "全流程編號" Glyph Engine (Guide Ch.11.2 / 15.1 / 16.2) ==========
@@ -2026,11 +2249,121 @@
       formation: ["effarig", "dilation", "dilation", "dilation", "power"],
       wanted: { effarig: [3, 5, 6, 7], dilation: [1, 2, 3, 4], power: [1, 2, 3, 4] },
       forbidden: {}
+    },
+    // Cel-5 Ra memory farming presets (Guide Ch.17.1)
+    raTeresa: {
+      label: "C5 特蕾莎記憶 (EIIPP)",
+      formation: ["effarig", "infinity", "infinity", "power", "power"],
+      wanted: { effarig: [3, 4, 5, 7], infinity: [1, 2, 3, 4], power: [1, 2, 3, 4] },
+      forbidden: {}
+    },
+    raEffarig: {
+      label: "C5 鹿頸長記憶 (ETRIP)",
+      formation: ["effarig", "time", "replication", "infinity", "power"],
+      wanted: { effarig: [3, 4, 5, 7], time: [1, 2, 3, 4], replication: [1, 2, 3, 4], infinity: [1, 2, 3, 4], power: [1, 2, 3, 4] },
+      forbidden: {}
+    },
+    raNameless: {
+      label: "C5 無名氏記憶 (TTRRR)",
+      formation: ["time", "time", "replication", "replication", "replication"],
+      wanted: { time: [1, 2, 3, 4], replication: [1, 2, 3, 4] },
+      forbidden: {}
+    },
+    raV: {
+      label: "C5 薇記憶 (RRRRR/RRRRI)",
+      formation: ["replication", "replication", "replication", "replication", "infinity"],
+      wanted: { replication: [1, 2, 3, 4], infinity: [1, 2, 3, 4] },
+      forbidden: {}
+    },
+    // Cel-6 Lai'tela Singularity & Reality presets (Guide Ch.18.1)
+    cel6SingEarly: {
+      label: "C6 刷奇點初期 (IIIII)",
+      formation: ["infinity", "infinity", "infinity", "infinity", "infinity"],
+      wanted: { infinity: [1, 2, 3, 4] },
+      forbidden: {}
+    },
+    cel6SingMid1: {
+      label: "C6 刷奇點中期1 (YDDII)",
+      formation: ["reality", "dilation", "dilation", "infinity", "infinity"],
+      wanted: { dilation: [1, 2, 3, 4], infinity: [1, 2, 3, 4] },
+      forbidden: {}
+    },
+    cel6SingMid2: {
+      label: "C6 刷奇點中期2 (YEDDI)",
+      formation: ["reality", "effarig", "dilation", "dilation", "infinity"],
+      wanted: { effarig: [3, 4, 5, 6, 7], dilation: [1, 2, 3, 4], infinity: [1, 2, 3, 4] },
+      forbidden: {}
+    },
+    cel6SingLate: {
+      label: "C6 刷奇點終局 (EDDDD)",
+      formation: ["effarig", "dilation", "dilation", "dilation", "dilation"],
+      wanted: { effarig: [3, 4, 5, 6, 7], dilation: [1, 2, 3, 4] },
+      forbidden: {}
+    },
+    cel6RealityA: {
+      label: "C6 萊特拉現實 (YEDDD)",
+      formation: ["reality", "effarig", "dilation", "dilation", "dilation"],
+      wanted: { effarig: [3, 4, 5, 6, 7], dilation: [1, 2, 3, 4] },
+      forbidden: {}
+    },
+    cel6RealityB: {
+      label: "C6 萊特拉第3/7層 (YDDDD)",
+      formation: ["reality", "dilation", "dilation", "dilation", "dilation"],
+      wanted: { dilation: [1, 2, 3, 4] },
+      forbidden: {}
+    },
+    cel6Reality9: {
+      label: "C6 第9層解iU55 (單D)",
+      formation: ["dilation"],
+      maxSlots: 1,
+      wanted: { dilation: [1, 2, 3, 4] },
+      forbidden: {}
+    },
+    cel6IM: {
+      label: "C6 刷iM (YETTP/YEIII)",
+      formation: ["reality", "effarig", "time", "time", "power"],
+      wanted: { effarig: [1, 3, 4, 5, 7], time: [1, 2, 3, 4], power: [1, 2, 3, 4], infinity: [1, 2, 3, 4] },
+      forbidden: {}
     }
   };
 
   function resolveEffectivePresetKey(presetKey) {
+    if (presetKey === "raMemory") {
+      const tp = getTargetRaPet();
+      if (tp) {
+        if (tp.id === "teresa") return "raTeresa";
+        if (tp.id === "effarig") return "raEffarig";
+        if (tp.id === "enslaved") return "raNameless";
+        if (tp.id === "v") return "raV";
+      }
+      return "raEffarig";
+    }
+    if (presetKey === "cel6Sing") {
+      const sings = (typeof Currency !== "undefined" && Currency.singularities) ? Currency.singularities.value : 0;
+      if (sings >= 3e33) return "cel6SingLate";
+      if (sings >= 8e22) return "cel6SingMid2";
+      if (sings >= 3e9) return "cel6SingMid1";
+      return "cel6SingEarly";
+    }
+    if (presetKey === "cel6Reality") {
+      const tier = (typeof Laitela !== "undefined") ? (Laitela.difficultyTier || 0) : 0;
+      if (tier >= 8) return "cel6Reality9";
+      if (tier === 2 || tier === 6) return "cel6RealityB";
+      return "cel6RealityA";
+    }
     if (presetKey && presetKey !== "default" && GLYPH_PRESETS[presetKey]) return presetKey;
+
+    if (typeof Laitela !== "undefined" && Laitela.isRunning) {
+      return resolveEffectivePresetKey("cel6Reality");
+    }
+    if (typeof Ra !== "undefined" && Ra.isRunning) {
+      return resolveEffectivePresetKey("raMemory");
+    }
+    if (typeof Laitela !== "undefined" && Laitela.isUnlocked) {
+      const sings = (typeof Currency !== "undefined" && Currency.singularities) ? Currency.singularities.value : 0;
+      if (sings >= 3e3) return resolveEffectivePresetKey("cel6Sing");
+      return "cel6IM";
+    }
     const rmExp = (typeof Currency !== "undefined" && Currency.realityMachines) ? Currency.realityMachines.exponent : 0;
     const has30ST = (typeof V !== "undefined" && V.spaceTheorems >= 30);
     if (rmExp < 14) return "early";
@@ -2093,7 +2426,7 @@
     const effKey = resolveEffectivePresetKey(presetKey);
     const preset = GLYPH_PRESETS[effKey] || GLYPH_PRESETS.rm;
     const maxSlots = (typeof Glyphs !== "undefined" && Glyphs.activeSlotCount) ? Glyphs.activeSlotCount : 3;
-    let targetCount = maxSlots;
+    let targetCount = preset.maxSlots ? Math.min(maxSlots, preset.maxSlots) : maxSlots;
     if (effKey === "glyphKnight" && typeof VRunUnlock !== "undefined") {
       const comps = VRunUnlock(0) ? VRunUnlock(0).completions : 0;
       targetCount = Math.max(0, 5 - comps);
@@ -2204,8 +2537,8 @@
     STATE.activeLoadout = presetKey;
 
     const maxSlots = Glyphs.activeSlotCount || 3;
-    let targetCount = maxSlots;
-    if (presetKey === "glyphKnight" && typeof VRunUnlock !== "undefined") {
+    let targetCount = preset.maxSlots ? Math.min(maxSlots, preset.maxSlots) : maxSlots;
+    if (effKey === "glyphKnight" && typeof VRunUnlock !== "undefined") {
       const comps = VRunUnlock(0) ? VRunUnlock(0).completions : 0;
       targetCount = Math.max(0, 5 - comps);
     }
@@ -2937,7 +3270,11 @@
     syncCel4AutomatorConstants();
     const filterTarget = (typeof V !== "undefined" && V.isRunning)
       ? (detectNextVAchievementPreset() || STATE.activeLoadout)
-      : (typeof Teresa !== "undefined" && Teresa.isRunning ? "teresa" : STATE.activeLoadout);
+      : (typeof Teresa !== "undefined" && Teresa.isRunning
+          ? "teresa"
+          : (typeof Laitela !== "undefined" && Laitela.isRunning
+              ? "cel6Reality"
+              : (typeof Ra !== "undefined" && Ra.isRunning ? "raMemory" : STATE.activeLoadout)));
     const gate = syncAutoGlyphFilter(filterTarget);
     if (gate) {
       if (!gate.allMatched) {
@@ -3063,6 +3400,35 @@
         return `Ⓥ 挑戰中｜建議配裝：${label}`;
       }
       if (PlayerProgress.realityUnlocked() && !STATE.stopAtReality) {
+        if (typeof Laitela !== "undefined" && Laitela.isUnlocked) {
+          const tier = Laitela.difficultyTier || 0;
+          const sings = (typeof Currency !== "undefined" && Currency.singularities) ? Currency.singularities.value : 0;
+          const dmMult = Laitela.darkMatterMult || 1;
+          if (Laitela.isRunning) {
+            const dimLeft = Laitela.maxAllowedDimension;
+            return `⚫ 萊特拉現實 第 ${tier + 1} 層（可用維度 ${dimLeft}｜${dimLeft === 0 ? "單D膨脹衝 iU55" : "衝 1e4000 EP"}）`;
+          }
+          let hint = "推進奇點與虛數機器";
+          if (typeof ImaginaryUpgrade !== "undefined") {
+            if (!isIUUnlocked(17) && sings >= 50) hint = "iU42 自動凝聚≥20奇點";
+            else if (!isIUUnlocked(21) && sings >= 1e5) hint = "iU51 關連續體買第8維";
+            else if (!isIUUnlocked(24) && tier >= 8) hint = "iU54 太陽神黑洞 -1000x";
+            else if (!isIUUnlocked(25) && tier >= 8) hint = "iU55 第9層單D膨脹";
+            else if (tier < 8) hint = `攻克萊特拉第 ${tier + 1} 層`;
+            else hint = "累積奇點與虛數升級解鎖佩勒";
+          }
+          return `⚫ Cel-6 萊特拉｜奇點 ${safeFormat(sings)}｜湮滅 ${safeFormat(dmMult)}x｜層數 ${tier}（${hint}）`;
+        }
+        if (typeof Ra !== "undefined" && Ra.isUnlocked) {
+          const tL = Ra.pets && Ra.pets.teresa ? Ra.pets.teresa.level : 0;
+          const eL = Ra.pets && Ra.pets.effarig ? Ra.pets.effarig.level : 0;
+          const nL = Ra.pets && Ra.pets.enslaved ? Ra.pets.enslaved.level : 0;
+          const vL = Ra.pets && Ra.pets.v ? Ra.pets.v.level : 0;
+          const tp = getTargetRaPet();
+          const remName = tp ? tp.name : (Ra.petWithRemembrance || "完成");
+          const prefix = Ra.isRunning ? "☀️ 太陽神記憶現實中" : "☀️ Cel-5 太陽神";
+          return `${prefix}｜T${tL} E${eL} N${nL} V${vL}｜追憶：${remName}（iM ${safeFormat(Currency.imaginaryMachines.value)}）`;
+        }
         if (isRealityAvailable()) return `🌌 可執行現實！（第 ${player.realities + 1} 次，RM ${safeFormat(Currency.realityMachines.value)}）`;
         return `🌌 現實 #${player.realities + 1} 推進中（RM ${safeFormat(Currency.realityMachines.value)} | iM ${safeFormat(Currency.imaginaryMachines.value)}）`;
       }
@@ -3394,7 +3760,7 @@
 
     panel.innerHTML = `
       <div id="ad-auto-hdr" style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:#0f172a;border-bottom:1px solid #334155;border-radius:10px 10px 0 0;cursor:move;">
-        <span style="font-weight:700;color:#38bdf8;">⚡ AD 全流程自動 v2.7</span>
+        <span style="font-weight:700;color:#38bdf8;">⚡ AD 全流程自動 v2.8</span>
         <button id="ad-auto-min" style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:14px;padding:0 4px;">─</button>
       </div>
       <div id="ad-auto-body" style="padding:10px;display:flex;flex-direction:column;gap:8px;">
@@ -3413,7 +3779,7 @@
             <input type="checkbox" id="ad-auto-stopreal" checked /> 僅跑到首次現實（取消則續跑現實後）
           </label>
           <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
-            <input type="checkbox" id="ad-auto-glyph" checked /> 自動配裝古文字（無名氏 / V 6成就）
+            <input type="checkbox" id="ad-auto-glyph" checked /> 自動配裝古文字（無名氏 / V / 太陽神 / 萊特拉）
           </label>
           <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
             <input type="checkbox" id="ad-auto-filter" checked /> 🧪 自動調整符文過濾器（都符合才繼續）
@@ -3435,6 +3801,9 @@
           <button data-preset="youngBoy" style="flex:1 0 22%;padding:3px 4px;font-size:10px;border:1px solid #334155;border-radius:4px;background:#1e293b;color:#a5b4fc;cursor:pointer;">V4菜練</button>
           <button data-preset="eternalSunshine" style="flex:1 0 22%;padding:3px 4px;font-size:10px;border:1px solid #334155;border-radius:4px;background:#1e293b;color:#a5b4fc;cursor:pointer;">V5曙光</button>
           <button data-preset="matterception" style="flex:1 0 22%;padding:3px 4px;font-size:10px;border:1px solid #334155;border-radius:4px;background:#1e293b;color:#a5b4fc;cursor:pointer;">V6感知</button>
+          <button data-preset="raMemory" style="flex:1 0 22%;padding:3px 4px;font-size:10px;border:1px solid #334155;border-radius:4px;background:#1e293b;color:#fb923c;cursor:pointer;">C5記憶</button>
+          <button data-preset="cel6Sing" style="flex:1 0 22%;padding:3px 4px;font-size:10px;border:1px solid #334155;border-radius:4px;background:#1e293b;color:#c084fc;cursor:pointer;">C6奇點</button>
+          <button data-preset="cel6Reality" style="flex:1 0 22%;padding:3px 4px;font-size:10px;border:1px solid #334155;border-radius:4px;background:#1e293b;color:#e879f9;cursor:pointer;">C6現實</button>
         </div>
         <div id="ad-auto-log" style="background:#020617;padding:6px;border-radius:6px;font-size:10px;color:#94a3b8;max-height:118px;overflow-y:auto;line-height:1.35;"></div>
       </div>
@@ -3550,7 +3919,12 @@
     runAutomatorCoopTick,
     GLYPH_FX_LOCAL_IDX,
     hasRequiredGlyphsForPreset,
-    syncAutoGlyphFilter
+    syncAutoGlyphFilter,
+    resolveEffectivePresetKey,
+    getTargetRaPet,
+    maintainRa,
+    getTargetAnnihilationGain,
+    maintainLaitela
   };
 
   function getTickIntervalMs() {

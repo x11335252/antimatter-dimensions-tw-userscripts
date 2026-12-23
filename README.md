@@ -9,7 +9,7 @@
 | 腳本 | 版本 | 功能說明 | 一鍵安裝 |
 | --- | --- | --- | --- |
 | **🌐 繁體中文翻譯腳本** | `v1.1.0` | 採用 Android 官方 `zh-rTW (v3.22.1)` 詞庫即時翻譯網頁版介面，右上角可一鍵切換中／英 | **[👉 點此安裝](https://raw.githubusercontent.com/x11335252/antimatter-dimensions-tw-userscripts/main/antimatter-dimensions-zh-tw.user.js)** |
-| **🤖 全流程自動化腳本** | `v2.7.1` | 10 AM → 首次現實開荒 → 現實後自動機協作（內建一鍵匯入 8 份 Ninja）／符文過濾器／天神挑戰 → Cel-7 佩勒全破 | **[👉 點此安裝](https://raw.githubusercontent.com/x11335252/antimatter-dimensions-tw-userscripts/main/antimatter-dimensions-auto.user.js)** |
+| **🤖 全流程自動化腳本** | `v2.8.0` | 10 AM → 首次現實開荒 → 現實後自動機協作（內建一鍵匯入 8 份 Ninja）／符文過濾器／Cel-1~Cel-6 全天神完整自動化 → Cel-7 佩勒全破 | **[👉 點此安裝](https://raw.githubusercontent.com/x11335252/antimatter-dimensions-tw-userscripts/main/antimatter-dimensions-auto.user.js)** |
 
 > 💡 **電腦版**：安裝 [Tampermonkey](https://www.tampermonkey.net/)（Chrome / Edge / Firefox 皆可）後，直接點擊上方「點此安裝」連結即可。  
 > 💡 **手機版（Android）**：手機 Chrome 不支援擴充功能，請使用 **Firefox for Android**、**Kiwi Browser** 或 **Lemur Browser** 安裝 Tampermonkey 後再點擊安裝連結。
@@ -48,8 +48,19 @@
   - **📥 內建「一鍵匯入 Ninja 自動機腳本與常數」按鈕**：解鎖自動機後在面板按一下即可自動寫入 8 份 Ninja 腳本與 8 組常數（自動去重）；想手動複製匯入碼也可參考 **[AUTOMATOR.md](./AUTOMATOR.md)**。
   - **零門檻安全降級**：即使完全不匯入任何自動機腳本，協作模式偵測不到匹配腳本時會自動退回本腳本內建的現實後主線，完全不會卡關。
 - **🧪 自動調整符文過濾器（都符合才繼續，預設開啟）**：依攻略「全流程編號」精確同步遊戲內 `AutoGlyphProcessor` 詞條評分，缺目標符文時暫緩切入天神挑戰，湊齊後自動換裝並繼續推進。
-- **全流程編號古文字引擎**：優先度為 `詞條種類 ＞ 數值效果 ＞ 稀有度／等級`，內建 11 組一鍵配裝按鈕（自動陣型 / 刷RM / 刷GL / 特蕾莎 / 無名氏 / V1~V6）。
-- **Cel-3 無名氏解謎自動化** ＆ **Cel-7 佩勒完整 66 步研究樹與裂痕控管**。
+- **全流程編號古文字引擎**：優先度為 `詞條種類 ＞ 數值效果 ＞ 稀有度／等級`，內建 **14 組一鍵配裝按鈕**（自動陣型 / 刷RM / 刷GL / 特蕾莎 / 無名氏 / V1~V6 / **C5記憶 / C6奇點 / C6現實**）。
+- **☀️ Cel-5 太陽神完整自動化**：
+  - 依攻略順序 `升級 ＞ 碎片升級（+50%）＞ 記憶升級（+30%）` 自動培養四天神，並按里程碑 `T8 → E8 → T10 → N8 → V6 → E10 → N10 → E15 → E20 → E25` 自動切換懷念（Remembrance）與對應刷記憶陣型（`EIIPP / ETRIP / TTRRR / RRRRI`）。
+  - 自動依太陽神現實內／外切換 12 項充能無限升級（Charged IU）與排程放電（Discharge）。
+  - 進入太陽神現實自動關自動現實、開黑洞脈衝（Pulse），並在做 `iU54` 黑洞反轉時保留負流速、解鎖後自動恢復。
+  - 自動切煉金提煉上限（`REFINE_TO_CAP`），第四層資源 `< 15,000` 時自動暫停現實古文字合成。
+- **⚫ Cel-6 萊特拉完整自動化**：
+  - 自動購買暗物質維度（`maxAllDMDimensions`）、嚴格防踩雷 **1.2e5 奇點前絕不飛升 DMD1**。
+  - 暗物質湮滅階梯式自動設定（`+5 → +10 → +100 → +200 → +13k → +130k → +200k`），達 `1e9×` 自動停刷。
+  - 奇點凝聚自動調階 + **嚴格保護 `iU42`**（待自動凝聚 ≥20 奇點時絕不手動點擊凝聚）。
+  - `iU51` 解鎖後自動恢復連續體；第 9 層衝 `iU55` 時嚴格限制僅裝備 1 個 D 古文字並自動進入時間膨脹。
+  - 奇點（`IIIII → YDDII → YEDDI → EDDDD`）與萊特拉各層（`YEDDD / YDDDD / 單D`）依進度自動配裝。
+- **Cel-1 特蕾莎自動持續澆灌 RM**（至 `iU52` 滿獻祭）、**Cel-3 無名氏解謎自動化** ＆ **Cel-7 佩勒完整 66 步研究樹與裂痕控管**。
 
 ---
 
