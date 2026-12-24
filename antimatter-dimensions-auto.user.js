@@ -98,7 +98,7 @@
     earlyPushIP: new Decimal(1),
     earlyPushAt: 0,
     dilationWatch: { checkedAt: 0, bestIP: 0 },
-    dilationMark: { powerKey: "", maxEP: new Decimal(0) },
+    dilationMark: { powerKey: "", maxEP: new Decimal(0), dt: new Decimal(0) },
     dilationRetryEP: new Decimal(0),
     ttWatch: { tt: 0, gainedAt: 0, pushing: false, bestIP: 0, bestAt: 0, lastSeconds: 0 },
     lastEPGain: new Decimal(0),
@@ -275,13 +275,14 @@
       return;
     }
     // 「全部買滿」只買得起整組 10 個時才動作，開局會白等；先解鎖還沒有的維度，再買時間速度，
-    // 最後由高到低補維度，湊不滿 10 個就單買
+    // 最後由高到低把整組買滿，剩下的錢再單買 1 個
     for (let t = 8; t >= 1; t--) {
       if (AntimatterDimension(t).amount.eq(0)) buyOneDimension(t);
     }
     buyMaxTickSpeed();
     for (let t = 8; t >= 1; t--) {
-      if (!buyMaxDimension(t)) buyOneDimension(t);
+      buyMaxDimension(t);
+      buyOneDimension(t);
     }
   }
 
@@ -1911,6 +1912,9 @@
     const now = Date.now();
     if (STATE.dilationPhaseStart === 0) STATE.dilationPhaseStart = now;
 
+    // 有 r137（膨脹中 DT、TT 加倍）和 DU10（自動產 TT）之後，大部分時間留在膨脹裡（攻略 10.2）
+    const isFarmingInDilation = Achievement(137).isUnlocked && DilationUpgrade.ttGenerator.isBought;
+
     if (player.dilation.active) {
       setPhase("階段 9-10：時間膨脹中", `TP ${safeFormat(Currency.tachyonParticles.value)} | DT ${safeFormat(Currency.dilatedTime.value)}`);
       doSmartCrunchAndPush();
@@ -1932,9 +1936,13 @@
       const elapsed = (now - STATE.dilationPhaseStart) / 1000;
       const currentTP = Currency.tachyonParticles.value;
       const gainTP = getTP(player.records.thisEternity.maxAM, true).minus(currentTP).clampMin(0);
-      const isDone = gainTP.gt(0)
-        ? elapsed > 20 && isPastBestRate("dilation", gainTP, currentTP, elapsed, 60)
-        : elapsed > 900;
+      const isPastPeak = gainTP.gt(0) && elapsed > 20 && isPastBestRate("dilation", gainTP, currentTP, elapsed, 60);
+      let isDone = gainTP.gt(0) ? isPastPeak : elapsed > 900;
+      if (isFarmingInDilation) {
+        // 待到 DT 翻倍（最多 4 小時）再出去推 EP；買到 3 倍 TP 之類的大幅成長則先結算
+        isDone = Currency.dilatedTime.value.gte(STATE.dilationMark.dt.times(2)) || elapsed > 14400 ||
+          (isPastPeak && gainTP.gt(currentTP.times(0.2)));
+      }
       if (Player.canEternity && isDone) {
         if (gainTP.gt(0)) logMsg(`🌀 膨脹結束：TP ${safeFormat(currentTP)} → ${safeFormat(currentTP.plus(gainTP))}`);
         eternity(false, true);
@@ -1953,11 +1961,12 @@
       DilationUpgrade.timeStudySplit.isBought, DilationUpgrade.dilationPenalty.isBought
     ].join();
     const isStronger = Currency.tachyonParticles.eq(0) || mark.powerKey !== powerKey ||
-      player.records.thisReality.maxEP.gte(mark.maxEP.times("1e50"));
+      player.records.thisReality.maxEP.gte(mark.maxEP.times("1e50")) ||
+      (isFarmingInDilation && now - STATE.dilationPhaseStart > 1800000);
     const canRetryDilation = player.records.thisReality.maxEP.gte(STATE.dilationRetryEP);
     const dilationTree = DilationUpgrade.ndMultDT.isBought ? DILATION_TREE : FIRST_DILATION_TREE;
     if (canRetryDilation && isStronger) {
-      STATE.dilationMark = { powerKey, maxEP: player.records.thisReality.maxEP };
+      STATE.dilationMark = { powerKey, maxEP: player.records.thisReality.maxEP, dt: Currency.dilatedTime.value };
       STATE.dilationWatch = { checkedAt: now, bestIP: 0 };
       ensureStudyTree(dilationTree);
       STATE.dilationPhase = "DILATE";
@@ -2305,8 +2314,10 @@
     }
 
     // r132: 569 Antimatter Galaxies with 0 RG (post-Dilation)
-    if (!Achievement(132).isUnlocked && PlayerProgress.dilationUnlocked() && epExp >= 2330 && !EternityChallenge.isRunning && canTryAch("r132")) {
+    if (!Achievement(132).isUnlocked && PlayerProgress.dilationUnlocked() && epExp >= 2400 && !EternityChallenge.isRunning && canTryAch("r132")) {
       setAchTask("r132 (0 RG 達 569 星系)");
+      // 前一個成就（r138）會把研究樹清空，先補回來才推得動
+      ensureStudyTree(DILATED_PUSH_TREE);
       if (!player.requirementChecks.eternity.noRG) {
         if (Autobuyer.replicantiGalaxy.isUnlocked) Autobuyer.replicantiGalaxy.isActive = false;
         eternity(true, true);
@@ -2319,6 +2330,7 @@
     // r133: e200000 IP with no IDs and no ipMult (post-Dilation)
     if (!Achievement(133).isUnlocked && PlayerProgress.dilationUnlocked() && epExp >= 2300 && !EternityChallenge.isRunning && canTryAch("r133")) {
       setAchTask("r133 (不買 ID 與 IP 倍率達 e200000 IP)");
+      ensureStudyTree(DILATED_PUSH_TREE);
       const hasID = Array.from({ length: 8 }, (_, i) => InfinityDimension(i + 1).baseAmount).some(x => x > 0);
       if (hasID || player.IPMultPurchases > 0) {
         for (const ab of Autobuyer.infinityDimension.zeroIndexed) ab.isActive = false;
@@ -2326,13 +2338,18 @@
         eternity(true, true);
         return true;
       }
+      // 主動路的 TS131 會停用自動複製子星系，要自己買；少了它 IP 只到 e130000 左右
+      if (Replicanti.galaxies.canBuyMore) replicantiGalaxy(true);
       doSmartCrunchAndPush();
       return true;
     }
 
     // r138: e26000 IP without Time Studies while Dilated (post-Dilation)
-    if (!Achievement(138).isUnlocked && PlayerProgress.dilationUnlocked() && epExp >= 2500 && !EternityChallenge.isRunning && canTryAch("r138")) {
+    if (!Achievement(138).isUnlocked && PlayerProgress.dilationUnlocked() && epExp >= 3600 && !EternityChallenge.isRunning && canTryAch("r138")) {
       setAchTask("r138 (膨脹且無技能樹達 e26000 IP)");
+      // r132、r133 會關掉複製子星系、無限維度與 IP 倍率的自動購買，這裡要全部打開
+      configureEternityAutobuyers();
+      buyEternityStuff();
       if (player.timestudy.studies.length > 0) {
         player.respec = true;
         eternity(true, true);
