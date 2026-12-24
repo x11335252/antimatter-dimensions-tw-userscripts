@@ -98,6 +98,7 @@
     earlyPushIP: new Decimal(1),
     earlyPushAt: 0,
     dilationWatch: { checkedAt: 0, bestIP: 0 },
+    epPushWatch: { at: 0, maxEP: new Decimal(0) },
     dilationMark: { powerKey: "", maxEP: new Decimal(0), dt: new Decimal(0) },
     dilationRetryEP: new Decimal(0),
     ttWatch: { tt: 0, gainedAt: 0, pushing: false, bestIP: 0, bestAt: 0, lastSeconds: 0 },
@@ -1874,6 +1875,21 @@
     TimeTheorems.buyMax(true);
   }
 
+  // 膨脹外推 EP：30 分鐘漲不到 1e20 倍才算推完，還在快速成長時不要回膨脹
+  function isEPPushStalled() {
+    const now = Date.now();
+    const maxEP = player.records.thisReality.maxEP;
+    const watch = STATE.epPushWatch;
+    if (watch.at < STATE.dilationPhaseStart) {
+      STATE.epPushWatch = { at: now, maxEP };
+      return false;
+    }
+    if (now - watch.at < 1800000) return false;
+    const isStalled = maxEP.lt(watch.maxEP.times("1e20"));
+    STATE.epPushWatch = { at: now, maxEP };
+    return isStalled;
+  }
+
   function runDilationToReality() {
     configureEternityAutobuyers();
     buyEternityStuff();
@@ -1960,9 +1976,10 @@
       player.dilation.rebuyables[3], DilationUpgrade.ndMultDT.isBought,
       DilationUpgrade.timeStudySplit.isBought, DilationUpgrade.dilationPenalty.isBought
     ].join();
+    // 重新整理後沒有紀錄：後期先推 EP，不急著回膨脹
+    if (mark.powerKey === "" && isFarmingInDilation) mark.powerKey = powerKey;
     const isStronger = Currency.tachyonParticles.eq(0) || mark.powerKey !== powerKey ||
-      player.records.thisReality.maxEP.gte(mark.maxEP.times("1e50")) ||
-      (isFarmingInDilation && now - STATE.dilationPhaseStart > 1800000);
+      (isFarmingInDilation ? isEPPushStalled() : player.records.thisReality.maxEP.gte(mark.maxEP.times("1e50")));
     const canRetryDilation = player.records.thisReality.maxEP.gte(STATE.dilationRetryEP);
     const dilationTree = DilationUpgrade.ndMultDT.isBought ? DILATION_TREE : FIRST_DILATION_TREE;
     if (canRetryDilation && isStronger) {
