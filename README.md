@@ -9,7 +9,7 @@
 | 腳本 | 版本 | 功能說明 | 一鍵安裝 |
 | --- | --- | --- | --- |
 | **🌐 繁體中文翻譯腳本** | `v1.2.0` | 採用 Android 官方 `zh-rTW (v3.22.1)` 詞庫即時翻譯網頁版介面，左下角可一鍵切換中／英 | **[👉 點此安裝](https://raw.githubusercontent.com/x11335252/antimatter-dimensions-tw-userscripts/main/antimatter-dimensions-zh-tw.user.js)** |
-| **🤖 全流程自動化腳本** | `v2.10.0` | 10 AM → 首次現實開荒 → 現實後自動機協作（內建一鍵匯入 8 份 Ninja）／符文過濾器／Cel-1~Cel-6 全天神完整自動化 → Cel-7 佩勒全破（附下個目標即時均速與 ETA 預估） | **[👉 點此安裝](https://raw.githubusercontent.com/x11335252/antimatter-dimensions-tw-userscripts/main/antimatter-dimensions-auto.user.js)** |
+| **🤖 全流程自動化腳本** | `v2.10.1` | 10 AM → 首次現實開荒 → 現實後自動機協作（內建一鍵匯入 8 份 Ninja）／符文過濾器／Cel-1~Cel-6 全天神完整自動化 → Cel-7 佩勒全破（附下個目標即時均速與 ETA 預估） | **[👉 點此安裝](https://raw.githubusercontent.com/x11335252/antimatter-dimensions-tw-userscripts/main/antimatter-dimensions-auto.user.js)** |
 
 > 💡 **電腦版**：安裝 [Tampermonkey](https://www.tampermonkey.net/)（Chrome / Edge / Firefox 皆可）後，直接點擊上方「點此安裝」連結即可。  
 > 💡 **手機版（Android）**：手機 Chrome 不支援擴充功能，請使用 **Firefox for Android** 或 **Lemur Browser** 安裝 Tampermonkey 後再點擊安裝連結。
@@ -44,7 +44,7 @@
   - **自動將遊戲更新頻率調為 `33ms`**（挑戰中與整個階段 3 都以 `40ms` 輪詢，IP／分剛過峰值就大坍縮）。
   - 買完 `BIU23` 後自動以「最慢優先（最多 2 輪）」重刷普通挑戰時間（`C10/C12` 星系上限 1、其餘 0、維度提升上限 4），刷完立即關閉大坍縮自動購買器。
   - 達 `1e8 IP` 自動保留 `1e8 IP` 並長跑至 `1e1100 AM` 解鎖購買 **ID1（`r63`）**，解鎖後立即自動補解 **`r78`**（`<250ms` 無限）、**`r64`**（C3 零提升零星系）並重刷挑戰時間至 `<500ms` 完成 **`r74`**（`BIU23` 達 `5000×+`）；同時於 `1e7 IP` 起自動補解 **`r43`**（反客為主）。`1e10 IP` 同樣保留 `1e9 IP` 長跑解鎖 **ID2**。
-- **階段 4（IC1~IC8，5e11 → 1e140 IP）**：依平均 IP 成長率決定何時大坍縮，快解鎖下一個無限維度或無限挑戰時會多等一下；IC4 / IC5 / IC8 有專用買法，挑戰推不動會先退出，等 IP 成長再回來。
+- **階段 4（IC1~IC8，5e11 → 1e140 IP）**：依平均 IP 成長率決定何時大坍縮，快解鎖下一個無限維度或無限挑戰時，會估計還要等多久，比靠坍縮推 IP 划算才等；IC4 / IC5 / IC8 有專用買法，挑戰推不動會先退出，等 IP 成長再回來。
 - **階段 5（複製子 → 首次永恆）**：會評估多等一個複製子星系是否划算，並自動補解 `r88`（單次犧牲 ≥1.8e308 倍）。
 - **階段 6（0 → 130 TT）**：研究樹依試算表步進（67~99 TT 走無限維度路，100 TT 起走時間維度路）；17 TT 以前改打長局，30 分鐘沒有新 TT 也會自動改成長推。
 - **階段 7~10**：**完整 69 步 EC / TT 推進表**，進挑戰前先留 EP 加成無限維度，挑戰推不動會退出並多累積 TT 再試；EC4 以 TS32 研究樹刷無限次數。

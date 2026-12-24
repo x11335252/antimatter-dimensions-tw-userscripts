@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Antimatter Dimensions 開荒自動化 (首次現實前)
 // @namespace    https://ivark.github.io/AntimatterDimensions/
-// @version      2.10.0
+// @version      2.10.1
 // @description  依攻略自動執行全流程 (10 AM → 首次現實 → 自動機協作+一鍵匯入Ninja/符文過濾器/古文字/黑洞 → Cel-1~Cel-6 全自動化 → Cel-7 佩勒 66 組研究樹 → 終局)
 // @author       x11335252
 // @homepageURL  https://github.com/x11335252/antimatter-dimensions-tw-userscripts
@@ -108,7 +108,7 @@
     ecRetryTT: {},
     epReserveAt: 0,
     epReserveFor: "",
-    unlockPushRetryIP: new Decimal(0),
+    amSamples: [],
     icFreeze: { am: 0, at: 0 },
     lastEternitySig: "",
     lastC2BuyAt: 0,
@@ -1189,20 +1189,38 @@
     }
   }
 
-  // 快要解鎖下一個無限維度或 IC 時先別坍縮：最多等 10 分鐘，差不到 5% 時等到 30 分鐘；等不到就等 IP 再漲 10 倍才重試
-  function isHoldingForUnlock(seconds) {
+  // 估計這一輪還要幾秒反物質才到得了目標。產量由無限力量推動時，反物質的數量級大約隨 ln(時間) 成長，
+  // 所以拿「現在」和「一半時間前」的差距外推
+  function getSecondsUntilAM(target, seconds) {
+    const cur = player.records.thisInfinity.maxAM.clampMin(1).log10();
+    if (cur >= target) return 0;
+    let samples = STATE.amSamples;
+    if (samples.length && seconds < samples[samples.length - 1].t) samples = STATE.amSamples = [];
+    if (!samples.length || seconds >= samples[samples.length - 1].t * 1.05 + 1) samples.push({ t: seconds, am: cur });
+    const half = samples.filter(x => x.t <= seconds / 2).pop();
+    if (!half || cur <= half.am) return Infinity;
+    const slope = (cur - half.am) / Math.log(seconds / half.t);
+    return seconds * (Math.exp((target - cur) / slope) - 1);
+  }
+
+  // 快要解鎖下一個無限維度或 IC 時先別坍縮，但要划算才等：
+  // 照這一輪的速度，靠坍縮讓 IP 漲 10 倍要幾秒，解鎖還要等的時間在它的 4 倍以內才等。
+  // 坍縮還能大漲 IP 時就先坍縮，IP 高了會更快解鎖；IP 已經漲不動時才值得久等
+  function isHoldingForUnlock(seconds, gained) {
     const targets = [];
     if (!InfinityDimension(8).isUnlocked) targets.push(InfinityDimensions.next().amRequirement.log10());
     const nextIC = InfinityChallenges.nextIC;
     if (nextIC) targets.push(nextIC.unlockAM.log10());
-    if (!targets.length) return false;
-    const target = Math.min(...targets);
     const cur = player.records.thisInfinity.maxAM.clampMin(1).log10();
-    if (cur >= target || cur < target * 0.92) return false;
-    if (Currency.infinityPoints.lt(STATE.unlockPushRetryIP)) return false;
-    if (seconds < (cur >= target * 0.95 ? 1800 : 600)) return true;
-    STATE.unlockPushRetryIP = Currency.infinityPoints.value.times(10);
-    return false;
+    const target = Math.min(...targets.filter(x => x > cur));
+    if (!Number.isFinite(target)) return false;
+    const eta = getSecondsUntilAM(target, seconds);
+    // 現在坍縮會讓 IP 漲幾個數量級
+    const growth = gained.dividedBy(Currency.infinityPoints.value.clampMin(1)).plus(1).log10();
+    const secondsPerTenfold = seconds / growth;
+    // 差不到 4.5%、坍縮又漲不到約 3 倍：再等一下可能剛好多換 1 個星系而大跳一段，最多試 15 分鐘
+    if (cur > target * 0.955 && growth < 0.5 && seconds < 900) return true;
+    return eta < secondsPerTenfold * 4 && seconds < 7200;
   }
 
   function runInfinityChallenges() {
@@ -1279,7 +1297,7 @@
       const gained = gainedInfinityPoints();
       const t = Time.thisInfinityRealTime.totalSeconds;
       const pastBest = isPastBestRate("crunch", gained, Currency.infinityPoints.value, t, 3);
-      if (gained.gte(1e140) || (pastBest && !isHoldingForUnlock(t))) {
+      if (gained.gte(1e140) || (pastBest && !isHoldingForUnlock(t, gained))) {
         STATE.lastRunGalaxies = player.galaxies;
         bigCrunchResetRequest(true);
       }
