@@ -41,7 +41,7 @@
   const ETERNITY_FARM_TREE = "11,21,22,31,32,41,42,51,61,72,82,92,102,111,121,131,141,151,161,162,171|0";
   const DILATION_TREE = "11,21,22,31,32,33,41,42,51,61,73,83,93,103,111,121,131,141,151,161,162,171,181,191,193,201,72,82,92,102,211,212,213,214,222,223,225,228,232,233|0";
   const R125_TREE = "11,21,22,31,32,41,42,51,61,73,83,93,103,111,123,133,143,151,161,162,171,181|0";
-  const TD_PUSH_BASE = "11,21,22,31,32,33,41,42,51,61,62,73,83,93,103,111,121,131,141,151,161,162,171,181,191,193,201,72,82,92,102,211,212,213,214,222,224,226,228,232,234|0";
+  const TD_PUSH_BASE = "11,22,32,42,51,61,73,83,93,103,111,121,131,141,151,161,171,162,21,33,31,41,62,181,191,193,201,72,82,92,102,211,212,213,214,222,224,226,228,232,234|0";
 
   const STATE = {
     running: false,
@@ -61,7 +61,9 @@
     ncRegrindStartAt: 0,
     ncRegrindPass: 0,
     ncRegrindPassStartWorst: Infinity,
-    icRegrindDone: false,
+    icRegrindRound: 0,
+    icRegrindTries: {},
+    icRegrindStartedAt: 0,
     dilationPhase: "PUSH", // "DILATE" or "PUSH"
     dilationPhaseStart: 0,
     bestTPInDilation: new Decimal(0),
@@ -89,6 +91,12 @@
     icSingleTier: 8,
     earlyPushIP: new Decimal(1),
     earlyPushAt: 0,
+    lastEPGain: new Decimal(0),
+    rgValue: { bought: 0, gainedLog: 0, at: 0, delta: 3 },
+    ecWatch: { key: "", checkedAt: 0, bestIP: 0 },
+    ecRetryTT: {},
+    epReserveAt: 0,
+    epReserveFor: "",
     unlockPushRetryIP: new Decimal(0),
     icFreeze: { am: 0, at: 0 },
     lastEternitySig: "",
@@ -952,8 +960,9 @@
     if (growth <= 0) return false;
     const rate = growth / (seconds + overhead);
     if (rate > tr.peak) { tr.peak = rate; tr.peakAt = seconds; }
-    // 剛起步時的小峰值不算數：預設至少要翻倍，等越久門檻越低（約 10 分鐘後降到 9%）；已停滯就不用再等
-    const minGrowth = tr.stalled && seconds > 15 ? 0 : 0.3 * Math.exp(-seconds / 300);
+    // 剛起步時的小峰值不算數：預設至少要翻倍，等越久門檻越低（約 10 分鐘後降到 9%）；已停滯就不用再等。
+    // 永恆不套用這個門檻，改由呼叫端多觀察一段時間（持有的 EP 遠多於單次獲得量是常態）
+    const minGrowth = name === "eternity" || (tr.stalled && seconds > 15) ? 0 : 0.3 * Math.exp(-seconds / 300);
     return growth >= minGrowth && seconds >= tr.peakAt * 1.1 + 0.5;
   }
 
@@ -993,6 +1002,29 @@
       const t = Time.thisInfinityRealTime.totalSeconds;
       if (isPastBestRate("crunch", gainedInfinityPoints(), Currency.infinityPoints.value, t, 1)) bigCrunchResetRequest(true);
     }
+  }
+
+  // 再等一個複製子星系（RG）是否划算：比較「現在就坍縮」和「多等一個 RG 再坍縮」的平均 IP 成長率。
+  // 一個 RG 通常讓單輪 IP 多好幾個數量級，後期只看目前獲得量會太早坍縮，RG 永遠累積不起來
+  function isWorthWaitingForRG(gained, current, seconds) {
+    if (!Replicanti.areUnlocked) return false;
+    const rg = Replicanti.galaxies;
+    const log = STATE.rgValue;
+    const gainedLog = new Decimal(gained).clampMin(1).log10();
+    if (rg.bought !== log.bought || seconds < log.at) {
+      // 用上一個 RG 帶來的實際漲幅估下一個的價值
+      if (rg.bought > log.bought && log.bought > 0 && seconds > log.at) {
+        log.delta = Math.min(30, Math.max(1, gainedLog - log.gainedLog));
+      }
+      log.bought = rg.bought;
+      log.gainedLog = gainedLog;
+      log.at = seconds;
+    }
+    if (rg.bought >= rg.max) return false;
+    const logPerSecond = Math.log10(1 + ReplicantiUpgrade.chance.value) * 1000 / getReplicantiInterval().toNumber();
+    const waitSeconds = Math.max(0, 308.25 - Replicanti.amount.clampMin(1).log10()) / logPerSecond;
+    const growth = new Decimal(gained).dividedBy(new Decimal(current).clampMin(1)).plus(1).log10();
+    return (growth + log.delta) / (seconds + waitSeconds) > growth / seconds;
   }
 
   // ========== PHASE 4: Infinity Challenges (IC1 ~ IC8 -> 1e140 IP) ==========
@@ -1259,7 +1291,8 @@
       const needRG = ipExp >= 233 ? Math.min(3, Replicanti.galaxies.max) : (ipExp >= 200 ? 1 : 0);
       const t = Time.thisInfinityRealTime.totalSeconds;
       const pastBest = isPastBestRate("crunch", gained, Currency.infinityPoints.value, t, 3);
-      if (Replicanti.galaxies.bought >= needRG && pastBest && !savingSacrifice) {
+      const waitRG = isWorthWaitingForRG(gained, Currency.infinityPoints.value, t);
+      if (Replicanti.galaxies.bought >= needRG && pastBest && !waitRG && !savingSacrifice) {
         bigCrunchResetRequest(true);
       }
     }
@@ -1305,7 +1338,8 @@
     }
   }
 
-  function configureEternityAutobuyers() {
+  // spendEP = false：準備挑戰時把 EP 留在手上（永恆升級 1 依「未花費的 EP」加成無限維度）
+  function configureEternityAutobuyers(spendEP = true) {
     configureAllAutobuyersActive(true, AUTOBUYER_MODE.BUY_10);
     if (Autobuyer.sacrifice.isUnlocked) Autobuyer.sacrifice.isActive = true;
     if (Autobuyer.dimboost.isUnlocked) {
@@ -1328,10 +1362,10 @@
       if (ab.isUnlocked) ab.isActive = true;
     }
     for (const ab of Autobuyer.timeDimension.zeroIndexed) {
-      if (ab.isUnlocked) ab.isActive = true;
+      if (ab.isUnlocked) ab.isActive = spendEP;
     }
-    if (Autobuyer.epMult.isUnlocked) Autobuyer.epMult.isActive = true;
-    if (Autobuyer.timeTheorem.isUnlocked) Autobuyer.timeTheorem.isActive = true;
+    if (Autobuyer.epMult.isUnlocked) Autobuyer.epMult.isActive = spendEP;
+    if (Autobuyer.timeTheorem.isUnlocked) Autobuyer.timeTheorem.isActive = spendEP;
   }
 
   function buyEternityUpgrades() {
@@ -1348,10 +1382,39 @@
     }
   }
 
-  function buyEternityStuff() {
+  // 優先順序照試算表：5 倍 EP ＞ 永恆升級 ＞ 時間維度 ＞ TT。5 倍 EP 在 20 次永恆內存得到就先存
+  function spendEternityPoints() {
+    // 17 TT 以前每 1 EP 都關鍵：先買 1 個第一時間維度（之後才能買 TT），其餘全部買 TT
+    if (totalTT() < 17 && Currency.eternities.lt(100)) {
+      if (TimeDimension(1).bought === 0) buySingleTimeDimension(1);
+      TimeTheorems.buyMax(true);
+      return;
+    }
+    EternityUpgrade.epMult.buyMax(true);
+    const savingForMult = EternityUpgrade.epMult.cost.lte(STATE.lastEPGain.times(20));
+    for (const ab of Autobuyer.timeDimension.zeroIndexed) if (savingForMult) ab.isActive = false;
+    if (savingForMult && Autobuyer.timeTheorem.isUnlocked) Autobuyer.timeTheorem.isActive = false;
+    if (savingForMult) {
+      buyTheoremsWithoutEP();
+      return;
+    }
+    buyEternityUpgrades();
     maxAllTimeDimensions();
     TimeTheorems.buyMax(true);
-    buyEternityUpgrades();
+  }
+
+  function buyTheoremsWithoutEP() {
+    if (TimeDimension(1).bought === 0) return;
+    TimeTheoremPurchaseType.am.purchase(true);
+    TimeTheoremPurchaseType.ip.purchase(true);
+  }
+
+  function buyEternityStuff(spendEP = true) {
+    if (spendEP) {
+      spendEternityPoints();
+    } else {
+      buyTheoremsWithoutEP();
+    }
     if (Replicanti.areUnlocked) {
       ReplicantiUpgrade.chance.purchase();
       ReplicantiUpgrade.interval.purchase();
@@ -1381,7 +1444,8 @@
       }
       const gained = gainedInfinityPoints();
       const t = Time.thisInfinityRealTime.totalSeconds;
-      if (isPastBestRate("crunch", gained, Currency.infinityPoints.value, t, 1)) {
+      const waitRG = isWorthWaitingForRG(gained, Currency.infinityPoints.value, t);
+      if (isPastBestRate("crunch", gained, Currency.infinityPoints.value, t, 1) && !waitRG) {
         bigCrunchResetRequest(true);
       }
     }
@@ -1428,24 +1492,42 @@
   }
 
   // ========== PHASE 6: Early Eternity (0 -> 130 TT) ==========
+  // 重跑 IC1~IC8 壓低最佳時間來加強永恆升級 3。遊戲更新頻率會限制能壓到多低，
+  // 所以每個 IC 每輪最多試 3 次，不強求 <100ms；變強後（67 TT、125 TT）再各補一輪
+  function regrindICTimes() {
+    const round = STATE.icRegrindRound;
+    const minTT = [0, 67, 125][round];
+    const eu3 = EternityUpgrade.idMultICRecords;
+    if (minTT === undefined || !eu3.isBought || totalTT() < minTT) return false;
+    if (InfinityChallenge.isRunning) {
+      if (Date.now() - STATE.icRegrindStartedAt > 60000) {
+        STATE.icRegrindTries[InfinityChallenge.current.id] = 3;
+        InfinityChallenge.current.exit();
+        return true;
+      }
+      handleActiveIC();
+      return true;
+    }
+    if (Currency.infinityPoints.exponent < 600) return false;
+    const next = eu3.effectValue.gte(6e14) ? 0 : [1, 2, 3, 4, 5, 6, 7, 8].find(id =>
+      player.challenge.infinity.bestTimes[id - 1] > 66 && (STATE.icRegrindTries[id] || 0) < 3);
+    if (!next) {
+      logMsg(`⚡ IC 時間已重刷，永恆升級 3 倍率 ${safeFormat(eu3.effectValue)}×`);
+      STATE.icRegrindRound++;
+      STATE.icRegrindTries = {};
+      return false;
+    }
+    STATE.icRegrindTries[next] = (STATE.icRegrindTries[next] || 0) + 1;
+    STATE.icRegrindStartedAt = Date.now();
+    InfinityChallenge(next).start();
+    return true;
+  }
+
   function runEarlyEternity() {
     configureEternityAutobuyers();
     buyEternityStuff();
 
-    // Quick re-run IC1..IC8 once EU3 is bought if EU3 < 1e14
-    if (EternityUpgrade.idMultICRecords.isBought && !STATE.icRegrindDone && EternityUpgrade.idMultICRecords.effectValue.lt(1e14) && Currency.infinityPoints.exponent >= 600) {
-      if (InfinityChallenge.isRunning) {
-        handleActiveIC();
-        return;
-      }
-      for (let id = 1; id <= 8; id++) {
-        if (player.challenge.infinity.bestTimes[id - 1] > 100) {
-          InfinityChallenge(id).start();
-          return;
-        }
-      }
-      STATE.icRegrindDone = true;
-    }
+    if (regrindICTimes()) return;
 
     const tt = totalTT();
     // At >= 117 TT, ensure at least 20k eternities for EC1x1
@@ -1468,11 +1550,11 @@
   }
 
   // 17 TT 以前每一輪都要從頭重建無限，所以比照試算表：一輪推久一點，
-  // 直到 EP 夠買下一批 TT（11 TT 開 TS42、14 TT 開 TS51、17 TT 開 TS61）才永恆；IP 45 分鐘漲不到 10 倍就不再等
+  // 直到 EP 夠買下一批 TT（11 TT 開 TS42、14 TT 開 TS51、17 TT 開 TS61）才永恆；IP 兩小時漲不到 10 倍就不再等
   function isHoldingEarlyEternity(gained) {
     const tt = totalTT();
     if (tt >= 17 || Currency.eternities.gte(100)) return false;
-    const targetEP = tt < 11 ? 3 : (tt < 14 ? 4 : 8);
+    const targetEP = tt < 11 ? (TimeDimension(1).bought > 0 ? 3 : 1) : (tt < 14 ? 4 : 8);
     if (gained.gte(targetEP)) return false;
     const ip = player.records.thisEternity.maxIP;
     const now = Date.now();
@@ -1480,7 +1562,7 @@
       STATE.earlyPushIP = ip;
       STATE.earlyPushAt = now;
     }
-    return now - STATE.earlyPushAt < 45 * 60000;
+    return now - STATE.earlyPushAt < 2 * 3600000;
   }
 
   // 依 EP 平均成長率決定何時永恆；EP 會花掉，所以用本次現實持有過的最高 EP 當基準
@@ -1492,8 +1574,9 @@
     const base = Decimal.max(Currency.eternityPoints.value, player.records.thisReality.maxEP);
     // 100 次永恆前，一輪很短時先衝永恆次數拿里程碑
     const rushMilestones = Currency.eternities.lt(100) && t < 60;
-    if (!rushMilestones && !isPastBestRate("eternity", gained, base, t, 5)) return false;
+    if (!rushMilestones && !!(isPastBestRate("eternity", gained, base, t, 5) && t > RATE_TRACKERS.eternity.peakAt * 1.5 + 20)) return false;
     if (TimeStudy(181).isBought && Player.canCrunch) bigCrunchResetRequest(true);
+    STATE.lastEPGain = gained;
     eternity(false, true);
     return true;
   }
@@ -1515,14 +1598,66 @@
     return null;
   }
 
-  function runECPlan() {
-    configureEternityAutobuyers();
-    buyEternityStuff();
+  // 從樹的字串依序挑研究，總花費不超過 budget（要留 TT 買永恆挑戰時用）
+  function trimTree(treeStr, budget) {
+    const tree = new TimeStudyTree();
+    for (const id of normalizeTreeString(treeStr).split(",")) {
+      const study = TimeStudy(Number(id));
+      if (study && tree.hasRequirements(study) && tree.spentTheorems[0] + study.cost <= budget) tree.buySingleStudy(study, false);
+    }
+    return `${tree.purchasedStudies.map(s => s.id).join(",")}|0`;
+  }
 
+  // 解鎖永恆挑戰次要條件用的樹：TT 夠就用時間維度路推進，並預留挑戰本身的 TT
+  function getECUnlockTree(step) {
+    const ownTree = step.tree.replace(/\|\d+!?$/, "|0");
+    const budget = totalTT() - TimeStudy.eternityChallenge(step.ecId).cost;
+    if (![2, 3, 4, 7, 8, 9, 10].includes(step.ecId) || budget < 100) return ownTree;
+    // EC4 要點出 TS143、EC8 要點出 TS123，所以走放置路
+    const base = [4, 8].includes(step.ecId) ? TD_PUSH_BASE.replace("121,131,141", "123,133,143") : TD_PUSH_BASE;
+    return trimTree(base, budget);
+  }
+
+  // 進挑戰前要留的 EP：約等於下一個用 EP 買的 TT 價格（130 TT 時約 3e17，和試算表一致）
+  function getECReserveEP() {
+    return TimeTheoremPurchaseType.ep.cost;
+  }
+
+  // 永恆挑戰推不動判斷：每 30 分鐘看一次最高 IP，照目前速度 2 小時內到不了目標就先退出
+  function isECStalled(ec) {
+    const now = Date.now();
+    const key = `${ec.id}x${ec.completions}`;
+    const ip = player.records.thisEternity.maxIP.clampMin(1).log10();
+    const watch = STATE.ecWatch;
+    if (watch.key !== key) {
+      STATE.ecWatch = { key, checkedAt: now, bestIP: ip };
+      return false;
+    }
+    if (now - watch.checkedAt < 1800000) return false;
+    const stalled = ec.currentGoal.log10() - ip > (ip - watch.bestIP) * 4;
+    STATE.ecWatch = { key, checkedAt: now, bestIP: ip };
+    return stalled;
+  }
+
+  function runECPlan() {
     const step = getNextECStep();
     if (!step) return;
 
     const tt = totalTT();
+    const needTT = Math.max(step.tt, STATE.ecRetryTT[step.label] || 0);
+    const spendEP = !EternityChallenge.isRunning && (tt < needTT || step.type === "PUSH");
+    configureEternityAutobuyers(spendEP);
+    buyEternityStuff(spendEP);
+    if (!EternityChallenge.isRunning) STATE.ecWatch.key = "";
+
+    if (EternityChallenge.isRunning && !Player.canEternity && isECStalled(EternityChallenge.current)) {
+      const ec = EternityChallenge.current;
+      const label = `EC${ec.id}×${ec.completions + 1}`;
+      STATE.ecRetryTT[label] = tt + Math.max(3, Math.ceil(tt * 0.03));
+      logMsg(`⏭ ${label} 推不動，先退出，累積到 ${STATE.ecRetryTT[label]} TT 再挑戰`);
+      ec.exit(false);
+      return;
+    }
 
     // If running an EC right now
     if (EternityChallenge.isRunning) {
@@ -1569,24 +1704,22 @@
     }
 
     // 1. Check TT requirement
-    if (tt < step.tt) {
-      setPhase("階段 8：累積 TT", `目前 ${tt} TT → 需要 ${step.tt} TT (${step.label})`);
-      ensureStudyTree(TD_PUSH_BASE);
+    if (tt < needTT) {
+      setPhase("階段 8：累積 TT", `目前 ${tt} TT → 需要 ${needTT} TT (${step.label})`);
+      STATE.epReserveAt = 0;
+      STATE.epReserveFor = "";
+      ensureStudyTree(TD_PUSH_BASE, false, true);
       doSmartCrunchAndPush();
-      if (Player.canEternity && gainedEternityPoints().gte(Currency.eternityPoints.value.times(2))) {
-        eternity(false, true);
-      }
+      eternityAtBestRate();
       return;
     }
 
     // 2. PUSH node
     if (step.type === "PUSH") {
       setPhase("階段 8：TT 推進農樹", `${step.label} (${tt} TT)`);
-      ensureStudyTree(step.tree);
+      ensureStudyTree(step.tree, false, true);
       doSmartCrunchAndPush();
-      if (Player.canEternity && gainedEternityPoints().gte(Currency.eternityPoints.value.times(3))) {
-        eternity(false, true);
-      }
+      eternityAtBestRate();
       return;
     }
 
@@ -1604,17 +1737,26 @@
       Autobuyer.bigCrunch.isActive = false;
     }
 
+    // 先存 EP 再解鎖並進挑戰（最多存 30 分鐘；存夠之後不再回頭存，以免研究樹來回重置）
+    if (STATE.epReserveFor !== step.label) {
+      if (STATE.epReserveAt === 0) STATE.epReserveAt = Date.now();
+      const reserve = getECReserveEP();
+      if (Currency.eternityPoints.lt(reserve) && Date.now() - STATE.epReserveAt < 1800000) {
+        setPhase("階段 8：進挑戰前先存 EP", `${step.label}：EP ${safeFormat(Currency.eternityPoints.value)} / ${safeFormat(reserve)}`);
+        ensureStudyTree(TD_PUSH_BASE, false, true);
+        doSmartCrunchAndPush();
+        eternityAtBestRate();
+        return;
+      }
+      STATE.epReserveFor = step.label;
+      STATE.epReserveAt = 0;
+    }
+
     // Unlock EC if not unlocked yet
     const ecStudy = TimeStudy.eternityChallenge(ecId);
     if (!EternityChallenge(ecId).isUnlocked) {
       setPhase("階段 8：解鎖挑戰", `正在滿足 ${step.label} 次要條件...`);
-      // Use target tree without EC first, or TD push if EC3/EC7 needs stronger push
-      if (ecId === 3 || ecId === 7) {
-        const pushIds = TD_PUSH_BASE;
-        ensureStudyTree(pushIds);
-      } else {
-        ensureStudyTree(step.tree.replace(/\|\d+!?$/, "|0"));
-      }
+      ensureStudyTree(getECUnlockTree(step));
       if (ecStudy.canBeBought) {
         ecStudy.purchase();
       } else {
@@ -4427,9 +4569,7 @@
       (!player.break || !BreakInfinityUpgrade.galaxyBoost.isBought || !Replicanti.areUnlocked);
     if (rebuildingInfinity && PlayerProgress.eternityUnlocked() && !EternityChallenge.isRunning) {
       // 永恆次數還少時每輪要重建無限進度，這段期間也要買時間維度、TT、永恆升級與研究
-      maxAllTimeDimensions();
-      TimeTheorems.buyMax(true);
-      buyEternityUpgrades();
+      spendEternityPoints();
       if (!allECsDone() && totalTT() < 130) ensureEarlyEternityTree();
     }
 
