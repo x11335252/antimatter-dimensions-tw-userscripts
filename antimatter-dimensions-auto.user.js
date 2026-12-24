@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Antimatter Dimensions 開荒自動化 (首次現實前)
 // @namespace    https://ivark.github.io/AntimatterDimensions/
-// @version      2.8.4
+// @version      2.8.5
 // @description  依攻略自動執行全流程 (10 AM → 首次現實 → 自動機協作+一鍵匯入Ninja/符文過濾器/古文字/黑洞 → Cel-1~Cel-6 全自動化 → Cel-7 佩勒 66 組研究樹 → 終局)
 // @author       x11335252
 // @homepageURL  https://github.com/x11335252/antimatter-dimensions-tw-userscripts
@@ -94,6 +94,42 @@
     eta: { goalKey: "", samples: [], lastSampleAt: 0, smoothedSec: null, text: "計算中…" },
     tickTimer: null
   };
+
+  // ========== 設定保存：重新整理後還原執行狀態與勾選項目 ==========
+  const SETTINGS_KEY = "ad_auto_settings";
+  const PERSISTED_KEYS = [
+    "running", "autoDisableConfirm", "stopAtReality",
+    "autoLoadoutEnabled", "autoGlyphFilter", "automatorCoop"
+  ];
+
+  function saveSettings() {
+    try {
+      const data = {};
+      for (const key of PERSISTED_KEYS) data[key] = STATE[key];
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(data));
+    } catch (_) {}
+  }
+
+  function loadSettings() {
+    try {
+      const data = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}");
+      for (const key of PERSISTED_KEYS) {
+        // 只接受布林值，資料毀損時沿用預設
+        if (data && typeof data[key] === "boolean") STATE[key] = data[key];
+      }
+    } catch (_) {}
+  }
+
+  function setRunning(running) {
+    STATE.running = running;
+    saveSettings();
+  }
+
+  // 存檔載入完成、離線進度也跑完（遊戲主迴圈已啟動）才算就緒
+  function isGameReady() {
+    return typeof window.player !== "undefined" && typeof window.maxAll === "function" &&
+      typeof GameIntervals !== "undefined" && GameIntervals.gameLoop.isStarted;
+  }
 
   function logMsg(msg) {
     if (msg === STATE.lastLogKey) return;
@@ -1406,7 +1442,7 @@
     if (TimeStudy.reality.isBought && isRealityAvailable()) {
       setPhase("🎉 達成首次現實！", "已解鎖「現實」研究且達 1e4000 EP，可點擊「現實」按鈕！");
       if (STATE.stopAtReality) {
-        STATE.running = false;
+        setRunning(false);
         updatePanelUI();
       }
       return;
@@ -4137,7 +4173,7 @@
   // ========== Main Loop ==========
   function botTick() {
     if (!STATE.running) return;
-    if (typeof window.player === "undefined" || typeof window.maxAll !== "function") return;
+    if (!isGameReady()) return;
     try {
       disableConfirmations();
       ensureFastUpdateRate();
@@ -4161,7 +4197,7 @@
       if (TimeStudy.reality.isBought && isRealityAvailable()) {
         setPhase("🎉 達成首次現實！", "已滿足全部首次現實條件 (1e4000+ EP & Reality Study)");
         if (STATE.stopAtReality) {
-          STATE.running = false;
+          setRunning(false);
           updatePanelUI();
           return;
         }
@@ -4280,19 +4316,26 @@
     };
 
     toggleBtn.onclick = () => {
-      STATE.running = !STATE.running;
+      setRunning(!STATE.running);
       logMsg(STATE.running ? "已啟動開荒自動化" : "已暫停");
       updatePanelUI();
     };
 
-    noConf.onchange = () => { STATE.autoDisableConfirm = noConf.checked; };
-    stopReal.onchange = () => { STATE.stopAtReality = stopReal.checked; };
-    const autoGlyph = document.getElementById("ad-auto-glyph");
-    if (autoGlyph) autoGlyph.onchange = () => { STATE.autoLoadoutEnabled = autoGlyph.checked; };
-    const autoFilter = document.getElementById("ad-auto-filter");
-    if (autoFilter) autoFilter.onchange = () => { STATE.autoGlyphFilter = autoFilter.checked; STATE.lastFilterKey = ""; };
-    const autoCoop = document.getElementById("ad-auto-coop");
-    if (autoCoop) autoCoop.onchange = () => { STATE.automatorCoop = autoCoop.checked; };
+    // 勾選框：畫面先套用已還原的值，變更時立即保存
+    const bindCheckbox = (el, key, onChange) => {
+      if (!el) return;
+      el.checked = STATE[key];
+      el.onchange = () => {
+        STATE[key] = el.checked;
+        if (onChange) onChange();
+        saveSettings();
+      };
+    };
+    bindCheckbox(noConf, "autoDisableConfirm");
+    bindCheckbox(stopReal, "stopAtReality");
+    bindCheckbox(document.getElementById("ad-auto-glyph"), "autoLoadoutEnabled");
+    bindCheckbox(document.getElementById("ad-auto-filter"), "autoGlyphFilter", () => { STATE.lastFilterKey = ""; });
+    bindCheckbox(document.getElementById("ad-auto-coop"), "automatorCoop");
     const importNinjaBtn = document.getElementById("ad-auto-import-ninja");
     if (importNinjaBtn) {
       importNinjaBtn.onclick = () => {
@@ -4362,8 +4405,8 @@
   // Expose debug handle for testing
   window.__AD_AUTO__ = {
     state: STATE,
-    start: () => { STATE.running = true; updatePanelUI(); },
-    stop: () => { STATE.running = false; updatePanelUI(); },
+    start: () => { setRunning(true); updatePanelUI(); },
+    stop: () => { setRunning(false); updatePanelUI(); },
     tickOnce: botTick,
     equipPresetLoadout,
     getGlyphCode,
@@ -4404,6 +4447,8 @@
   }
 
   function init() {
+    loadSettings();
+    if (STATE.running) logMsg("已還原上次的執行狀態，自動繼續");
     buildUI();
     if (!STATE.tickTimer) {
       STATE.tickTimer = setTimeout(runTickLoop, 120);
