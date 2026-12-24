@@ -944,6 +944,13 @@
       STATE.s3LastDB = DimBoost.purchasedBoosts;
       STATE.s3LastDBAt = nowMs;
     }
+    // 平常一輪只有幾秒，超過 2 分鐘就是長跑剛解鎖完 ID1／ID2，要馬上坍縮回到短局；
+    // 長局的 IP／分會一直緩慢上升，等它過峰值要好幾個小時
+    if (!longPush && tInf > 120 && Player.canCrunch) {
+      STATE.s3PeakIPmin = new Decimal(0);
+      bigCrunchResetRequest(true);
+      return;
+    }
     if (tInf < 0.8 || !Player.canCrunch) {
       STATE.s3PeakIPmin = new Decimal(0);
     } else if (!longPush) {
@@ -958,7 +965,7 @@
       const nextGoal = nextUpg ? nextUpg.cost : 5e11;
       // 這個階段一輪只有 1~3 秒，最後一個星系買完約 0.6 秒就過了峰值，多等都是浪費
       const galSettled = (nowMs - STATE.s3LastGalAt) >= 600;
-      const dbSettled = (!allowManualDB && !hasBulkDB) || (nowMs - STATE.s3LastDBAt) >= 1200;
+      const dbSettled = (!allowManualDB && !hasBulkDB) || (nowMs - STATE.s3LastDBAt) >= 600;
       const pastPeak = galSettled && dbSettled && STATE.s3PeakIPmin.gt(0) && curIPmin.lt(STATE.s3PeakIPmin.times(0.95));
       const galaxyReady = Galaxy.canBeBought && Galaxy.requirement.isSatisfied;
       if (!galaxyReady && (gained.gte(nextGoal) || pastPeak)) {
