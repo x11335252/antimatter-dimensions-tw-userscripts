@@ -8,7 +8,7 @@
 
 | 腳本 | 版本 | 功能說明 | 一鍵安裝 |
 | --- | --- | --- | --- |
-| **🌐 繁體中文翻譯腳本** | `v1.1.0` | 採用 Android 官方 `zh-rTW (v3.22.1)` 詞庫即時翻譯網頁版介面，右上角可一鍵切換中／英 | **[👉 點此安裝](https://raw.githubusercontent.com/x11335252/antimatter-dimensions-tw-userscripts/main/antimatter-dimensions-zh-tw.user.js)** |
+| **🌐 繁體中文翻譯腳本** | `v1.2.0` | 採用 Android 官方 `zh-rTW (v3.22.1)` 詞庫即時翻譯網頁版介面，左下角可一鍵切換中／英 | **[👉 點此安裝](https://raw.githubusercontent.com/x11335252/antimatter-dimensions-tw-userscripts/main/antimatter-dimensions-zh-tw.user.js)** |
 | **🤖 全流程自動化腳本** | `v2.8.5` | 10 AM → 首次現實開荒 → 現實後自動機協作（內建一鍵匯入 8 份 Ninja）／符文過濾器／Cel-1~Cel-6 全天神完整自動化 → Cel-7 佩勒全破（附下個目標即時均速與 ETA 預估） | **[👉 點此安裝](https://raw.githubusercontent.com/x11335252/antimatter-dimensions-tw-userscripts/main/antimatter-dimensions-auto.user.js)** |
 
 > 💡 **電腦版**：安裝 [Tampermonkey](https://www.tampermonkey.net/)（Chrome / Edge / Firefox 皆可）後，直接點擊上方「點此安裝」連結即可。  
@@ -25,6 +25,11 @@
   - **全部 144 個普通成就 + 32 個秘密成就**（名稱、條件與獎勵保留即時數值）
   - **全部 32 個挑戰**（C1–C12、IC1–IC8、EC1–EC12 說明、獎勵與挑戰紀錄時間）
   - 統計頁面（含千分位、時間單位與全部 34 種反物質尺度比喻）、最近 10 次重置紀錄、加成詳情（Multiplier Breakdown）
+  - 永恆、時間研究、時間膨脹、現實、古文字、黑洞與煉金
+  - 七位天神頁面與台詞（含佩勒裂痕、衝擊與星系生成器）
+  - 全部彈窗、48 頁遊戲說明、自動機說明文件、快速鍵、選項與商店
+  - 人工撰寫的新聞跑馬燈（AI 產生的新聞預設關閉，維持英文）
+- **不會動到的內容**：自動機程式碼與方塊、腳本名稱、時間研究預設名稱等玩家自己輸入的文字，以及更新紀錄與製作名單的人名。
 - **一鍵切換**：畫面浮動按鈕 `🌐 繁中翻譯：開 / 關 (EN)`，隨時無損切回英文原文。
 
 ---
