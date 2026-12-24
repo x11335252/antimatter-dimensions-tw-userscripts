@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Antimatter Dimensions 開荒自動化 (首次現實前)
 // @namespace    https://ivark.github.io/AntimatterDimensions/
-// @version      2.8.3
+// @version      2.8.4
 // @description  依攻略自動執行全流程 (10 AM → 首次現實 → 自動機協作+一鍵匯入Ninja/符文過濾器/古文字/黑洞 → Cel-1~Cel-6 全自動化 → Cel-7 佩勒 66 組研究樹 → 終局)
 // @author       x11335252
 // @homepageURL  https://github.com/x11335252/antimatter-dimensions-tw-userscripts
@@ -586,7 +586,9 @@
     configureAllAutobuyersActive(true, AUTOBUYER_MODE.BUY_10);
     if (fastRegrind) {
       const ipExp = Currency.infinityPoints.exponent;
-      const galCap = (nc.id === 10 || nc.id === 12) ? 1 : 0;
+      const hasID2 = InfinityDimension(2).isUnlocked;
+      const galCap = (!hasID2 && (nc.id === 10 || nc.id === 12)) ? 1 : 0;
+      const needDB = ipExp < 25 && (!hasID2 || nc.id === 10 || nc.id === 12);
       if (Autobuyer.bigCrunch.isUnlocked) {
         Autobuyer.bigCrunch.isActive = true;
         Autobuyer.bigCrunch.mode = AUTO_CRUNCH_MODE.AMOUNT;
@@ -598,7 +600,7 @@
         Autobuyer.galaxy.maxGalaxies = galCap;
       }
       if (Autobuyer.dimboost.isUnlocked) {
-        if (ipExp >= 25) {
+        if (!needDB) {
           Autobuyer.dimboost.isActive = false;
         } else {
           Autobuyer.dimboost.isActive = true;
@@ -610,7 +612,7 @@
       if (galCap > 0 && player.galaxies < galCap && Galaxy.canBeBought && Galaxy.requirement.isSatisfied) {
         requestGalaxyReset(false);
       }
-      if (ipExp < 25 && DimBoost.purchasedBoosts < 4 && DimBoost.canBeBought && DimBoost.requirement.isSatisfied) {
+      if (needDB && DimBoost.purchasedBoosts < 4 && DimBoost.canBeBought && DimBoost.requirement.isSatisfied) {
         requestDimensionBoost(false);
       }
       if (Sacrifice.canSacrifice && Sacrifice.nextBoost.gte(2)) sacrificeReset();
@@ -754,7 +756,7 @@
       });
       affordable[0].purchase();
     }
-    if (InfinityDimension(1).isUnlocked && BreakInfinityUpgrade.slowestChallengeMult.isBought && BreakInfinityUpgrade.ipGen.canBeBought && Currency.infinityPoints.value.times(0.5).gte(BreakInfinityUpgrade.ipGen.cost) && canSpendAfterReserve(BreakInfinityUpgrade.ipGen.cost)) {
+    if (InfinityDimension(1).isUnlocked && BreakInfinityUpgrade.slowestChallengeMult.isBought && BreakInfinityUpgrade.ipGen.canBeBought && Currency.infinityPoints.value.times(0.1).gte(BreakInfinityUpgrade.ipGen.cost) && canSpendAfterReserve(BreakInfinityUpgrade.ipGen.cost)) {
       BreakInfinityUpgrade.ipGen.purchase();
     }
 
@@ -813,12 +815,15 @@
           allowManualDB = false;
           dbModeLabel = "提升:關";
         } else {
-          const galGate = ipVal.gte(5e10) ? 8 : 7;
+          const galGate = ipVal.gte(2e10) ? 8 : 7;
           Autobuyer.dimboost.isActive = true;
-          Autobuyer.dimboost.buyMaxInterval = 0;
+          Autobuyer.dimboost.limitDimBoosts = true;
+          Autobuyer.dimboost.maxDimBoosts = 0;
+          Autobuyer.dimboost.buyMaxInterval = 0.6;
           Autobuyer.dimboost.limitUntilGalaxies = true;
           Autobuyer.dimboost.galaxies = galGate;
-          allowManualDB = DimBoost.canUnlockNewDimension || player.galaxies >= galGate;
+          // Let native bulk DimBoost autobuyer handle resets on its 0.6s cadence (only manually unlock AD5-8)
+          allowManualDB = DimBoost.canUnlockNewDimension;
           dbModeLabel = pushID2 ? `長跑解鎖ID2(提升:0/${galGate})` : `提升:0/${galGate}`;
         }
       }
@@ -858,8 +863,8 @@
         .sort((a, b) => Decimal.cmp(a.cost, b.cost))[0];
       const nextGoal = nextUpg ? nextUpg.cost : 5e11;
       const galSettled = (nowMs - STATE.s3LastGalAt) >= 1200;
-      const dbSettled = !allowManualDB || (nowMs - STATE.s3LastDBAt) >= 1200;
-      const pastPeak = tInf >= 2.0 && galSettled && dbSettled && STATE.s3PeakIPmin.gt(0) && curIPmin.lt(STATE.s3PeakIPmin.times(0.95)) && (nowMs - STATE.s3LastPeakAt >= 600);
+      const dbSettled = (!allowManualDB && !hasBulkDB) || (nowMs - STATE.s3LastDBAt) >= 1200;
+      const pastPeak = tInf >= 2.0 && galSettled && dbSettled && STATE.s3PeakIPmin.gt(0) && curIPmin.lt(STATE.s3PeakIPmin.times(0.95)) && (nowMs - STATE.s3LastPeakAt >= 500);
       const galaxyReady = Galaxy.canBeBought && Galaxy.requirement.isSatisfied;
       if (!galaxyReady && (gained.gte(nextGoal) || pastPeak)) {
         STATE.s3PeakIPmin = new Decimal(0);
@@ -3654,6 +3659,25 @@
           }
           return `長跑至 1e1900 AM 解鎖並購買 ID2（目前 e${Currency.antimatter.exponent}/1900，星系 ${player.galaxies}，提升 ${DimBoost.purchasedBoosts}）`;
         }
+        const midCands = [];
+        if (!BreakInfinityUpgrade.dimCostMult.isCapped && Decimal.lt(BreakInfinityUpgrade.dimCostMult.cost, 5e11)) {
+          const curDim = Math.round(Number(Player.dimensionMultDecrease) || 10);
+          midCands.push({ name: `BIU42 (維度成本 ${curDim}x→${curDim - 1}x)`, cost: new Decimal(BreakInfinityUpgrade.dimCostMult.cost) });
+        }
+        if (!BreakInfinityUpgrade.tickspeedCostMult.isCapped && Decimal.lt(BreakInfinityUpgrade.tickspeedCostMult.cost, 5e11)) {
+          const curTs = Math.round(Number(Player.tickSpeedMultDecrease) || 10);
+          midCands.push({ name: `BIU41 (時間速度成本 ${curTs}x→${curTs - 1}x)`, cost: new Decimal(BreakInfinityUpgrade.tickspeedCostMult.cost) });
+        }
+        if (InfinityDimension(1).isUnlocked && Decimal.lt(InfinityDimension(1).cost, 5e11)) {
+          midCands.push({ name: "ID1 倍率升級", cost: new Decimal(InfinityDimension(1).cost) });
+        }
+        if (Decimal.lt(InfinityUpgrade.ipMult.cost, 5e11)) {
+          midCands.push({ name: "IP 翻倍 (2×)", cost: new Decimal(InfinityUpgrade.ipMult.cost) });
+        }
+        if (midCands.length > 0) {
+          midCands.sort((a, b) => Decimal.cmp(a.cost, b.cost));
+          return `購買 ${midCands[0].name}（需 ${safeFormat(midCands[0].cost)} IP）`;
+        }
         return `購買 BIU13 (星系效果 +50%)（需 ${safeFormat(BreakInfinityUpgrade.galaxyBoost.cost)} IP）`;
       }
 
@@ -3867,6 +3891,15 @@
             return { cur: Currency.infinityPoints.value, target: new Decimal(1e10), unit: "IP", mode: "linear", fallbackRate: bestIPPS };
           }
           return { cur: Currency.antimatter.value, target: new Decimal("1e1900"), unit: "AM", mode: "log" };
+        }
+        const midCosts = [];
+        if (!BreakInfinityUpgrade.dimCostMult.isCapped && Decimal.lt(BreakInfinityUpgrade.dimCostMult.cost, 5e11)) midCosts.push(new Decimal(BreakInfinityUpgrade.dimCostMult.cost));
+        if (!BreakInfinityUpgrade.tickspeedCostMult.isCapped && Decimal.lt(BreakInfinityUpgrade.tickspeedCostMult.cost, 5e11)) midCosts.push(new Decimal(BreakInfinityUpgrade.tickspeedCostMult.cost));
+        if (InfinityDimension(1).isUnlocked && Decimal.lt(InfinityDimension(1).cost, 5e11)) midCosts.push(new Decimal(InfinityDimension(1).cost));
+        if (Decimal.lt(InfinityUpgrade.ipMult.cost, 5e11)) midCosts.push(new Decimal(InfinityUpgrade.ipMult.cost));
+        if (midCosts.length > 0) {
+          midCosts.sort((a, b) => Decimal.cmp(a, b));
+          return { cur: Currency.infinityPoints.value, target: midCosts[0], unit: "IP", mode: "linear", fallbackRate: bestIPPS };
         }
         return { cur: Currency.infinityPoints.value, target: new Decimal(BreakInfinityUpgrade.galaxyBoost.cost), unit: "IP", mode: "linear", fallbackRate: bestIPPS };
       }
