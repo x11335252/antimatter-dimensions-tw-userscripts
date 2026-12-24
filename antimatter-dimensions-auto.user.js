@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Antimatter Dimensions 開荒自動化 (首次現實前)
 // @namespace    https://ivark.github.io/AntimatterDimensions/
-// @version      2.9.0
+// @version      2.10.0
 // @description  依攻略自動執行全流程 (10 AM → 首次現實 → 自動機協作+一鍵匯入Ninja/符文過濾器/古文字/黑洞 → Cel-1~Cel-6 全自動化 → Cel-7 佩勒 66 組研究樹 → 終局)
 // @author       x11335252
 // @homepageURL  https://github.com/x11335252/antimatter-dimensions-tw-userscripts
@@ -39,11 +39,15 @@
   ];
 
   const ETERNITY_FARM_TREE = "11,21,22,31,32,41,42,51,61,72,82,92,102,111,121,131,141,151,161,162,171|0";
-  const DILATION_TREE = "11,21,22,31,32,33,41,42,51,61,73,83,93,103,111,121,131,141,151,161,162,171,181,191,193,201,72,82,92,102,211,212,213,214,222,223,225,228,232,233|0";
+  // 膨脹外推 EP 用（攻略 8.6 的 7865 TT 全暗樹）：TS201 要先有 TS192，少了它第二條路徑永遠點不出來；
+  // 最後的 71~101 要等 DU8（三條路徑全開）才買得到
+  const DILATED_PUSH_TREE = "11,21,22,31,32,33,41,42,51,61,62,73,83,93,103,111,121,131,141,151,161,162,171,181,191,192,193,201,72,82,92,102,211,212,213,214,222,224,226,228,232,234,71,81,91,101|0";
+  // 買到 DU6 以後的膨脹：AD + TD + 主動路，DU8 之後再補第三條路徑
+  const DILATION_TREE = "11,21,22,31,32,33,41,42,51,61,62,73,83,93,103,111,121,131,141,151,161,162,171,181,191,192,193,201,71,81,91,101,211,212,213,214,222,223,225,228,232,233,72,82,92,102|0";
   // 買到 DU6（依 DT 加成反物質維度）以前的膨脹：主動路的 TS141 衰減太快，改走 AD + TD + 放置路
   const FIRST_DILATION_TREE = "11,21,22,31,32,33,41,42,51,61,62,73,83,93,103,111,123,133,143,151,161,162,171,181,191,192,193,201,71,81,91,101,211,212,213,214,222,223,225,228,232,233|0";
   const R125_TREE = "11,21,22,31,32,41,42,51,61,73,83,93,103,111,123,133,143,151,161,162,171,181|0";
-  const TD_PUSH_BASE = "11,22,32,42,51,61,73,83,93,103,111,121,131,141,151,161,171,162,21,33,31,41,62,181,191,193,201,72,82,92,102,211,212,213,214,222,224,226,228,232,234|0";
+  const TD_PUSH_BASE = "11,22,32,42,51,61,73,83,93,103,111,121,131,141,151,161,171,162,21,33,31,41,62,181,191,192,201,72,82,92,102,211,212,222,224,232,193,214,213,228,234,226|0";
 
   const STATE = {
     running: false,
@@ -94,6 +98,7 @@
     earlyPushIP: new Decimal(1),
     earlyPushAt: 0,
     dilationWatch: { checkedAt: 0, bestIP: 0 },
+    dilationMark: { powerKey: "", maxEP: new Decimal(0) },
     dilationRetryEP: new Decimal(0),
     ttWatch: { tt: 0, gainedAt: 0, pushing: false, bestIP: 0, bestAt: 0, lastSeconds: 0 },
     lastEPGain: new Decimal(0),
@@ -107,7 +112,6 @@
     lastEternitySig: "",
     lastC2BuyAt: 0,
     s3PeakIPmin: new Decimal(0),
-    s3LastPeakAt: 0,
     s3LastGal: 0,
     s3LastGalAt: 0,
     s3LastDB: 0,
@@ -270,11 +274,15 @@
       buyMaxTickSpeed();
       return;
     }
-    // Just hold Max All; only bootstrap 1x AD1 if completely stuck at <100 AM with 0 AD1 after reset
-    if (AntimatterDimension(1).bought === 0 && Currency.antimatter.lt(100) && AntimatterDimension(1).isAffordable) {
-      buyOneDimension(1);
+    // 「全部買滿」只買得起整組 10 個時才動作，開局會白等；先解鎖還沒有的維度，再買時間速度，
+    // 最後由高到低補維度，湊不滿 10 個就單買
+    for (let t = 8; t >= 1; t--) {
+      if (AntimatterDimension(t).amount.eq(0)) buyOneDimension(t);
     }
-    maxAll();
+    buyMaxTickSpeed();
+    for (let t = 8; t >= 1; t--) {
+      if (!buyMaxDimension(t)) buyOneDimension(t);
+    }
   }
 
   // ========== PHASE 1: Pre-Infinity (10 AM -> 1.8e308 AM) ==========
@@ -291,9 +299,8 @@
       return;
     }
 
-    // Sacrifice at >= 2x (skip on galaxy 0 if r38 not yet unlocked, so we earn r38 naturally!)
-    const holdForR38 = !Achievement(38).isUnlocked && player.galaxies === 0 && DimBoost.purchasedBoosts >= 6;
-    if (!holdForR38 && Sacrifice.canSacrifice) {
+    // 獻祭達 2 倍就按。r38（不獻祭買星系）留到階段 2 退出 C8 之後再拿，在這裡等它會多花約 1 小時
+    if (Sacrifice.canSacrifice) {
       const threshold = Currency.antimatter.exponent >= 295 ? 5 : 2;
       if (Sacrifice.nextBoost.gte(threshold)) {
         sacrificeReset();
@@ -403,8 +410,26 @@
     }
 
     if (NormalChallenge(8).isRunning) {
-      if (Sacrifice.canSacrifice && Sacrifice.nextBoost.gte(5)) sacrificeReset();
+      // C8 的獻祭會連反物質一起歸零，2~5 倍就按會一直重來，太久才按也慢；實測約 10 倍最快
+      if (Sacrifice.canSacrifice && Sacrifice.nextBoost.gte(10)) sacrificeReset();
       if (DimBoost.canBeBought && DimBoost.requirement.isSatisfied) requestDimensionBoost(false);
+      buyDimensionsSmart(false);
+      return;
+    }
+
+    // C11、C12 是一次性挑戰，不能套用下面刷無限用的星系／提升上限，否則 C12 只有 1 星系 4 提升要跑好幾個小時
+    if (NormalChallenge.isRunning) {
+      if (Autobuyer.galaxy.isUnlocked) Autobuyer.galaxy.limitGalaxies = false;
+      if (Autobuyer.dimboost.isUnlocked) Autobuyer.dimboost.isActive = false;
+      if (Galaxy.canBeBought && Galaxy.requirement.isSatisfied) {
+        requestGalaxyReset(false);
+        return;
+      }
+      if (Sacrifice.canSacrifice && Sacrifice.nextBoost.gte(2)) sacrificeReset();
+      if (DimBoost.canBeBought && DimBoost.requirement.isSatisfied && DimBoost.purchasedBoosts < 8 + 5 * player.galaxies) {
+        requestDimensionBoost(false);
+        return;
+      }
       buyDimensionsSmart(false);
       return;
     }
@@ -429,7 +454,9 @@
       requestGalaxyReset(false);
       return;
     }
-    if (Sacrifice.canSacrifice && Sacrifice.nextBoost.gte(2)) sacrificeReset();
+    // r38：這次無限先不獻祭，等第一個星系買到再說（攻略 2.1）
+    const holdForR38 = !Achievement(38).isUnlocked && player.galaxies === 0 && player.requirementChecks.infinity.noSacrifice;
+    if (!holdForR38 && Sacrifice.canSacrifice && Sacrifice.nextBoost.gte(2)) sacrificeReset();
     if (DimBoost.canBeBought && DimBoost.requirement.isSatisfied && DimBoost.purchasedBoosts < targetBoosts) {
       requestDimensionBoost(false);
       return;
@@ -917,25 +944,23 @@
     }
     if (tInf < 0.8 || !Player.canCrunch) {
       STATE.s3PeakIPmin = new Decimal(0);
-      STATE.s3LastPeakAt = nowMs;
     } else if (!longPush) {
       const gained = gainedInfinityPoints();
       const curIPmin = tInf > 0 ? gained.dividedBy(tInf / 60) : new Decimal(0);
       if (curIPmin.gt(STATE.s3PeakIPmin)) {
         STATE.s3PeakIPmin = curIPmin;
-        STATE.s3LastPeakAt = nowMs;
       }
       const nextUpg = stage3Upgrades
         .filter(u => u && !u.isBought && !u.isCapped)
         .sort((a, b) => Decimal.cmp(a.cost, b.cost))[0];
       const nextGoal = nextUpg ? nextUpg.cost : 5e11;
-      const galSettled = (nowMs - STATE.s3LastGalAt) >= 1200;
+      // 這個階段一輪只有 1~3 秒，最後一個星系買完約 0.6 秒就過了峰值，多等都是浪費
+      const galSettled = (nowMs - STATE.s3LastGalAt) >= 600;
       const dbSettled = (!allowManualDB && !hasBulkDB) || (nowMs - STATE.s3LastDBAt) >= 1200;
-      const pastPeak = tInf >= 2.0 && galSettled && dbSettled && STATE.s3PeakIPmin.gt(0) && curIPmin.lt(STATE.s3PeakIPmin.times(0.95)) && (nowMs - STATE.s3LastPeakAt >= 500);
+      const pastPeak = galSettled && dbSettled && STATE.s3PeakIPmin.gt(0) && curIPmin.lt(STATE.s3PeakIPmin.times(0.95));
       const galaxyReady = Galaxy.canBeBought && Galaxy.requirement.isSatisfied;
       if (!galaxyReady && (gained.gte(nextGoal) || pastPeak)) {
         STATE.s3PeakIPmin = new Decimal(0);
-        STATE.s3LastPeakAt = nowMs;
         bigCrunchResetRequest(true);
         STATE.s3LastGal = player.galaxies;
         STATE.s3LastGalAt = nowMs;
@@ -949,7 +974,7 @@
   // 收益 L = log10(1 + 獲得量/持有量)，平均成長率 = L / (本輪秒數 + 重新起步秒數)。
   // 平均成長率過了峰值、又多觀察一段時間仍沒有新高，就代表再等下去不划算。
   const newRateTracker = () => ({ peak: 0, peakAt: 0, lastT: 0, sampleT: 0, sampleGain: new Decimal(0), stalled: false });
-  const RATE_TRACKERS = { crunch: newRateTracker(), eternity: newRateTracker() };
+  const RATE_TRACKERS = { crunch: newRateTracker(), eternity: newRateTracker(), dilation: newRateTracker() };
 
   function isPastBestRate(name, gained, current, seconds, overhead) {
     const tr = RATE_TRACKERS[name];
@@ -1449,6 +1474,9 @@
     if (Sacrifice.canSacrifice && Sacrifice.nextBoost.gte(2)) sacrificeReset();
     maxAll();
 
+    // 膨脹中有 TS181 自動產 IP，大坍縮只會害反物質重新起跑；實測整輪不坍縮約 50 分鐘過關，會坍縮的要 2 小時以上
+    if (player.dilation.active && TimeStudy(181).isBought) return;
+
     if (Player.canCrunch) {
       if (!player.break) {
         bigCrunchResetRequest(true);
@@ -1831,10 +1859,11 @@
 
   // ========== PHASE 9-10: Time Dilation -> First Reality ==========
   function buyDilationStuff() {
+    // 可重複的三項依攻略順序 DU3 → DU1 → DU2；DU2 會清空 DT，所以放最後
     for (const key of [
-      "dtGain", "galaxyThreshold", "tachyonGain",
       "doubleGalaxies", "tdMultReplicanti", "ndMultDT",
-      "ipMultDT", "timeStudySplit", "dilationPenalty", "ttGenerator"
+      "ipMultDT", "timeStudySplit", "dilationPenalty", "ttGenerator",
+      "tachyonGain", "dtGain", "galaxyThreshold"
     ]) {
       const upg = DilationUpgrade[key];
       if (upg && upg.canBeBought) upg.purchase();
@@ -1899,9 +1928,15 @@
         }
       }
 
-      const curGainTP = getTachyonGain(true);
+      // TP 看這一輪的最高反物質：過了最佳成長率才結束；15 分鐘後仍超不過手上的 TP 就放棄這一輪
       const elapsed = (now - STATE.dilationPhaseStart) / 1000;
-      if (Player.canEternity && (elapsed > 20 || (curGainTP.gt(0) && elapsed > 8))) {
+      const currentTP = Currency.tachyonParticles.value;
+      const gainTP = getTP(player.records.thisEternity.maxAM, true).minus(currentTP).clampMin(0);
+      const isDone = gainTP.gt(0)
+        ? elapsed > 20 && isPastBestRate("dilation", gainTP, currentTP, elapsed, 60)
+        : elapsed > 900;
+      if (Player.canEternity && isDone) {
+        if (gainTP.gt(0)) logMsg(`🌀 膨脹結束：TP ${safeFormat(currentTP)} → ${safeFormat(currentTP.plus(gainTP))}`);
         eternity(false, true);
         STATE.dilationPhase = "PUSH";
         STATE.dilationPhaseStart = now;
@@ -1910,11 +1945,19 @@
     }
 
     // Outside Dilation: decide whether to Dilate or Push EP
-    const potentialTP = getTachyonGain(false);
-    const currentTP = Currency.tachyonParticles.value;
+    // 膨脹外的反物質沒有被削弱，拿來估 TP 一定偏高，會變成每次永恆都重進膨脹、EP 永遠不動。
+    // 所以改成有新的膨脹升級、或 EP 成長 1e50 倍之後才再進一次
+    const mark = STATE.dilationMark;
+    const powerKey = [
+      player.dilation.rebuyables[3], DilationUpgrade.ndMultDT.isBought,
+      DilationUpgrade.timeStudySplit.isBought, DilationUpgrade.dilationPenalty.isBought
+    ].join();
+    const isStronger = Currency.tachyonParticles.eq(0) || mark.powerKey !== powerKey ||
+      player.records.thisReality.maxEP.gte(mark.maxEP.times("1e50"));
     const canRetryDilation = player.records.thisReality.maxEP.gte(STATE.dilationRetryEP);
     const dilationTree = DilationUpgrade.ndMultDT.isBought ? DILATION_TREE : FIRST_DILATION_TREE;
-    if (canRetryDilation && (currentTP.eq(0) || potentialTP.gt(currentTP.times(0.5)))) {
+    if (canRetryDilation && isStronger) {
+      STATE.dilationMark = { powerKey, maxEP: player.records.thisReality.maxEP };
       STATE.dilationWatch = { checkedAt: now, bestIP: 0 };
       ensureStudyTree(dilationTree);
       STATE.dilationPhase = "DILATE";
@@ -1924,7 +1967,7 @@
     }
 
     setPhase("階段 10：衝擊首次現實 EP", `EP ${safeFormat(Currency.eternityPoints.value)} / 1e4000 | DT ${safeFormat(Currency.dilatedTime.value)}`);
-    ensureStudyTree(DILATION_TREE);
+    ensureStudyTree(DILATED_PUSH_TREE, false, true);
     doSmartCrunchAndPush();
 
     // 不能固定每 25 秒永恆：IP 還沒推回原本高度就重來，EP 會永遠不動
@@ -2262,7 +2305,7 @@
     }
 
     // r132: 569 Antimatter Galaxies with 0 RG (post-Dilation)
-    if (!Achievement(132).isUnlocked && PlayerProgress.dilationUnlocked() && epExp >= 1500 && !EternityChallenge.isRunning && canTryAch("r132")) {
+    if (!Achievement(132).isUnlocked && PlayerProgress.dilationUnlocked() && epExp >= 2330 && !EternityChallenge.isRunning && canTryAch("r132")) {
       setAchTask("r132 (0 RG 達 569 星系)");
       if (!player.requirementChecks.eternity.noRG) {
         if (Autobuyer.replicantiGalaxy.isUnlocked) Autobuyer.replicantiGalaxy.isActive = false;
@@ -2274,7 +2317,7 @@
     }
 
     // r133: e200000 IP with no IDs and no ipMult (post-Dilation)
-    if (!Achievement(133).isUnlocked && PlayerProgress.dilationUnlocked() && epExp >= 2000 && !EternityChallenge.isRunning && canTryAch("r133")) {
+    if (!Achievement(133).isUnlocked && PlayerProgress.dilationUnlocked() && epExp >= 2300 && !EternityChallenge.isRunning && canTryAch("r133")) {
       setAchTask("r133 (不買 ID 與 IP 倍率達 e200000 IP)");
       const hasID = Array.from({ length: 8 }, (_, i) => InfinityDimension(i + 1).baseAmount).some(x => x > 0);
       if (hasID || player.IPMultPurchases > 0) {
@@ -4717,7 +4760,7 @@
 
     panel.innerHTML = `
       <div id="ad-auto-hdr" style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:#0f172a;border-bottom:1px solid #334155;border-radius:10px 10px 0 0;cursor:move;">
-        <span style="font-weight:700;color:#38bdf8;">⚡ AD 全流程自動 v2.9</span>
+        <span style="font-weight:700;color:#38bdf8;">⚡ AD 全流程自動 v2.10</span>
         <button id="ad-auto-min" style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:14px;padding:0 4px;">─</button>
       </div>
       <div id="ad-auto-body" style="padding:10px;display:flex;flex-direction:column;gap:8px;">
@@ -4903,6 +4946,8 @@
       if (STATE.running && (STATE.ncRegrindActive || STATE.activeAchTask !== "" || (typeof NormalChallenge !== "undefined" && NormalChallenge.isRunning) || (typeof InfinityChallenge !== "undefined" && InfinityChallenge.isRunning))) {
         return 40;
       }
+      // 階段 3 一輪無限只有 1~3 秒，120ms 的反應時間會拖慢將近一半
+      if (STATE.running && player.break && !PlayerProgress.eternityUnlocked() && Currency.infinityPoints.lt(5e11)) return 40;
     } catch (_) {}
     return 120;
   }
