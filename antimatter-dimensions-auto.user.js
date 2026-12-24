@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Antimatter Dimensions 開荒自動化 (首次現實前)
 // @namespace    https://ivark.github.io/AntimatterDimensions/
-// @version      2.8.5
+// @version      2.9.0
 // @description  依攻略自動執行全流程 (10 AM → 首次現實 → 自動機協作+一鍵匯入Ninja/符文過濾器/古文字/黑洞 → Cel-1~Cel-6 全自動化 → Cel-7 佩勒 66 組研究樹 → 終局)
 // @author       x11335252
 // @homepageURL  https://github.com/x11335252/antimatter-dimensions-tw-userscripts
@@ -40,6 +40,8 @@
 
   const ETERNITY_FARM_TREE = "11,21,22,31,32,41,42,51,61,72,82,92,102,111,121,131,141,151,161,162,171|0";
   const DILATION_TREE = "11,21,22,31,32,33,41,42,51,61,73,83,93,103,111,121,131,141,151,161,162,171,181,191,193,201,72,82,92,102,211,212,213,214,222,223,225,228,232,233|0";
+  // 買到 DU6（依 DT 加成反物質維度）以前的膨脹：主動路的 TS141 衰減太快，改走 AD + TD + 放置路
+  const FIRST_DILATION_TREE = "11,21,22,31,32,33,41,42,51,61,62,73,83,93,103,111,123,133,143,151,161,162,171,181,191,192,193,201,71,81,91,101,211,212,213,214,222,223,225,228,232,233|0";
   const R125_TREE = "11,21,22,31,32,41,42,51,61,73,83,93,103,111,123,133,143,151,161,162,171,181|0";
   const TD_PUSH_BASE = "11,22,32,42,51,61,73,83,93,103,111,121,131,141,151,161,171,162,21,33,31,41,62,181,191,193,201,72,82,92,102,211,212,213,214,222,224,226,228,232,234|0";
 
@@ -91,6 +93,8 @@
     icSingleTier: 8,
     earlyPushIP: new Decimal(1),
     earlyPushAt: 0,
+    dilationWatch: { checkedAt: 0, bestIP: 0 },
+    dilationRetryEP: new Decimal(0),
     ttWatch: { tt: 0, gainedAt: 0, pushing: false, bestIP: 0, bestAt: 0, lastSeconds: 0 },
     lastEPGain: new Decimal(0),
     rgValue: { bought: 0, gainedLog: 0, at: 0, delta: 3 },
@@ -1881,6 +1885,19 @@
       setPhase("階段 9-10：時間膨脹中", `TP ${safeFormat(Currency.tachyonParticles.value)} | DT ${safeFormat(Currency.dilatedTime.value)}`);
       doSmartCrunchAndPush();
 
+      // 膨脹中 30 分鐘看一次進度；照目前速度到不了 1.8e308 IP 就先退出，等 EP 成長 1e30 倍再試
+      const ip = player.records.thisEternity.maxIP.clampMin(1).log10();
+      if (!Player.canEternity && now - STATE.dilationWatch.checkedAt > 1800000) {
+        const progress = ip - STATE.dilationWatch.bestIP;
+        STATE.dilationWatch = { checkedAt: now, bestIP: ip };
+        if (Player.eternityGoal.log10() - ip > progress * 4) {
+          STATE.dilationRetryEP = player.records.thisReality.maxEP.times(1e30);
+          logMsg(`⏭ 時間膨脹推不到永恆，先退出，EP 達 ${safeFormat(STATE.dilationRetryEP)} 再試`);
+          eternity(true, true);
+          return;
+        }
+      }
+
       const curGainTP = getTachyonGain(true);
       const elapsed = (now - STATE.dilationPhaseStart) / 1000;
       if (Player.canEternity && (elapsed > 20 || (curGainTP.gt(0) && elapsed > 8))) {
@@ -1894,8 +1911,11 @@
     // Outside Dilation: decide whether to Dilate or Push EP
     const potentialTP = getTachyonGain(false);
     const currentTP = Currency.tachyonParticles.value;
-    if (currentTP.eq(0) || potentialTP.gt(currentTP.times(0.5))) {
-      ensureStudyTree(DILATION_TREE);
+    const canRetryDilation = player.records.thisReality.maxEP.gte(STATE.dilationRetryEP);
+    const dilationTree = DilationUpgrade.ndMultDT.isBought ? DILATION_TREE : FIRST_DILATION_TREE;
+    if (canRetryDilation && (currentTP.eq(0) || potentialTP.gt(currentTP.times(0.5)))) {
+      STATE.dilationWatch = { checkedAt: now, bestIP: 0 };
+      ensureStudyTree(dilationTree);
       STATE.dilationPhase = "DILATE";
       STATE.dilationPhaseStart = now;
       startDilatedEternity(true);
@@ -4703,7 +4723,7 @@
 
     panel.innerHTML = `
       <div id="ad-auto-hdr" style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:#0f172a;border-bottom:1px solid #334155;border-radius:10px 10px 0 0;cursor:move;">
-        <span style="font-weight:700;color:#38bdf8;">⚡ AD 全流程自動 v2.8</span>
+        <span style="font-weight:700;color:#38bdf8;">⚡ AD 全流程自動 v2.9</span>
         <button id="ad-auto-min" style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:14px;padding:0 4px;">─</button>
       </div>
       <div id="ad-auto-body" style="padding:10px;display:flex;flex-direction:column;gap:8px;">
