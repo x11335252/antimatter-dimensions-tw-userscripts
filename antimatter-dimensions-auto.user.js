@@ -21,13 +21,18 @@
   const ACH_SECRET_NAMES = {"11":"第一個總是免費的。","12":"第二個沒那麼免費。","13":"尊重要有代價。","14":"我也是。","15":"做一個翻滾！","16":"你享受痛苦嗎？","17":"搖勻的，不要攪勻的。","18":"你感覺幸運嗎？真的嗎小子？","21":"快去現實生活中研究吧。","22":"深度油炸","23":"專業風景師。","24":"真新聞。","25":"噓…這是個秘密。","26":"你是個失敗者。","27":"這遊戲不叫物質維度吧？","28":"好極了。","31":"你需要下載更多記憶體。","32":"少於或等於 %1$s。","33":"一個明智的金融決策。","34":"你知道這些是如何運作的，對吧？","35":"我們該告訴他有購買最大量嗎…","36":"在你離開的時候…什麼事情都沒有發生。","37":"你遵從了指示。","38":"物理學的理論學位。","41":"拍謝，我們這邊不招新人","42":"你這俗辣","43":"死亡合唱","44":"這下爽了沒？","45":"漏洞封殺","46":"未雨綢繆","47":"ALT+","48":"靠北工程師 2.0"};
   const NINJA_AUTOMATOR_BUNDLE = {"constants":{"TREE_MIN":"11,22,32,42,51,61,time,111,active,151,161,171,162,21,62,33,31,41","TREE_MAIN":"11-62,time,111,active,151-191,212,211,193,214,213,192,201,infinity,224,232,222,228,234,225,antimatter","TREE_DIL":"11-62,time,111,active,151-201,antimatter,211-214,222,223,225,228,232,233,infinity","SE7EN":"0","MATTER":"0","YOUNG":"0","TRIAD":"302,301,303,304","TREE_IDL_T":"11-62,time,111,idle,151-181,192,201,infinity,191,212,224,232,211,193,213,225,222,233,214,228"},"scripts":[{"name":"Ninja PreECR","content":"// Ninja Pre ECR v3.1\n// Progression Script 1: Automator Unlock to 29~30 Realities\n\n// Next Progression Script: Ninja GlyphSac\n// Utility Scripts to use: None\n\n// Thanks to kajfik for initial script\n\n// RECOMMENDATIONS:\n// Perks: DILR + ACHNR\n// Manually use BH in Dilation Era\n// Glyphs: Time with EPx + 3xANY\n\n// HOW TO:\n// If no TTS: Press \"Buy max\" on studies page, hold enter\n// If no DU1 to REAL: Buy Dilation upgrades, buy TDs, buy Reality study\n// If no ACHNR first Eternity will need to be manual, use R and ? to hold R for RGs\n// If no DILR change first EC11 block to >= 5 at line 343 + 345\n\n// ADJUSTMENTS:\n// If you have a hard time farming TT, manually pause and resume script during TT farming\n\n//\n\nauto eternity off\nauto infinity 1e30 x highest\nstudies nowait purchase TREE_MIN\nuntil total tt >= 162 {\n  studies nowait purchase TREE_MIN\n  wait pending ep > ep\n  pause 7s\n  eternity respec\n}\neternity respec\n\nif ec1 completions < 2 {\n  notify \"STARTING EARLY TT AND ECS\"\n  auto infinity 1e20 x highest\n  auto eternity 14s\n\n  until ec2 completions >= 2 {\n    auto eternity off\n    studies purchase 11-62,time,111,active,151-171|2!\n    auto eternity on\n    wait pending completions >= 2\n    eternity nowait\n  }\n\n  until ec3 completions >= 3 {\n    studies purchase 11-62,time,111,active,151-171\n    auto eternity off\n    unlock ec3\n    eternity respec\n    studies purchase 11-62,infinity,111,active,151-171|3!\n    auto eternity on\n    wait pending completions >= 3\n    eternity nowait\n  }\n\n  until ec1 completions >= 2 {\n    auto eternity 0ep\n    studies purchase 11-62,infinity,111,active,151-171|1!\n    auto eternity 14s\n    wait pending completions >= 2\n    eternity nowait\n  }\n}\n\nuntil total tt >= 192 {\n  auto eternity off\n  studies purchase 11-62,time,111,active,151-171\n  wait pending ep > ep\n  pause 10s\n  eternity respec\n}\n\nif ec7 completions < 3 {\n  notify \"STARTING MID TT AND ECS UNTIL TS181\"\n  auto eternity 14s\n  auto infinity 1e30 x highest\n\n  until ec5 completions >= 2 {\n    auto eternity off\n    studies purchase 11-33,42,51,61,infinity,111|5!\n    auto eternity on\n    wait pending completions >= 2\n    eternity nowait\n  }\n\n  until ec4 completions >= 2 {\n    auto infinity 5s\n    auto eternity off\n    studies purchase 11-62,time,111,idle,151-171|4!\n    auto eternity on\n    auto infinity 2s\n    wait pending completions >= 2\n    eternity nowait\n    auto infinity 1e30 x highest\n  }\n\n  if total tt < 207 {\n    studies purchase 11-62,time,111,active,151-171\n    auto eternity off\n    until total tt >= 207 {\n      wait pending ep > ep\n      pause 7s\n      eternity\n    }\n    eternity respec\n  }\n\n  until ec6 completions >= 2 {\n    auto eternity off\n    studies purchase 11-62,infinity,111,active,151-171|6!\n    auto eternity on\n    wait pending completions >= 2\n    eternity nowait\n  }\n\n  until ec1 completions >= 5 {\n    auto eternity 0ep\n    studies purchase 11-62,infinity,111,active,151-171|1!\n    auto eternity 14s\n    wait pending completions >= 5\n    eternity nowait\n  }\n\n  until ec3 completions >= 5 {\n    studies purchase 11-62,time,111,active,151-171\n    auto eternity off\n    unlock ec3\n    eternity respec\n    studies purchase 11-62,infinity,111,active,151-171|3!\n    auto eternity on\n    wait pending completions >= 5\n    eternity nowait\n  }\n\n  if total tt < 252 {\n    studies purchase 11-62,time,111,active,151-171\n    auto eternity off\n    until total tt >= 252 {\n      wait pending ep > ep\n      pause 8s\n      eternity\n    }\n    eternity respec\n  }\n\n  until ec5 completions >= 5 {\n    auto eternity off\n    studies purchase 11-62,infinity,111,active,151-171|5!\n    auto eternity on\n    wait pending completions >= 5\n    eternity nowait\n  }\n\n  until ec2 completions >= 5 {\n    auto eternity off\n    studies purchase 11-62,time,111,active,151-171|2!\n    auto eternity on\n    wait pending completions >= 5\n    eternity nowait\n  }\n\n  until ec8 completions >= 1 {\n    auto eternity off\n    studies purchase 11-62,time,111,idle,151-171|8!\n    wait pending completions >= 1\n    eternity\n  }\n\n  until ec6 completions >= 4 {\n    auto eternity off\n    studies purchase 11-62,infinity,111,active,151-171|6!\n    auto eternity on\n    wait pending completions >= 4\n    eternity nowait\n  }\n\n  until ec7 completions >= 3 {\n    studies purchase 11-62,time,111,active,151-171\n    auto eternity off\n    unlock ec7\n    eternity respec\n    studies purchase 11-62,antimatter,111,active,151-171|7!\n    auto eternity on\n    wait pending completions >= 3\n    eternity nowait\n  }\n}\n\nif total tt < 350 {\n  studies purchase 11-62,time,111,active,151-171\n  auto eternity off\n  until total tt >= 322 {\n    wait pending ep > ep\n    pause 6s\n    eternity\n  }\n  studies purchase 181\n  auto infinity off\n  auto eternity 14s\n  wait total tt >= 350\n  eternity respec\n}\nauto infinity off\n\nif ec9 completions < 5 {\n  notify \"TS181 BOUGHT\"\n\n  until ec8 completions >= 2 {\n    auto infinity on\n    auto eternity off\n    studies purchase 11-62,time,111,idle,151-171|8!\n    auto eternity on\n    wait pending completions >= 2\n    eternity nowait\n    auto infinity off\n  }\n\n  until ec6 completions >= 5 {\n    auto infinity on\n    auto eternity off\n    studies purchase 11-62,infinity,111,active,151-171|6!\n    auto eternity on\n    wait pending completions >= 5\n    eternity nowait\n    auto infinity off\n  }\n\n  if total tt < 392 {\n    studies purchase 11-62,time,111,active,151-181\n    auto eternity on\n    wait total tt >= 392\n    eternity respec\n  }\n\n  until ec4 completions >= 5 {\n    auto infinity 5s\n    studies purchase 11-62,time,111,idle,151-181|4!\n    auto infinity off\n    auto eternity on\n    wait pending completions >= 5\n    eternity nowait\n  }\n\n  studies purchase 11-62,time,111,active,151-181\n  auto eternity on\n  wait total tt >= 567\n  pause 3s\n  eternity respec\n\n  until ec9 completions >= 2 {\n    auto infinity 1e30 x highest\n    auto eternity off\n    studies purchase 11-62,time,111,active,151-171|9!\n    auto eternity on\n    wait pending completions >= 2\n    eternity nowait\n    auto infinity off\n  }\n\n  until ec8 completions >= 3 {\n    studies purchase 11-62,time,111,idle,151-181|8!\n    wait pending completions >= 3\n    eternity nowait\n  }\n\n  studies purchase 11-62,time,111,active,151-181\n  wait total tt >= 800\n  pause 3s\n  eternity respec\n\n  until ec9 completions >= 5 {\n    auto eternity off\n    studies purchase 11-62,time,111,active,151-181|9!\n    auto eternity on\n    wait pending completions >= 5\n    eternity nowait\n  }\n\n  until ec8 completions >= 5 {\n    studies purchase 11-62,time,111,idle,151-181|8!\n    wait pending completions >= 5\n    eternity nowait\n  }\n}\n\nif total tt < 885 {\n  studies purchase 11-62,time,111,active,151-181\n  auto eternity on\n  wait total tt >= 885\n  eternity respec\n}\n\nauto eternity 17s\n\nif ec10 completions < 1 {\n  studies purchase 11-62,antimatter,111,active,151-181|10!\n  auto infinity 5s\n  wait pending completions >= 1\n  eternity nowait\n  notify \"LOWER STUDIES AVAILABLE\"\n  auto infinity off\n}\n\nuntil ec7 completions >= 5 {\n  studies purchase 11-62,antimatter,111,active,151-181,193,214|7!\n  wait pending completions >= 5\n  eternity nowait\n}\n\nif total tt < 3925 {\n  while total tt < 2692 {\n    studies nowait purchase TREE_MAIN\n  }\n\n  eternity nowait respec\n  while total tt < 3925 {\n    studies purchase TREE_MIN\n    studies nowait purchase 181,191,212,223,232,211,222,193,214,213\n    studies respec\n  }\n\n  eternity nowait\n  studies nowait purchase TREE_MAIN\n  eternity respec\n}\n\nif total tt < 5950 {\n  while total tt < 5950 {\n    studies purchase TREE_MIN\n    studies nowait purchase 181-192,201,infinity,212,224,232,211,222,193,214,213,228,234,226\n    studies respec\n  }\n\n  eternity nowait\n  studies nowait purchase TREE_MAIN\n  eternity respec\n}\n\nuntil ec11 completions >= 2 {\n  studies purchase 11-62,antimatter,111,active,151-193,211-213,222,223,225,231,233|11!\n  wait pending completions >= 2\n  eternity nowait\n}\n\nif total tt < 8600 {\n  while total tt < 8600 {\n    studies purchase TREE_MIN\n    studies nowait purchase 181-192,201,infinity,212,224,232,211,222,193,214,213,228,234,226\n    studies respec\n  }\n\n  eternity nowait\n  studies nowait purchase TREE_MAIN\n  eternity respec\n}\n\nuntil ec10 completions >= 5 {\n  studies purchase 11-62,antimatter,111,active,151-214,222,223,225,228,232,234|10!\n  auto infinity 5s\n  wait pending completions >= 5\n  eternity nowait\n  auto infinity off\n}\n\nuntil ec12 completions >= 5 {\n  studies purchase 11-62,time,111,passive,151-191,193,211-214,222,224,226,227,232,234|12!\n  studies nowait purchase 192,201,infinity\n  wait pending completions >= 5\n  eternity nowait\n}\n\nif tp < 1 {\n  studies nowait purchase TREE_MAIN\n  wait total tt >=  12858\n  eternity respec\n  studies nowait purchase TREE_DIL\n  unlock dilation\n  notify \"BUY DILATION UPGRADES & TIME DIMS\"\n  start dilation\n  pause 1s\n  eternity respec\n}\n\nauto eternity 12s\nstudies nowait purchase TREE_MAIN\nuntil pending ep > 1e2000 {\n  studies nowait purchase TREE_MAIN\n}\neternity respec\n\nuntil ec11 completions >= 5 {\n  studies purchase 11-62,antimatter,111,active,151-193,211-213,222,223,225,231,233|11!\n  wait pending completions >= 5\n  eternity nowait\n}\n\nauto infinity off\nauto eternity off\n\nnotify \"PREPARE FOR BH & REALITY\"\nwhile 1 > 0 {\n  if dt < 1e80 {\n    eternity nowait respec\n    studies purchase TREE_DIL\n    start dilation\n    pause 1s\n    eternity respec\n  }\n  if pending ep > ep {\n    eternity\n  }\n\n  studies nowait purchase TREE_MAIN\n  pause 10s\n}"},{"name":"Ninja GlyphSac","content":"// Ninja GlyphSac v3.1\n// Progression Script 2: Glyph Sacrifice until e9RM\n\n// Next Progression Script: Ninja e9 to e60\n// Utility Scripts to use: None\n// Spoilers at end of script: Yes\n\n// Thanks to kajfik for initial script\n\n// Ninja GlyphSac v3.1\n\n// RECOMMENDATIONS:\n// Perks: DILR + ECB + ACT + ACHNR + TP4\n// Manually use BH in Dilation Era\n// Change pause or auto eternity times if needed\n\n// HOW TO:\n// If no DU1 to REAL: Buy Dilation upgrades, buy TDs, buy Reality study\n\n// ADJUSTMENTS:\n// Auto Reality/Glyph should be used in autobuyer page (Need Effortless Existence Reality Upgrade and REAL perk)\n// Adjust TREE_MAIN between TS225 or TS226 as needed (GlyphSac starts with TS225)\n\n//\n\nauto eternity 12s\nauto infinity 1e30 x highest\nstudies nowait purchase TREE_MIN\nuntil total tt >= 162 {\n  studies nowait purchase TREE_MIN\n}\nauto eternity off\neternity respec\n\nif ec1 completions < 3 {\n  notify \"STARTING EARLY TT AND ECS\"\n\n  until ec2 completions >= 2 {\n    studies purchase 11-62,time,111,active,151-171|2!\n    wait pending completions >= 2\n    eternity\n  }\n\n  until ec3 completions >= 3 {\n    studies purchase 11-62,infinity,111,active,151-171|3!\n    wait pending completions >= 3\n    eternity\n  }\n\n  until ec1 completions >= 3 {\n    studies purchase 11-62,infinity,111,active,151-171|1!\n    wait pending completions >= 3\n    eternity\n  }\n}\n\nif total tt < 192 {\n  auto eternity 12s\n  studies purchase 11-62,time,111,active,151-171\n  wait total tt >= 192\n  auto eternity off\n  eternity respec\n}\n\nif ec7 completions < 3 {\n  notify \"STARTING MID TT AND ECS UNTIL TS181\"\n\n  until ec5 completions >= 2 {\n    studies purchase 11-33,42,51,61,infinity,111|5!\n    wait pending completions >= 2\n    eternity\n  }\n\n  until ec4 completions >= 2 {\n    auto infinity 2s\n    studies purchase 11-62,time,111,idle,151-171|4!\n    wait pending completions >= 2\n    eternity\n    auto infinity 1e30 x highest\n  }\n\n  if total tt < 207 {\n    studies purchase 11-62,time,111,active,151-171\n    auto eternity on\n    wait total tt >= 207\n    auto eternity off\n    eternity respec\n  }\n\n  until ec6 completions >= 2 {\n    studies purchase 11-62,infinity,111,active,151-171|6!\n    wait pending completions >= 2\n    eternity\n  }\n\n  until ec1 completions >= 5 {\n    studies purchase 11-62,infinity,111,active,151-171|1!\n    wait pending completions >= 5\n    eternity\n  }\n\n  until ec3 completions >= 5 {\n    studies purchase 11-62,infinity,111,active,151-171|3!\n    wait pending completions >= 5\n    eternity\n  }\n\n  if total tt < 252 {\n    studies purchase 11-62,time,111,active,151-171\n    auto eternity on\n    wait total tt >= 252\n    auto eternity off\n    eternity respec\n  }\n\n  until ec5 completions >= 5 {\n    studies purchase 11-62,infinity,111,active,151-171|5!\n    wait pending completions >= 5\n    eternity\n  }\n\n  until ec2 completions >= 5 {\n    studies purchase 11-62,time,111,active,151-171|2!\n    wait pending completions >= 5\n    eternity\n  }\n\n  until ec8 completions >= 1 {\n    studies purchase 11-62,time,111,idle,151-171|8!\n    wait pending completions >= 1\n    eternity\n  }\n\n  until ec6 completions >= 4 {\n    studies purchase 11-62,infinity,111,active,151-171|6!\n    wait pending completions >= 4\n    eternity\n  }\n\n  until ec7 completions >= 3 {\n    studies purchase 11-62,antimatter,111,active,151-171|7!\n    wait pending completions >= 3\n    eternity\n  }\n}\n\nif total tt < 350 {\n  studies purchase 11-62,time,111,active,151-171\n  auto eternity 12s\n  wait total tt >= 322\n  studies purchase 181\n  auto infinity off\n  auto eternity 9s\n  wait total tt >= 350\n  auto eternity off\n  eternity respec\n}\nauto infinity off\n\nif ec9 completions < 5 {\n  notify \"TS181 BOUGHT\"\n  auto eternity off\n\n  until ec8 completions >= 2 {\n    auto infinity on\n    studies purchase 11-62,time,111,idle,151-171|8!\n    wait pending completions >= 2\n    eternity\n    auto infinity off\n  }\n\n  until ec6 completions >= 5 {\n    auto infinity on\n    studies purchase 11-62,infinity,111,active,151-171|6!\n    wait pending completions >= 5\n    eternity\n    auto infinity off\n  }\n\n  if total tt < 392 {\n    studies purchase 11-62,time,111,active,151-181\n    auto eternity on\n    wait total tt >= 392\n    auto eternity off\n    eternity respec\n  }\n\n  until ec4 completions >= 5 {\n    studies purchase 11-62,time,111,idle,151-181|4!\n    wait pending completions >= 5\n    eternity\n  }\n\n  studies purchase 11-62,time,111,active,151-181\n  auto eternity on\n  wait total tt >= 567\n  pause 2s\n  auto eternity off\n  eternity respec\n\n  until ec9 completions >= 2 {\n    auto infinity 1e30 x highest\n    studies purchase 11-62,time,111,active,151-171|9!\n    wait pending completions >= 2\n    eternity\n    auto infinity off\n  }\n\n  until ec8 completions >= 3 {\n    studies purchase 11-62,time,111,idle,151-181|8!\n    wait pending completions >= 3\n    eternity\n  }\n\n  studies purchase 11-62,time,111,active,151-181\n  auto eternity on\n  wait total tt >= 800\n  pause 2s\n  auto eternity off\n  eternity respec\n\n  until ec9 completions >= 5 {\n    studies purchase 11-62,time,111,active,151-181|9!\n    wait pending completions >= 5\n    eternity\n  }\n\n  until ec8 completions >= 5 {\n    studies purchase 11-62,time,111,idle,151-181|8!\n    wait pending completions >= 5\n    eternity\n  }\n}\n\nif total tt < 885 {\n  studies purchase 11-62,time,111,active,151-181\n  auto eternity on\n  wait total tt >= 885\n  eternity respec\n}\n\nauto eternity off\n\nif ec10 completions < 1 {\n  studies purchase 11-62,antimatter,111,active,151-181|10!\n  auto infinity 5s\n  wait pending completions >= 1\n  eternity\n  notify \"LOWER STUDIES AVAILABLE\"\n  auto infinity off\n}\n\nuntil ec7 completions >= 5 {\n  studies purchase 11-62,antimatter,111,active,151-181,193,214|7!\n  wait pending completions >= 5\n  eternity\n}\n\nif total tt < 3925 {\n  auto eternity 12s\n  while total tt < 2692 {\n    studies nowait purchase TREE_MAIN\n  }\n\n  eternity nowait respec\n  while total tt < 3925 {\n    studies purchase TREE_MIN\n    studies nowait purchase 181,191,212,223,232,211,222,193,214,213\n    studies respec\n  }\n\n  auto eternity off\n  studies nowait purchase TREE_MAIN\n  eternity respec\n}\n\nif total tt < 5950 {\n  auto eternity 12s\n  while total tt < 5950 {\n    studies purchase TREE_MIN\n    studies nowait purchase 181-192,201,infinity,212,224,232,211,222,193,214,213,228,234,225\n    studies respec\n  }\n\n  auto eternity off\n  studies nowait purchase TREE_MAIN\n  eternity respec\n}\n\nuntil ec11 completions >= 2 {\n  studies purchase 11-62,antimatter,111,active,151-193,211-213,222,223,225,231,233|11!\n  wait pending completions >= 2\n  eternity\n}\n\nif total tt < 8600 {\n  auto eternity 12s\n  while total tt < 8600 {\n    studies purchase TREE_MIN\n    studies nowait purchase 181-192,201,infinity,212,224,232,211,222,193,214,213,228,234,225\n    studies respec\n  }\n\n  auto eternity off\n  studies nowait purchase TREE_MAIN\n  eternity respec\n}\n\nuntil ec10 completions >= 5 {\n  studies purchase 11-62,antimatter,111,active,151-214,222,223,225,228,232,234|10!\n  auto infinity 5s\n  wait pending completions >= 5\n  eternity\n  auto infinity off\n}\n\nuntil ec12 completions >= 5 {\n  studies purchase 11-62,time,111,passive,151-191,193,211-214,222,224,226,227,232,234|12!\n  studies nowait purchase 192,201,infinity\n  wait pending completions >= 5\n  eternity\n}\n\nif tp < 1 {\n  auto eternity 10s\n  studies nowait purchase TREE_MAIN\n  wait total tt >=  12858\n  eternity respec\n  studies nowait purchase TREE_DIL\n  unlock dilation\n  notify \"BUY DILATION UPGRADES & TIME DIMS\"\n  start dilation\n  pause 1s\n  eternity respec\n}\n\nauto eternity 8s\nstudies purchase TREE_MAIN\nwait pending ep > 1e2000\nauto eternity off\neternity respec\n\nuntil ec11 completions >= 5 {\n  studies purchase 11-62,antimatter,111,active,151-193,211-213,222,223,225,231,233|11!\n  wait pending completions >= 5\n  eternity\n}\nnotify \"PREPARE FOR BH & REALITY\"\n\nwhile 1 > 0 {\n  if dt < 1e80 {\n    eternity nowait respec\n    studies purchase TREE_DIL\n    start dilation\n    pause 1s\n    eternity respec\n  }\n\n  if pending ep > ep {\n    eternity\n  }\n\n  studies purchase TREE_MAIN\n  pause 12s\n}\n\n\n\n\n\n\n\n// SPOILERS BELOW\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n// Glyph Sets\n\n// At Glyph Sac:\n// T + RRD / RDD / DDD / PRD / PDD\n\n// After all Reality Upgrades:\n// Glyph Level Farm = DRRRR / DDRRR\n// RM Farm          = RIIPP / RIIIP"},{"name":"Ninja e9 to e60","content":"// Ninja e9 to e60 v3\n// Progression Script 3: 60%+ active BH2, e9RM to e60RM\n\n// Next Progression script: Cel4 or Cel5+\n// Utility Scripts to use: RealFast , Cel1 , PPFast , Gliffy\n// Spoilers at end of script: Yes\n\n// ADJUSTMENTS:\n// Set BH to \"Auto-pause: Do not pause\"\n\n// RECOMMENDATIONS:\n// Adjust constants and pause/eternity timers as you progress through the game if needed\n// At e9RM if BH1 is inactive swap back to Glyph Sac until BH1 is active\n\n//\n\nauto eternity 4s\nauto infinity 1e75 x highest\neternity respec\nstudies purchase 11-62,time,111,idle,151-181\nauto infinity off\nwait total tt > 885\nauto eternity off\neternity respec\n\nif ec10 completions < 5 {\n  studies purchase 11-62,antimatter,111,idle,151-181|10!\n  auto infinity 5s\n  wait pending completions >= 5\n  eternity\n  auto infinity off\n}\n\nif total tt < 7142 {\n  auto eternity 3s\n  studies purchase 11-62,time,111,idle,151-214,infinity\n  studies purchase 224,232,222,228,234\n  wait total tt > 7142\n  auto eternity off\n  eternity respec\n}\n\nif tp < 1 {\n  studies purchase 11-62,time,111,idle,151-181,193,214,228,234\n  unlock dilation\n  eternity respec\n  studies purchase 11-111,active,151-214,222,223,225,228,232,233\n  start dilation\n  pause 200ms\n  eternity respec\n}\n\nstudies purchase 11-111,active,151-214,222,224,225,228,232,234\nauto eternity 2s\nwait pending ep > 1e4000\nauto eternity off\neternity respec\n\nif total completions < 60 {\n  studies purchase 11-111,active,151-181|1!\n  wait pending completions >= 5\n  eternity\n  studies purchase 11-111,active,151-181|2!\n  wait pending completions >= 5\n  eternity\n  studies purchase 11-111,active,151-181|3!\n  wait pending completions >= 5\n  eternity\n  studies purchase 11-111,idle,151-181|4!\n  wait pending completions >= 5\n  eternity\n  studies purchase 11-111,active,151-181|5!\n  wait pending completions >= 5\n  eternity\n  studies purchase 11-111,active,151-181|6!\n  wait pending completions >= 5\n  eternity\n  studies purchase 11-111,active,151-181|7!\n  wait pending completions >= 5\n  eternity\n  studies purchase 11-111,idle,151-181|8!\n  wait pending completions >= 5\n  eternity\n  studies purchase 11-111,active,151-181|9!\n  wait pending completions >= 5\n  eternity\n  studies purchase 11-111,active,151-193,211-213,222,223,225,231,233|11!\n  wait pending completions >= 5\n  eternity\n  studies purchase 11-111,passive,151-214,222,224,225,227,232,234,infinity|12!\n  wait pending completions >= 5\n  eternity\n}\n\nstudies purchase 11-111,active,151-214,222,224,225,228,232,234\npause 2s\neternity respec\n\nstudies purchase 11-111,active,151-214,222,223,225,228,232,233\nstart dilation\npause 400ms\neternity respec\n\nstudies purchase 11-111,active,151-214,222,224,225,228,232,234\nwhile 1 > 0{\n\n  if pending ep > ep {\n    eternity\n  }\n\n  pause 4s\n}\n\n\n\n\n\n\n\n\n// SPOILERS BELOW\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n// e9RM to Cel2 Glyph Setups:\n\n// Glyph Level Farm = DRRRR / DDRRR\n// RM Farm to e18RM = RIIPP / RIIIP\n// Cel1             = TRRR + P/I/R/T\n// RM Farm to e27RM = RRIIP / RRRII\n// Relic Shard Farm = Royal Flush + 3+ Effects each (Unlocked at e21RM)\n// Glyph Weights    = 14 , 31 , 40 , 15 (Unlocked after e21RM)\n// Cel2 Part1       = PPPPP\n// Cel2 Part2+3     = DRRIP\n\n// Cel2 to Cel4(Reality Unlock) Glyph Setups:\n\n// E=Effarig Glyph : 1= RMx, 2= Glyph, 3= Game Speed, 4=Achievement, 5= Buy 10, 6= All Dims, 7= AM^\n\n// Glyph Level Farm = EDRRR / ERRRR\n// RM Farm          = ETRRR | E=1367 / ETRRP | E=1357\n// Cel1             = ETTRR / ETRRP | E=3567 (+Discharge BH)\n// Cel3             = TTTPP (+Discharge BH)\n// Relic Shard Farm = ETRIP | E=3567 Royal Flush + 4+ Effects each\n// BH Charge        = ETTTT | E=3XXX\n// Cel4 Unlock      = DTTRR (+Discharge BH)"},{"name":"Ninja Cel1","content":"// Ninja Cel1 v3\n// Utility Script: Celestial 1 Reality (1st time only)\n\n// Spoilers at end: Yes\n\n// ADJUSTMENTS:\n// Disable auto eternity during TT farm areas is stuck\n// Once you complete Cel1 go back to the e9 to e60 progression script\n\n//\n\nauto eternity 6s\nauto infinity 1e30 x highest\nstudies nowait purchase 11-62,time,111,idle,151-171\neternity respec\n\nstudies purchase 11-62,time,111,idle,151-171\nwait total tt > 175\nauto eternity off\neternity respec\n\nif ec7 completions < 3 {\n\n  studies purchase 11-62,infinity,111,idle,151-171|1!\n  wait pending completions >= 5\n  eternity\n\n  studies purchase 11-62,time,111,idle,151-171|2!\n  wait pending completions >= 5\n  eternity\n\n  studies purchase 11-62,infinity,111,idle,151-171|3!\n  wait pending completions >= 5\n  eternity\n\n  if total tt < 252 {\n    studies purchase 11-62,time,111,idle,151-171\n    auto eternity 6s\n    auto infinity 1e40 x highest\n    wait total tt >= 252\n    auto eternity off\n    eternity respec\n  }\n\n  studies purchase 11-62,infinity,111,idle,151-171|5!\n  wait pending completions >= 5\n  eternity\n\n  studies purchase 11-62,time,111,idle,151-171|8!\n  wait pending completions >= 5\n  eternity\n\n  studies purchase 11-62,antimatter,111,idle,151-171|7!\n  wait pending completions >= 3\n  eternity\n}\n\nif total tt < 408 {\n  studies purchase 11-62,time,111,idle,151-171\n  auto eternity 6s\n  wait total tt >= 322\n  studies purchase 181\n  auto infinity off\n  wait total tt >= 408\n  auto eternity off\n  eternity respec\n}\nauto infinity off\n\nif ec9 completions < 5 {\n\n  studies purchase 11-62,time,111,idle,151-181|4!\n  wait pending completions >= 5\n  eternity\n\n  studies purchase 11-62,infinity,111,active,151-181|6!\n  wait pending completions >= 5\n  eternity\n\n  if total tt < 540 {\n    studies purchase 11-62,time,111,idle,151-181\n    auto eternity 6s\n    wait total tt >= 540\n    eternity respec\n    auto eternity off\n  }\n\n  studies purchase 11-62,time,111,idle,151-171|9!\n  auto infinity 1e50 x highest\n  wait pending completions >= 5\n  eternity\n  auto infinity off\n\n  studies purchase 11-62,antimatter,111,idle,151-181|7!\n  start ec7\n  wait pending completions >= 5\n  eternity\n}\n\nif total tt < 843 {\n  notify \"TT FARM MAY BE LONG, PAUSE AUTO ETERNITY IF NEEDED\"\n  studies purchase 11-62,time,111,idle,151-181\n  auto eternity 12s\n  wait total tt >= 843\n}\n\nauto eternity off\nstudies purchase 11-62,time,111,idle,151-181\neternity respec\n\nuntil ec10 completions >= 5 {\n  studies purchase 11,22,32,42,51,61,antimatter,111,idle,151,161,171,181\n  start ec10\n  wait pending completions >= 5\n  eternity\n}\n\nif total tt < 4520 {\n  studies nowait purchase TREE_IDL_T\n  auto eternity 6s\n  while total tt < 4520 {\n    studies nowait purchase TREE_IDL_T\n    studies respec\n  }\n\n  auto eternity off\n  studies nowait purchase TREE_IDL_T\n  eternity respec\n}\n\nuntil ec11 completions >= 5 {\n  studies purchase 11-62,antimatter,111,idle,151-193,211-213,222,225,231|11!\n  wait pending completions >= 5\n  eternity\n}\n\nif total tt < 7113 {\n  auto eternity 6s\n  while total tt <= 7113 {\n    studies nowait purchase TREE_IDL_T\n    studies respec\n  }\n\n  auto eternity off\n  studies nowait purchase TREE_IDL_T\n  eternity respec\n}\n\nstudies purchase 11,22,32,42,51,61,antimatter,111,idle,151,161,171,181,193,214,228,234\nunlock dilation\neternity respec\n\nuntil ec12 completions >= 5 {\n  studies purchase 11-111,active,151-191,193,211-214,222,224,225,227,232,234|12!\n  wait pending completions >= 5\n  eternity\n}\n\nstudies purchase TREE_DIL\nstart dilation\npause 1s\neternity respec\n\nstudies purchase TREE_MAIN\nauto infinity off\nauto eternity off\npause 2s\n\nnotify \"FINAL PUSHING LOOP, IF YOU GET STUCK YOU NEED BETTER GLYPHS\"\nwhile 1 > 0 {\n  if dt < 1e80 {\n    eternity respec\n    studies purchase TREE_DIL\n    start dilation\n    pause 700ms\n    eternity respec\n  }\n\n  if pending ep > ep {\n    eternity\n  }\n\n  studies purchase TREE_MAIN\n  pause 4s\n}\n\n\n\n\n\n\n\n\n// SPOILERS BELOW\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n// HOW TO:\n// I Recommend RRR + T to start, then experiment with P / I / T / R as your final Glyph during 843 TT farm\n// Glyph level ~400\n\n// Glyphs: TRRR + P/I/R/T\n// R = Replicanti Multi Power + Replicanti Speed + (DT speed is a bonus)\n// T = Time Dim power + Game Speed\n// P = Dim power + Dimboost + Buy 10\n// I = Infinity Dim power + Infinity power conversion"},{"name":"Ninja Cel4","content":"// Ninja Cel4 v3\n// Progression Script 4: Celestial 4 in total\n\n// Next Progression script: Cel5+\n// Utility Scripts to use: Gliffy\n// Spoilers at end of script: Yes\n\n// Thanks to BsonHK for challenge / constant idea\n\n// MANUAL PARTS FOR CHALLENGES:\n// Se7en Deadly Matters : Change Constant SE7EN to 1 if doing challenge\n// Matterception        : Change Constant MATTER to 1 if doing challenge\n// Young Boy            : Change Constant YOUNG to 1 if doing challenge\n// Revert constants to 0 if trying other challenges or not in Cel4 Reality\n\n// ADJUSTMENTS:\n// You can remove the older constants \"TREE_*\"\n\n//\n\nauto eternity 4s\nauto infinity 1e75 x highest\neternity respec\nstudies purchase 11-62,time,111,idle,151-181\nauto infinity off\nwait total tt > 885\nauto eternity off\neternity respec\n\nif total completions < 50 {\n  studies purchase 11-62,infinity,111,active,151-181|1!\n  wait pending completions >= 5\n  eternity\n  studies purchase 11-62,time,111,active,151-181|2!\n  wait pending completions >= 5\n  eternity\n  studies purchase 11-62,antimatter,111,active,151-181|3!\n  wait pending completions >= 5\n  eternity\n  studies purchase 11-62,time,111,idle,151-181|4!\n  wait pending completions >= 5\n  eternity\n  studies purchase 11-62,infinity,111,active,151-181|5!\n  wait pending completions >= 5\n  eternity\n  studies purchase 11-62,infinity,111,active,151-181|6!\n  wait pending completions >= 5\n  eternity\n  studies purchase 11-62,antimatter,111,active,151-181|7!\n  wait pending completions >= 5\n  eternity\n  studies purchase 11-62,time,111,idle,151-181|8!\n  wait pending completions >= 5\n  eternity\n  studies purchase 11-62,time,111,active,151-181|9!\n  wait pending completions >= 5\n  eternity\n  studies purchase 11-62,antimatter,111,active,151-181|10!\n  wait pending completions >= 5\n  eternity\n}\n\nauto eternity 3s\nstudies purchase 11-62,time,111,idle,151-181\n\nwhile total tt < 7142{\n  studies nowait purchase 11-62,time,111,idle,151-191,212,211,193,214,213,192,201,infinity,224,232,222,228,234,226\n  if total space theorems > 9 {\n    studies purchase 121,131\n  }\n  if total space theorems > 19 {\n    studies purchase 122,132\n  }\n}\n\nauto eternity off\neternity respec\n\nif YOUNG > 0 {\n\n  if total completions < 60 {\n    studies purchase 11-62,antimatter,111,active,151-193,211-213,222,223,225,231,233|11!\n    wait pending completions >= 5\n    eternity\n    studies purchase 11-62,time,111,passive,151-214,222,224,225,227,232,234,infinity|12!\n    wait pending completions >= 5\n    eternity\n  }\n\n  while 1 > 0{\n\n    studies purchase 11-62,time,111,idle,121,131,151-214,222,224,225,228,232,234,infinity\n    if total space theorems >= 20 {\n      studies purchase 122,132\n    }\n    studies nowait purchase 226,221,227,233,231,223,142,141\n    pause 4s\n    eternity respec\n\n    studies purchase 11-62,time,111,passive,121,131,151-214,222,224,225,227,232,234,infinity|12!\n    if total space theorems >= 20 {\n      studies purchase 123,133\n    }\n    studies nowait purchase 221,233,226,228,142,141\n    pause 4s\n    eternity\n  }\n}\n\nif tp <1 {\n  studies purchase 11-62,time,111,active,151-181,193,214,228,234\n  unlock dilation\n  eternity respec\n}\n\nif total completions < 60 {\n  studies purchase 11-62,antimatter,111,active,151-193,211-213,222,223,225,231,233|11!\n  wait pending completions >= 5\n  eternity\n  studies purchase 11-62,time,111,passive,151-214,222,224,225,227,232,234,infinity|12!\n  wait pending completions >= 5\n  eternity\n}\n\nstudies purchase 11-111,active,151-214,222,224,225,228,232,234\nif total space theorems >= 10 {\n  eternity respec\n  studies purchase 11-111,idle,121,131,151-214,222,224,225,228,232,234\n}\nif total space theorems >= 20 {\n  studies purchase 122,132\n}\nstudies nowait purchase 226,221,233,227,231,223,142,141\n\neternity\npause 2s\nstart dilation\npause 400ms\neternity\npause 2s\n\nif SE7EN > 0 {\n  eternity respec\n  studies purchase 11-111,active,151-214,222,224,225,228,232,234|7!\n\n  if total space theorems >= 10 {\n    eternity respec\n    studies purchase 11-111,idle,121,131,151-214,222,224,225,228,232,234|7!\n  }\n  if total space theorems >= 20 {\n    studies purchase 122,132\n  }\n\n  studies nowait purchase 226,233,223,142,141\n}\n\nif MATTER > 0 {\n  eternity respec\n  start dilation\n  studies purchase 11-111,idle,151-214,222,223,225,228,232,234|5!\n\n  if total space theorems >= 10 {\n    studies purchase 121,131\n  }\n  if total space theorems >= 20 {\n    studies purchase 122,132\n  }\n\n  studies nowait purchase 226,233,227,142,141\n}\n\nwhile 1 > 0 {\n  pause 4s\n}\n\n\n\n\n\n\n\n\n// SPOILERS BELOW\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n// Effarig Glyphs : 1= RMx, 2= Glyph, 3= Game Speed, 4=Achievement, 5= Buy 10, 6= All Dims, 7= AM^\n\n// Recommended V-Achievement Order + Glyphs:\n// Glyphs L5500+\n\n// Glyph Knight 4  | D R\n// Antistellar 2   | E DDD R  | E=357\n// Se7en D M 1     | E PPPP   | E=357\n// Matterception 3 | E DDD P  | E=357\n\n// RM farming to e67RM+ BH upgrades\n\n// Eternal Sun 1   | E T RRR  | E=357\n// Matterception 4 | E DDD P  | E=357\n// Se7en D M 5     | E PPPP   | E=357\n// Antistellar 3   | E DDD R  | E=357\n// Eternal Sun 2   | E T RRR  | E=357\n// Glyph Knight 5  | R\n// Young Boy 2     | E TTTT   | E=357\n\n// RM farming to e82RM+ BH upgrades (Buy Tesseract)\n\n// Eternal Sun 4   | E T RRR  | E=357\n// Se7en D M 6     | E PPPP   | E=3567\n// Antistellar 4   | E DDD R  | E=3567\n// Young Boy 4     | E TTTT   | E=3567 (May need Discharge for Time Shards)\n\n// Cel1 run for e21 Sac\n// RM farming for e85RM+ BH upgrades + Glyph farm for L6100+\n\n// Matterception 5 | E DDD P  | E=3567\n// Eternal Sun 5   | E T RRR  | E=3567\n// Young Boy 6     | E TTTT   | E=3567 (May need Discharge for Time Shards)\n\n// RM farming after 30 V-Achievements for e92RM+ BH upgrades\n// BH Charge = ETTTT | E=34XX\n// RM Farm   = ETRRR | E=1347\n// RM Farm   = ETRRP | E=1457 (Discharge)\n\n// Antistellar 5   | E DDD R  | E=347 / 34X7\n// Eternal Sun 6   | E T RRR  | E=347 / 34X7\n// Glyph Knight 6  |          | (Discharge)\n// Matterception 6 | E DDD P  | E=3567 (Discharge)\n// Antistellar 6   | E DDD R  | E=347 / 34X7 (Use TS233 + Discharge)"},{"name":"Ninja Cel5+","content":"//Ninja Cel5+ v3.2\n// Progression Script 5: Celestial 5 to the end of the game\n\n// Utility Scripts to use: PPFast\n// Spoilers at end of script: Yes\n\n//\n\nauto eternity off\nauto infinity 1e75 x highest\nstudies purchase 11-62,antimatter,111-181\nauto infinity off\n\nif total completions < 60 {\n  start ec10\n  eternity\n\n  if total tt < 7178 {\n    studies purchase 11-62,antimatter,111-181\n    studies purchase 192,193,213,225,233\n    wait total tt > 7178\n    eternity respec\n  }\n\n  if tp < 1 {\n    studies purchase 11-62,time,111-181,193,214,228,234\n    unlock dilation\n    studies purchase 11-234\n    start dilation\n    pause 100ms\n    eternity\n  }\n\n  if total completions < 60 {\n    studies purchase 11-234|1!\n    eternity\n    studies purchase 11-234|2!\n    eternity\n    studies purchase 11-234|3!\n    eternity\n    studies purchase 11-234|4!\n    eternity\n    studies purchase 11-234|5!\n    eternity\n    studies purchase 11-234|6!\n    eternity\n    studies purchase 11-234|7!\n    eternity\n    studies purchase 11-234|8!\n    eternity\n    studies purchase 11-234|9!\n    eternity\n    studies purchase 11-234|11!\n    eternity\n    studies purchase 11-234|12!\n    eternity\n  }\n}\n\nif tp < 1 {\n  studies purchase 11-62,antimatter,111-181\n  studies purchase 193,214,228,234\n  unlock dilation\n  studies nowait purchase 11-234\n  studies nowait purchase TRIAD\n  start dilation\n  pause 100ms\n  eternity\n}\n\npause 100ms\nstudies nowait purchase 11-234\nstudies nowait purchase TRIAD\npause 1s\n\nstart dilation\npause 400ms\neternity\n\nwhile 1 > 0{\n  pause 4s\n}\n\n\n\n\n\n\n\n\n\n// SPOILERS BELOW\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n// Effarig Glyphs : 1=RMx, 2=Glyph, 3=Game Speed, 4=Achievement, 5= Buy 10, 6= All Dims, 7= AM^\n\n// Glyph Setups Cel5 Start:\n// BH Charge     = ETTTT | E=34XX\n// Glyph Farm    = ERRRR | E=234X\n// RS Farm       = ETRIP | E=3457\n\n\n// RM Setups:\n// Cel5 Early v1 = ETRRR | E=1347\n// Cel5 Early v2 = ETRRP | E=1457 (Discharge)\n// Cel1 Lv8      = ERIPP | As Above\n// Cel1 Lv10     = EIIPP/EIPPP | As Above\n\n\n// Cel1 Setups:\n// Cel1 Lv1-9    = ETRRP | E=3457 / 4567 (Discharge)\n// Cel1 Lv10-15  = ERPPP | E=3457 / 4567 (Discharge)\n// Cel1 Lv16+    = EPPPP\n\n\n// Cel5 Reality Setups (Inside Cel5 Reality):\n// Cel1 Lv1-5    = ERRIP | E=3457 (Discharge)\n// Cel1 Lv6-7    = ERIPP | E=3457 (Discharge)\n// Cel1 Lv8-15   = EIIPP / ERIPP | E=3457 (Discharge)\n// Cel1 Lv16+    = EIIIP | E=3457 (Discharge)\n// Cel2          = ETRIP | E=3457 (Discharge)\n// Cel3          = TTRRR (Discharge)\n// Cel4          = RRIII / RRRII / RRRRI (Discharge)\n\n\n// Cel5 Charged Infinity Setups:\n// Cel5 = 11, 13, 23, 21, 22, 31, 32, 12, 33, 42, 41, 43\n// RM = 43, 41, 11, 13 -> Other\n// Other = 41, 11, 13, 23, 21, 22, 31, 32, 33, 42, 12, 43\n\n\n// HARD V at Cel4 Lv12 do 5 -> Lv18 do 5 -> Lv24 do 5:\n// Requiem for a Glyph = CET -> CCET -> CCCET -> CCCCR -> CCCCC\n// Post-destination    = ETRRP\n// Shutter Glyph       = ERRRR / YERRR\n\n\n\n// AFTER e1000RM setups:\n// BH Charge          = ETTTT -> EXXXX (Cel3 Lv25)\n// Glyph Farm         = ERRRR / YERRR / YEDRR\n// RS Farm            = ETRIP / YETIP\n\n\n// RM Setups:\n// e1000RM            = EIPPP\n// Reality Glyph      = YETTT / YETTP\n// Tesseract 7        = YETIP\n// e77+ Sacrifice     = YEIIP\n// Total Termination  = YEIII\n// Achievement 177    = EIIIP\n\n\n// Cel1 Setups:\n// Reality Glyph      = YETTT / YETTP\n// e72+ Sacrifice     = YEDDD\n// Achievement 177    = YEIIP\n\n\n// Cel6 Reality and DM + DE Buff:\n// Cel6 Reality       = YEDDD / YDDDD\n// 3e3 Singularities  = IIIII\n// 3e9 Singularities  = YDDII\n// 8e22 Singularities = YEDDI\n// 8e33 Singularities = EDDDD\n\n\n// IM Upgrades:\n// Consequences of Illusions  = YETRP\n// Transcience of Information = YETTT\n// Recollection of Intrusion  = YETTT\n// Fabrication of Ideals      = YETTT\n// Dimensional Symmetry       = YDDDD\n// Deterministic Radiation    = EIIIP 11,21,31,41,51,61,72,82\n// Existential Elimination    = YEDDI\n// Total Termination          = CCCCD\n// Planar Purification        = CYER\n// Absolute Annulment         = EIIIP\n// Omnipresent Obliteration   = D"},{"name":"Ninja Cel6","content":"//Ninja Cel5+ v3.2\n// Progression Script 5: Celestial 5 to the end of the game\n\n// Utility Scripts to use: PPFast\n// Spoilers at end of script: Yes\n\n//\n\nauto eternity off\nauto infinity 1e75 x highest\nstudies purchase 11-62,antimatter,111-181\nauto infinity off\n\nif total completions < 60 {\n  start ec10\n  eternity\n\n  if total tt < 7178 {\n    studies purchase 11-62,antimatter,111-181\n    studies purchase 192,193,213,225,233\n    wait total tt > 7178\n    eternity respec\n  }\n\n  if tp < 1 {\n    studies purchase 11-62,time,111-181,193,214,228,234\n    unlock dilation\n    studies purchase 11-234\n    start dilation\n    pause 100ms\n    eternity\n  }\n\n  if total completions < 60 {\n    studies purchase 11-234|1!\n    eternity\n    studies purchase 11-234|2!\n    eternity\n    studies purchase 11-234|3!\n    eternity\n    studies purchase 11-234|4!\n    eternity\n    studies purchase 11-234|5!\n    eternity\n    studies purchase 11-234|6!\n    eternity\n    studies purchase 11-234|7!\n    eternity\n    studies purchase 11-234|8!\n    eternity\n    studies purchase 11-234|9!\n    eternity\n    studies purchase 11-234|11!\n    eternity\n    studies purchase 11-234|12!\n    eternity\n  }\n}\n\nif tp < 1 {\n  studies purchase 11-62,antimatter,111-181\n  studies purchase 193,214,228,234\n  unlock dilation\n  studies nowait purchase 11-234\n  studies nowait purchase TRIAD\n  start dilation\n  pause 100ms\n  eternity\n}\n\npause 100ms\nstudies nowait purchase 11-234\nstudies nowait purchase TRIAD\npause 1s\n\n//start dilation\n//pause 400ms\n//eternity\n\nwhile 1 > 0{\n  pause 4s\n}\n\n\n\n\n\n\n\n\n\n// SPOILERS BELOW\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n// Effarig Glyphs : 1=RMx, 2=Glyph, 3=Game Speed, 4=Achievement, 5= Buy 10, 6= All Dims, 7= AM^\n\n// Glyph Setups Cel5 Start:\n// BH Charge     = ETTTT | E=34XX\n// Glyph Farm    = ERRRR | E=234X\n// RS Farm       = ETRIP | E=3457\n\n\n// RM Setups:\n// Cel5 Early v1 = ETRRR | E=1347\n// Cel5 Early v2 = ETRRP | E=1457 (Discharge)\n// Cel1 Lv8      = ERIPP | As Above\n// Cel1 Lv10     = EIIPP/EIPPP | As Above\n\n\n// Cel1 Setups:\n// Cel1 Lv1-9    = ETRRP | E=3457 / 4567 (Discharge)\n// Cel1 Lv10-15  = ERPPP | E=3457 / 4567 (Discharge)\n// Cel1 Lv16+    = EPPPP\n\n\n// Cel5 Reality Setups (Inside Cel5 Reality):\n// Cel1 Lv1-5    = ERRIP | E=3457 (Discharge)\n// Cel1 Lv6-7    = ERIPP | E=3457 (Discharge)\n// Cel1 Lv8-15   = EIIPP / ERIPP | E=3457 (Discharge)\n// Cel1 Lv16+    = EIIIP | E=3457 (Discharge)\n// Cel2          = ETRIP | E=3457 (Discharge)\n// Cel3          = TTRRR (Discharge)\n// Cel4          = RRIII / RRRII / RRRRI (Discharge)\n\n\n// Cel5 Charged Infinity Setups:\n// Cel5 = 11, 13, 23, 21, 22, 31, 32, 12, 33, 42, 41, 43\n// RM = 43, 41, 11, 13 -> Other\n// Other = 41, 11, 13, 23, 21, 22, 31, 32, 33, 42, 12, 43\n\n\n// HARD V at Cel4 Lv12 do 5 -> Lv18 do 5 -> Lv24 do 5:\n// Requiem for a Glyph = CET -> CCET -> CCCET -> CCCCR -> CCCCC\n// Post-destination    = ETRRP\n// Shutter Glyph       = ERRRR / YERRR\n\n\n\n// AFTER e1000RM setups:\n// BH Charge          = ETTTT -> EXXXX (Cel3 Lv25)\n// Glyph Farm         = ERRRR / YERRR / YEDRR\n// RS Farm            = ETRIP / YETIP\n\n\n// RM Setups:\n// e1000RM            = EIPPP\n// Reality Glyph      = YETTT / YETTP\n// Tesseract 7        = YETIP\n// e77+ Sacrifice     = YEIIP\n// Total Termination  = YEIII\n// Achievement 177    = EIIIP\n\n\n// Cel1 Setups:\n// Reality Glyph      = YETTT / YETTP\n// e72+ Sacrifice     = YEDDD\n// Achievement 177    = YEIIP\n\n\n// Cel6 Reality and DM + DE Buff:\n// Cel6 Reality       = YEDDD / YDDDD\n// 3e3 Singularities  = IIIII\n// 3e9 Singularities  = YDDII\n// 8e22 Singularities = YEDDI\n// 8e33 Singularities = EDDDD\n\n\n// IM Upgrades:\n// Consequences of Illusions  = YETRP\n// Transcience of Information = YETTT\n// Recollection of Intrusion  = YETTT\n// Fabrication of Ideals      = YETTT\n// Dimensional Symmetry       = YDDDD\n// Deterministic Radiation    = EIIIP 11,21,31,41,51,61,72,82\n// Existential Elimination    = YEDDI\n// Total Termination          = CCCCD\n// Planar Purification        = CYER\n// Absolute Annulment         = EIIIP\n// Omnipresent Obliteration   = D"},{"name":"Ninja RealFast","content":"// Ninja RealFast v3\n// Utility Script: Achievement R154 \"I am speed\" and Replicative Rapidity RU at e10RM+\n\n// Thanks to whoever made the EC12 script on the Fandom\n\n// RECOMMENDATIONS:\n// Required Glyphs: PPPPP\n// Recommended Glyph Stats: AD^ + ADx19000+ (Try to get some with Dimboost and Buy10 if you can)\n\n// HOW TO:\n// Equip glyphs, pause BH, restart Reality\n\n// ADJUSTMENTS:\n// If you get stuck before TS181 then you need to infinity or eternity manually until it is bought, if this happens it is best to go farm better glyphs and retry this later\n// Faster Automator and Better Glyphs speed this up a lot\n\n//\n\n// Initial eternity\nstudies nowait purchase 11-62,time,111,active,151-181\nauto eternity off\nauto infinity off\ninfinity\neternity\n\n\n// Buy 181 and do EC10\nstudies nowait purchase 11-62,time,111,active,151-181\nwait pending IP > 1e5500\ninfinity\nstudies purchase 11-62,time,111,active,151-181|10!\neternity\n\n// Buy min tree for EC12\nstudies purchase 11-62,time,111,active,151-181,193,214,228,234|12!\nstudies purchase 191,212,224,232,211,222\npause 2s\neternity\nstudies purchase 11-62,time,111,active,151-191,193,211-214,222,224,228,232,234|12!\nstudies purchase 192,201,infinity\npause 2s\neternity\n\n// Min tree purchase EC12, unlock dilation and buy all TS\nstudies purchase 11-62,time,111,active,151-181,193,214,228,234|12!\nunlock dilation\nstudies purchase 11-62,time,111,active,151-181,193,214,228,234,191,212,224,232,211,222,213,226,192,201,infinity,antimatter\npause 3s\n\n// Start Dilation, eternities out of EC12\nstart dilation\nstudies purchase 11-62,time,infinity,antimatter,111,active,151-214,222,224,225,228,232,234\neternity\n\n// Start EC12\nstudies purchase 11-62,time,infinity,antimatter,111,active,151-214,222,224,225,228,232,234|12!\npause 3s\n\n// Final loops of EC12\nuntil pending ep > 1e4000 {\n  eternity\n  studies purchase 11-62,time,infinity,antimatter,111,active,151-214,222,224,225,228,232,234|12!\n  pause 3s\n}\neternity nowait\nreality"}]};
 
+  // 各 TT 節點的研究樹（攻略 6.3 節）：67~99 TT 走 ID 路，點得出 TS171（100 TT）才換 TD 路
   const EARLY_ETERNITY_TREES = [
-    { minTT: 100, tree: "11,21,22,31,32,33,42,51,61,73,83,93,103,111,121,131,141,151,161,162,171|0" },
-    { minTT: 67,  tree: "11,22,32,42,51,61,73,83,93,103,111,121,131,141,151,161,171|0" },
-    { minTT: 54,  tree: "11,22,32,42,51,61,72,82,92,102,111,121,131|0" },
-    { minTT: 40,  tree: "11,22,32,42,51,61,71,81,91,101,111,122|0" },
-    { minTT: 22,  tree: "11,22,32,42,51,61,72,82,92,102|0" },
-    { minTT: 17,  tree: "11,22,32,42,51,61,71|0" },
+    { minTT: 120, tree: "11,21,22,31,32,33,42,51,61,73,83,93,103,111,121,131,141,151,161,162,171|0" },
+    { minTT: 107, tree: "11,22,32,42,51,61,73,83,93,103,111,121,131,141,151,161,162,171|0" },
+    { minTT: 100, tree: "11,22,32,42,51,61,73,83,93,103,111,121,131,141,151,161,171|0" },
+    { minTT: 67,  tree: "11,22,32,42,51,61,72,82,92,102,111,121,131,141,151,161,162|0" },
+    { minTT: 59,  tree: "11,22,32,42,51,61,71,81,91,101,111,121,131,141|0" },
+    { minTT: 54,  tree: "11,22,32,42,51,61,71,81,91,101,111,122|0" },
+    { minTT: 52,  tree: "11,22,32,42,51,61,72,82,92,102,111|0" },
+    { minTT: 45,  tree: "11,22,32,42,51,61,71,81,91,101,111,21,33|0" },
+    { minTT: 40,  tree: "11,22,32,42,51,61,72,82,92,102|0" },
+    { minTT: 17,  tree: "11,22,32,42,51,61,71,81,91,101,21,33|0" },
     { minTT: 11,  tree: "11,22,32,42,51,61|0" },
     { minTT: 9,   tree: "11,22,32,42|0" },
     { minTT: 0,   tree: "11,21,22,33|0" }
@@ -35,6 +40,7 @@
 
   const ETERNITY_FARM_TREE = "11,21,22,31,32,41,42,51,61,72,82,92,102,111,121,131,141,151,161,162,171|0";
   const DILATION_TREE = "11,21,22,31,32,33,41,42,51,61,73,83,93,103,111,121,131,141,151,161,162,171,181,191,193,201,72,82,92,102,211,212,213,214,222,223,225,228,232,233|0";
+  const R125_TREE = "11,21,22,31,32,41,42,51,61,73,83,93,103,111,123,133,143,151,161,162,171,181|0";
   const TD_PUSH_BASE = "11,21,22,31,32,33,41,42,51,61,62,73,83,93,103,111,121,131,141,151,161,162,171,181,191,193,201,72,82,92,102,211,212,213,214,222,224,226,228,232,234|0";
 
   const STATE = {
@@ -77,6 +83,14 @@
     seenSecretAchs: new Set(),
     lastGoalKey: "",
     bestGalaxies: 0,
+    lastRunGalaxies: 0,
+    icWatch: { id: 0, checkedAt: 0, bestAM: 0 },
+    icRetryIP: {},
+    icSingleTier: 8,
+    earlyPushIP: new Decimal(1),
+    earlyPushAt: 0,
+    unlockPushRetryIP: new Decimal(0),
+    icFreeze: { am: 0, at: 0 },
     lastEternitySig: "",
     lastC2BuyAt: 0,
     s3PeakIPmin: new Decimal(0),
@@ -290,7 +304,7 @@
   }
 
   // ========== PHASE 2: First Infinity -> Break Infinity ==========
-  function runFirstInfinityToBreak() {
+  function buyInfinityUpgradesInOrder() {
     // Strictly follow guide Ch. 2.1 - 2.2 order:
     // 11 -> 12 -> 21 -> 22 -> 31 -> 32 -> 41 -> 42 -> 13 -> 23 -> 33 -> 14 -> 24 -> 43 -> 34 -> 44
     const iuOrder = [
@@ -321,6 +335,10 @@
         break;
       }
     }
+  }
+
+  function runFirstInfinityToBreak() {
+    buyInfinityUpgradesInOrder();
     if (InfinityUpgrade.ipMult.purchaseCount < 4 && InfinityUpgrade.ipMult.canBeBought) {
       InfinityUpgrade.ipMult.purchase(1);
     }
@@ -914,7 +932,108 @@
     }
   }
 
+  // ========== 重置時機：以「每秒成長幾個數量級」找最佳重置點 ==========
+  // 收益 L = log10(1 + 獲得量/持有量)，平均成長率 = L / (本輪秒數 + 重新起步秒數)。
+  // 平均成長率過了峰值、又多觀察一段時間仍沒有新高，就代表再等下去不划算。
+  const newRateTracker = () => ({ peak: 0, peakAt: 0, lastT: 0, sampleT: 0, sampleGain: new Decimal(0), stalled: false });
+  const RATE_TRACKERS = { crunch: newRateTracker(), eternity: newRateTracker() };
+
+  function isPastBestRate(name, gained, current, seconds, overhead) {
+    const tr = RATE_TRACKERS[name];
+    if (seconds < tr.lastT) Object.assign(tr, newRateTracker());
+    tr.lastT = seconds;
+    // 每隔一段時間取樣一次：獲得量漲不到 5% 就視為這一輪已經停滯
+    if (seconds >= tr.sampleT * 1.25 + 3) {
+      tr.stalled = tr.sampleT > 0 && new Decimal(gained).lt(tr.sampleGain.times(1.05));
+      tr.sampleT = seconds;
+      tr.sampleGain = new Decimal(gained);
+    }
+    const growth = new Decimal(gained).dividedBy(new Decimal(current).clampMin(1)).plus(1).log10();
+    if (growth <= 0) return false;
+    const rate = growth / (seconds + overhead);
+    if (rate > tr.peak) { tr.peak = rate; tr.peakAt = seconds; }
+    // 剛起步時的小峰值不算數：預設至少要翻倍，等越久門檻越低（約 10 分鐘後降到 9%）；已停滯就不用再等
+    const minGrowth = tr.stalled && seconds > 15 ? 0 : 0.3 * Math.exp(-seconds / 300);
+    return growth >= minGrowth && seconds >= tr.peakAt * 1.1 + 0.5;
+  }
+
+  // 第 2 次永恆起，開局就已打破無限但沒有任何無限升級；階段 3 的「關閉維度提升」會讓第一次大坍縮永遠湊不到
+  function rebuildInfinityAfterEternity() {
+    buyInfinityUpgradesInOrder();
+    if (InfinityUpgrade.skipResetGalaxy.isBought) {
+      InfinityUpgrade.ipMult.buyMax();
+      const upgrades = Object.values(BreakInfinityUpgrade).filter(u => u && !u.isBought && !u.isCapped);
+      upgrades.sort((a, b) => Decimal.cmp(a.cost, b.cost));
+      for (const u of upgrades) if (u.canBeBought) u.purchase();
+    }
+    while (!InfinityDimension(8).isUnlocked && InfinityDimensions.next().canUnlock) {
+      InfinityDimensions.unlockNext();
+    }
+    InfinityDimensions.buyMax();
+    upgradeCheapAutobuyers(0.1);
+
+    configureAllAutobuyersActive(true, AUTOBUYER_MODE.BUY_10);
+    if (Autobuyer.bigCrunch.isUnlocked) Autobuyer.bigCrunch.isActive = false;
+    if (Autobuyer.galaxy.isUnlocked) {
+      Autobuyer.galaxy.isActive = true;
+      Autobuyer.galaxy.limitGalaxies = false;
+    }
+    if (Autobuyer.dimboost.isUnlocked) {
+      Autobuyer.dimboost.isActive = true;
+      Autobuyer.dimboost.limitDimBoosts = false;
+      Autobuyer.dimboost.limitUntilGalaxies = false;
+    }
+    setPhase("階段 6：永恆後重建無限", `IP ${safeFormat(Currency.infinityPoints.value)} → 買齊無限與打破無限升級`);
+
+    if (Galaxy.canBeBought && Galaxy.requirement.isSatisfied) requestGalaxyReset(true);
+    if (DimBoost.canBeBought && DimBoost.requirement.isSatisfied) requestDimensionBoost(true);
+    if (Sacrifice.canSacrifice && Sacrifice.nextBoost.gte(2)) sacrificeReset();
+    maxAll();
+    if (Player.canCrunch) {
+      const t = Time.thisInfinityRealTime.totalSeconds;
+      if (isPastBestRate("crunch", gainedInfinityPoints(), Currency.infinityPoints.value, t, 1)) bigCrunchResetRequest(true);
+    }
+  }
+
   // ========== PHASE 4: Infinity Challenges (IC1 ~ IC8 -> 1e140 IP) ==========
+  // 由 8 到 1 買維度，但每組 10 個都留一個不買；每次呼叫再輪流單買一個維度
+  function buyDimensionsKeepingSingles() {
+    const nextSetCost = d => d.costScale.calculateCost(Math.floor(d.bought / 10) + d.costBumps + 1);
+    let climbed = false;
+    for (let t = 8; t >= 1; t--) {
+      const d = AntimatterDimension(t);
+      // 下一組也買得起才把這一組買滿
+      for (let k = 0; k < 50 && d.isAvailableForPurchase && nextSetCost(d).lte(Currency.antimatter.value.dividedBy(20)); k++) {
+        if (!buyManyDimension(t)) break;
+        climbed = true;
+      }
+    }
+    for (let k = 0; k < 8; k++) {
+      const tier = STATE.icSingleTier;
+      STATE.icSingleTier = tier > 1 ? tier - 1 : 8;
+      const d = AntimatterDimension(tier);
+      if (d.isAvailableForPurchase && d.boughtBefore10 < 9 && buyOneDimension(tier)) return;
+    }
+    if (climbed) return;
+    // 單買的額度全部用完：把買得起的一組補滿，開出新的額度
+    for (let t = 8; t >= 1; t--) {
+      if (AntimatterDimension(t).isAvailableForPurchase && buyManyDimension(t)) return;
+    }
+  }
+
+  // 反物質連續 10 秒沒有成長：用遊戲的「失去一個維度提升並重置」按鈕重新起跑（無限維度會保留累積）
+  function quickResetIfFrozen() {
+    const now = Date.now();
+    const am = Currency.antimatter.value.clampMin(1).log10();
+    const watch = STATE.icFreeze;
+    if (am > watch.am + 1e-6 || am < watch.am - 1) {
+      STATE.icFreeze = { am, at: now };
+    } else if (now - watch.at > 10000 && !Player.canCrunch) {
+      STATE.icFreeze = { am: 0, at: now };
+      softReset(-1, true, true);
+    }
+  }
+
   function handleActiveIC() {
     const ic = InfinityChallenge.current;
     if (!ic) return false;
@@ -925,20 +1044,18 @@
       return true;
     }
 
-    if (ic.id === 4) {
-      // IC4: disable AD1-7 autobuyers, keep AD8 + tickspeed, buy 8 -> 1 in sets of 10 only
-      for (let i = 0; i < 7; i++) Autobuyer.antimatterDimension.zeroIndexed[i].isActive = false;
-      Autobuyer.antimatterDimension.zeroIndexed[7].isActive = true;
+    if (ic.id === 4 || ic.id === 8) {
+      // IC4：只有最後買的維度產量正常，所以要 8→1 輪流「單買一個」把產量一路往下傳。
+      // IC8：產量每毫秒衰減、買東西才會回滿，所以每個 tick 都要留得出東西買。
+      // 兩者都不能把每組 10 個一次買完，否則買不動時反物質就停住。
+      for (let i = 0; i < 8; i++) Autobuyer.antimatterDimension.zeroIndexed[i].isActive = false;
       Autobuyer.tickspeed.isActive = true;
       if (Galaxy.canBeBought && Galaxy.requirement.isSatisfied) requestGalaxyReset(true);
       if (DimBoost.canBeBought && DimBoost.requirement.isSatisfied) requestDimensionBoost(true);
-      if (AntimatterDimension(1).bought === 0 && Currency.antimatter.lt(100) && AntimatterDimension(1).isAffordable) {
-        buyOneDimension(1);
-      }
-      for (let t = 8; t >= 1; t--) {
-        buyManyDimension(t);
-      }
+      if (ic.id === 8 && Sacrifice.canSacrifice && Sacrifice.nextBoost.gte(2)) sacrificeReset();
       buyMaxTickSpeed();
+      buyDimensionsKeepingSingles();
+      quickResetIfFrozen();
       return true;
     }
 
@@ -967,7 +1084,60 @@
     return true;
   }
 
+  // IC 卡住判斷：每 2 分鐘看一次反物質進度，照目前速度 10 分鐘內到不了目標就先退出
+  function isICStalled(ic) {
+    const now = Date.now();
+    const am = Currency.antimatter.value.clampMin(1).log10();
+    const watch = STATE.icWatch;
+    if (watch.id !== ic.id) {
+      STATE.icWatch = { id: ic.id, checkedAt: now, bestAM: am };
+      return false;
+    }
+    if (now - watch.checkedAt < 120000) return false;
+    const best = Math.max(watch.bestAM, player.records.thisInfinity.maxAM.clampMin(1).log10());
+    const remaining = ic.goal.log10() - best;
+    const stalled = remaining > (best - watch.bestAM) * 5;
+    STATE.icWatch = { id: ic.id, checkedAt: now, bestAM: best };
+    return stalled;
+  }
+
+  function buyInfinityStageStuff() {
+    upgradeCheapAutobuyers(0.05);
+    while (!InfinityDimension(8).isUnlocked && InfinityDimensions.next().canUnlock) {
+      InfinityDimensions.unlockNext();
+    }
+    InfinityDimensions.buyMax();
+    InfinityUpgrade.ipMult.buyMax();
+    for (const ru of [BreakInfinityUpgrade.autobuyerSpeed, BreakInfinityUpgrade.tickspeedCostMult, BreakInfinityUpgrade.dimCostMult, BreakInfinityUpgrade.ipGen]) {
+      if (ru.canBeBought && Currency.infinityPoints.value.times(0.2).gte(ru.cost)) ru.purchase();
+    }
+  }
+
+  // 快要解鎖下一個無限維度或 IC 時先別坍縮：最多等 10 分鐘，差不到 5% 時等到 30 分鐘；等不到就等 IP 再漲 10 倍才重試
+  function isHoldingForUnlock(seconds) {
+    const targets = [];
+    if (!InfinityDimension(8).isUnlocked) targets.push(InfinityDimensions.next().amRequirement.log10());
+    const nextIC = InfinityChallenges.nextIC;
+    if (nextIC) targets.push(nextIC.unlockAM.log10());
+    if (!targets.length) return false;
+    const target = Math.min(...targets);
+    const cur = player.records.thisInfinity.maxAM.clampMin(1).log10();
+    if (cur >= target || cur < target * 0.92) return false;
+    if (Currency.infinityPoints.lt(STATE.unlockPushRetryIP)) return false;
+    if (seconds < (cur >= target * 0.95 ? 1800 : 600)) return true;
+    STATE.unlockPushRetryIP = Currency.infinityPoints.value.times(10);
+    return false;
+  }
+
   function runInfinityChallenges() {
+    // 先檢查複製子：IP 剛到 1e140 時不能先被 ID／IP 翻倍花掉
+    if (Currency.infinityPoints.gte(1e140)) {
+      Replicanti.unlock();
+      return;
+    }
+    // 挑戰中也要買：進挑戰時才入帳的 IP 可以立刻變成 ID 與升級
+    buyInfinityStageStuff();
+
     if (NormalChallenge.isRunning) {
       if (tryRegrindNCTimes()) return;
       handleActiveNormalChallenge(false);
@@ -976,40 +1146,35 @@
     if (tryRegrindNCTimes()) return;
 
     if (InfinityChallenge.isRunning) {
+      const ic = InfinityChallenge.current;
+      if (!Player.canCrunch && isICStalled(ic)) {
+        // 目前實力還過不了：先回去推 IP，成長 1000 倍後再挑戰
+        STATE.icRetryIP[ic.id] = Currency.infinityPoints.value.times(1e3);
+        STATE.icWatch = { id: 0, checkedAt: 0, bestAM: 0 };
+        logMsg(`⏭ IC${ic.id} 推不動，先退出，IP 達 ${safeFormat(STATE.icRetryIP[ic.id])} 再挑戰`);
+        ic.exit();
+        return;
+      }
       handleActiveIC();
       return;
     }
+    STATE.icWatch.id = 0;
 
     // Start next unlocked & incomplete IC
     for (let id = 1; id <= 8; id++) {
       const ic = InfinityChallenge(id);
-      if (ic.isUnlocked && !ic.isCompleted) {
+      if (ic.isUnlocked && !ic.isCompleted && Currency.infinityPoints.gte(STATE.icRetryIP[id] || 0)) {
         ic.start();
         return;
       }
     }
 
     configureAllAutobuyersActive(true, AUTOBUYER_MODE.BUY_10);
-    upgradeCheapAutobuyers(0.05);
-
-    while (!InfinityDimension(8).isUnlocked && InfinityDimensions.next().canUnlock) {
-      InfinityDimensions.unlockNext();
-    }
-    InfinityDimensions.buyMax();
-    InfinityUpgrade.ipMult.buyMax();
-
-    for (const ru of [BreakInfinityUpgrade.autobuyerSpeed, BreakInfinityUpgrade.tickspeedCostMult, BreakInfinityUpgrade.dimCostMult, BreakInfinityUpgrade.ipGen]) {
-      if (ru.canBeBought && Currency.infinityPoints.value.times(0.2).gte(ru.cost)) ru.purchase();
-    }
-
-    if (Currency.infinityPoints.gte(1e140)) {
-      Replicanti.unlock();
-      return;
-    }
 
     // Stage 4 autobuyer limits per guide Ch. 3.2/4:
     // Auto Crunch OFF (long run), Auto Galaxy unlimited ON, Auto DimBoost 0 / (maxGalaxies - 5) ON
-    const galGateS4 = Math.max(8, STATE.bestGalaxies - 5);
+    // 門檻不能高於近期一輪實際達到的星系數，否則會等不到維度提升
+    const galGateS4 = Math.max(8, Math.min(STATE.bestGalaxies - 5, STATE.lastRunGalaxies - 2));
     if (STATE.activeAchTask === "") {
       if (Autobuyer.bigCrunch.isUnlocked) Autobuyer.bigCrunch.isActive = false;
       if (Autobuyer.galaxy.isUnlocked) {
@@ -1033,16 +1198,30 @@
     if (Sacrifice.canSacrifice && Sacrifice.nextBoost.gte(2)) sacrificeReset();
     maxAll();
 
-    // Crunch when gain >= 100x current IP (or enough to unlock Replicanti)
+    // 過了平均成長率峰值就大坍縮（或已足夠解鎖複製子）
     if (Player.canCrunch) {
       const gained = gainedInfinityPoints();
-      if (gained.gte(1e140) || gained.gte(Currency.infinityPoints.value.times(100))) {
+      const t = Time.thisInfinityRealTime.totalSeconds;
+      const pastBest = isPastBestRate("crunch", gained, Currency.infinityPoints.value, t, 3);
+      if (gained.gte(1e140) || (pastBest && !isHoldingForUnlock(t))) {
+        STATE.lastRunGalaxies = player.galaxies;
         bigCrunchResetRequest(true);
       }
     }
   }
 
   // ========== PHASE 5: Replicanti -> First Eternity ==========
+  // r88（單次維度犧牲 ≥1.8e308 倍）：平常 2 倍就犧牲，永遠碰不到；1e175 IP 後挑一輪整輪不犧牲來拿
+  function isSavingSacrificeForR88() {
+    if (Achievement(88).isUnlocked || Currency.infinityPoints.exponent < 175) return false;
+    if (NormalChallenge.isRunning || InfinityChallenge.isRunning || EternityChallenge.isRunning) return false;
+    const now = Date.now();
+    if (now < (STATE.achCooldownUntil.r88 || 0)) return false;
+    if (Time.thisInfinityRealTime.totalSeconds < 1200) return true;
+    STATE.achCooldownUntil.r88 = now + 3 * 3600 * 1000;
+    return false;
+  }
+
   function runReplicantiToEternity() {
     if (Player.canEternity) {
       eternity(false, true);
@@ -1069,14 +1248,18 @@
 
     if (Galaxy.canBeBought && Galaxy.requirement.isSatisfied) requestGalaxyReset(true);
     if (DimBoost.canBeBought && DimBoost.requirement.isSatisfied) requestDimensionBoost(true);
-    if (Sacrifice.canSacrifice && Sacrifice.nextBoost.gte(2)) sacrificeReset();
+    const savingSacrifice = isSavingSacrificeForR88();
+    if (Autobuyer.sacrifice.isUnlocked) Autobuyer.sacrifice.isActive = !savingSacrifice;
+    if (!savingSacrifice && Sacrifice.canSacrifice && Sacrifice.nextBoost.gte(2)) sacrificeReset();
     maxAll();
 
     if (Player.canCrunch) {
       const ipExp = Currency.infinityPoints.exponent;
       const gained = gainedInfinityPoints();
       const needRG = ipExp >= 233 ? Math.min(3, Replicanti.galaxies.max) : (ipExp >= 200 ? 1 : 0);
-      if (Replicanti.galaxies.bought >= needRG && gained.gte(Currency.infinityPoints.value.times(1e4))) {
+      const t = Time.thisInfinityRealTime.totalSeconds;
+      const pastBest = isPastBestRate("crunch", gained, Currency.infinityPoints.value, t, 3);
+      if (Replicanti.galaxies.bought >= needRG && pastBest && !savingSacrifice) {
         bigCrunchResetRequest(true);
       }
     }
@@ -1100,7 +1283,8 @@
       .join(",");
   }
 
-  function ensureStudyTree(treeStr, forceRespecEternity = false) {
+  // deferRespec：要換路線時不強制重來，等下一次永恆再重置研究樹，避免丟掉進行中的 EP
+  function ensureStudyTree(treeStr, forceRespecEternity = false, deferRespec = false) {
     const imported = new TimeStudyTree(treeStr);
     // Try direct purchase first (in case we just need to add studies)
     TimeStudyTree.commitToGameState(imported.purchasedStudies, true, false);
@@ -1110,6 +1294,7 @@
     const hasWrongStudy = player.timestudy.studies.some(id => !targetIds.has(id));
     if (hasWrongStudy || forceRespecEternity) {
       player.respec = true;
+      if (deferRespec && !forceRespecEternity && Time.thisEternityRealTime.totalSeconds > 5) return;
       if (Player.canEternity) {
         eternity(false, true);
       } else {
@@ -1149,9 +1334,7 @@
     if (Autobuyer.timeTheorem.isUnlocked) Autobuyer.timeTheorem.isActive = true;
   }
 
-  function buyEternityStuff() {
-    maxAllTimeDimensions();
-    TimeTheorems.buyMax(true);
+  function buyEternityUpgrades() {
     EternityUpgrade.epMult.buyMax(true);
     for (const eu of [
       EternityUpgrade.idMultEP,
@@ -1163,6 +1346,12 @@
     ]) {
       if (eu.canBeBought) eu.purchase();
     }
+  }
+
+  function buyEternityStuff() {
+    maxAllTimeDimensions();
+    TimeTheorems.buyMax(true);
+    buyEternityUpgrades();
     if (Replicanti.areUnlocked) {
       ReplicantiUpgrade.chance.purchase();
       ReplicantiUpgrade.interval.purchase();
@@ -1192,12 +1381,7 @@
       }
       const gained = gainedInfinityPoints();
       const t = Time.thisInfinityRealTime.totalSeconds;
-      if (TimeStudy(121).isBought) {
-        const rgWait = (TimeStudy(33).isBought ? Replicanti.galaxies.max / 2 : Replicanti.galaxies.max) + 5;
-        if (gained.gte(Currency.infinityPoints.value.times(1e10)) || t > Math.min(rgWait, 20)) {
-          bigCrunchResetRequest(true);
-        }
-      } else if (gained.gte(Currency.infinityPoints.value.times(1e10))) {
+      if (isPastBestRate("crunch", gained, Currency.infinityPoints.value, t, 1)) {
         bigCrunchResetRequest(true);
       }
     }
@@ -1270,20 +1454,48 @@
       return;
     }
 
-    const picked = EARLY_ETERNITY_TREES.find(x => tt >= x.minTT) || EARLY_ETERNITY_TREES[EARLY_ETERNITY_TREES.length - 1];
-    ensureStudyTree(picked.tree);
+    ensureEarlyEternityTree();
 
     setPhase("階段 6：早期永恆", `TT ${tt} / 130 | EP ${safeFormat(Currency.eternityPoints.value)}`);
     doSmartCrunchAndPush();
+    eternityAtBestRate();
+  }
 
-    if (Player.canEternity) {
-      const gainedEP = gainedEternityPoints();
-      const epVal = Currency.eternityPoints.value;
-      if (epVal.lt(10) || gainedEP.gte(epVal.times(2)) || Time.thisEternityRealTime.totalSeconds > 15) {
-        if (TimeStudy(181).isBought && Player.canCrunch) bigCrunchResetRequest(true);
-        eternity(false, true);
-      }
+  function ensureEarlyEternityTree() {
+    const tt = totalTT();
+    const picked = EARLY_ETERNITY_TREES.find(x => tt >= x.minTT) || EARLY_ETERNITY_TREES[EARLY_ETERNITY_TREES.length - 1];
+    ensureStudyTree(picked.tree, false, true);
+  }
+
+  // 17 TT 以前每一輪都要從頭重建無限，所以比照試算表：一輪推久一點，
+  // 直到 EP 夠買下一批 TT（11 TT 開 TS42、14 TT 開 TS51、17 TT 開 TS61）才永恆；IP 45 分鐘漲不到 10 倍就不再等
+  function isHoldingEarlyEternity(gained) {
+    const tt = totalTT();
+    if (tt >= 17 || Currency.eternities.gte(100)) return false;
+    const targetEP = tt < 11 ? 3 : (tt < 14 ? 4 : 8);
+    if (gained.gte(targetEP)) return false;
+    const ip = player.records.thisEternity.maxIP;
+    const now = Date.now();
+    if (ip.lt(STATE.earlyPushIP) || ip.gte(STATE.earlyPushIP.times(10))) {
+      STATE.earlyPushIP = ip;
+      STATE.earlyPushAt = now;
     }
+    return now - STATE.earlyPushAt < 45 * 60000;
+  }
+
+  // 依 EP 平均成長率決定何時永恆；EP 會花掉，所以用本次現實持有過的最高 EP 當基準
+  function eternityAtBestRate() {
+    if (!Player.canEternity) return false;
+    const t = Time.thisEternityRealTime.totalSeconds;
+    const gained = gainedEternityPoints();
+    if (isHoldingEarlyEternity(gained)) return false;
+    const base = Decimal.max(Currency.eternityPoints.value, player.records.thisReality.maxEP);
+    // 100 次永恆前，一輪很短時先衝永恆次數拿里程碑
+    const rushMilestones = Currency.eternities.lt(100) && t < 60;
+    if (!rushMilestones && !isPastBestRate("eternity", gained, base, t, 5)) return false;
+    if (TimeStudy(181).isBought && Player.canCrunch) bigCrunchResetRequest(true);
+    eternity(false, true);
+    return true;
   }
 
   // ========== PHASE 7-8: 60 Eternity Challenges (130 -> 12,900 TT) ==========
@@ -1554,6 +1766,25 @@
     return false;
   }
 
+  // 每個成就最多連續嘗試的秒數；時間到還沒拿到就先放棄，隔 10 倍時間再試，避免一直重來卡住主線
+  const ACH_TRY_SECONDS = {
+    r34: 600, r36: 600, r71: 300, r101: 300, r122: 300, r125: 3600, r126: 900, r128: 900, r132: 1800, r133: 900, r138: 900
+  };
+
+  function canTryAch(id) {
+    const now = Date.now();
+    if (now < (STATE.achCooldownUntil[id] || 0)) return false;
+    if (!STATE.activeAchTask.startsWith(`${id} `)) return true;
+    const limit = ACH_TRY_SECONDS[id];
+    if (now - STATE.achTaskStartedAt <= limit * 1000) return true;
+    STATE.achCooldownUntil[id] = now + limit * 10000;
+    logMsg(`⏭ 成就 ${id} 試了 ${Math.round(limit / 60)} 分鐘還拿不到，先繼續主線`);
+    setAchTask("");
+    if (NormalChallenge.isRunning) NormalChallenge.current.exit();
+    configureAllAutobuyersActive(true, AUTOBUYER_MODE.BUY_10);
+    return false;
+  }
+
   function trySolveActiveAchievement() {
     // Safe helper: only run active detours when we won't stall core progression
     const ipExp = Currency.infinityPoints.exponent;
@@ -1669,7 +1900,7 @@
     }
 
     // r34: Infinity with no 8th AD (C10 disables 8th AD)
-    if (!Achievement(34).isUnlocked && player.break && ipExp >= 8 && NormalChallenge(10).isUnlocked) {
+    if (!Achievement(34).isUnlocked && player.break && ipExp >= 8 && NormalChallenge(10).isUnlocked && canTryAch("r34")) {
       setAchTask("r34 (無第 8 維無限)");
       if (!NormalChallenge(10).isRunning) {
         NormalChallenge(10).start();
@@ -1680,7 +1911,7 @@
     }
 
     // r36: Infinity with exactly 1 Antimatter Galaxy
-    if (!Achievement(36).isUnlocked && player.break && ipExp >= 12 && !NormalChallenge.isRunning && !InfinityChallenge.isRunning) {
+    if (!Achievement(36).isUnlocked && player.break && ipExp >= 12 && !NormalChallenge.isRunning && !InfinityChallenge.isRunning && canTryAch("r36")) {
       setAchTask("r36 (僅 1 星系無限)");
       if (Autobuyer.galaxy.isUnlocked) {
         Autobuyer.galaxy.limitGalaxies = true;
@@ -1716,7 +1947,7 @@
     }
 
     // r71: ERROR 909 - C2 with only a single 1st AD, 0 boosts, 0 galaxies
-    if (!Achievement(71).isUnlocked && player.break && ipExp >= 55 && !EternityChallenge.isRunning) {
+    if (!Achievement(71).isUnlocked && player.break && ipExp >= 55 && !EternityChallenge.isRunning && canTryAch("r71")) {
       setAchTask("r71 (錯誤 909：C2 單買 1 個第 1 維)");
       if (!NormalChallenge(2).isRunning) {
         if (Autobuyer.dimboost.isUnlocked) Autobuyer.dimboost.isActive = false;
@@ -1748,7 +1979,7 @@
     }
 
     // r101: Eternity without buying AD 1-7 (once >= EM100 / 150 TT)
-    if (!Achievement(101).isUnlocked && PlayerProgress.eternityUnlocked() && tt >= 150 && !EternityChallenge.isRunning) {
+    if (!Achievement(101).isUnlocked && PlayerProgress.eternityUnlocked() && tt >= 150 && !EternityChallenge.isRunning && canTryAch("r101")) {
       setAchTask("r101 (不買第 1~7 維永恆)");
       if (player.requirementChecks.eternity.onlyAD8) {
         for (let i = 0; i < 7; i++) Autobuyer.antimatterDimension.zeroIndexed[i].isActive = false;
@@ -1765,7 +1996,7 @@
     }
 
     // r122: Eternity without buying AD 2-8 (once >= 150 TT)
-    if (!Achievement(122).isUnlocked && PlayerProgress.eternityUnlocked() && tt >= 150 && !EternityChallenge.isRunning) {
+    if (!Achievement(122).isUnlocked && PlayerProgress.eternityUnlocked() && tt >= 150 && !EternityChallenge.isRunning && canTryAch("r122")) {
       setAchTask("r122 (不買第 2~8 維永恆)");
       if (player.requirementChecks.eternity.onlyAD1) {
         Autobuyer.antimatterDimension.zeroIndexed[0].isActive = true;
@@ -1782,7 +2013,7 @@
     }
 
     // r126: 180x more Replicanti Galaxies than Antimatter Galaxies
-    if (!Achievement(126).isUnlocked && PlayerProgress.eternityUnlocked() && Replicanti.galaxies.max >= 180 && !EternityChallenge.isRunning) {
+    if (!Achievement(126).isUnlocked && PlayerProgress.eternityUnlocked() && Replicanti.galaxies.max >= 180 && !EternityChallenge.isRunning && canTryAch("r126")) {
       setAchTask("r126 (流行音樂：RG ≥ 180×星系)");
       if (Autobuyer.galaxy.isUnlocked) {
         Autobuyer.galaxy.limitGalaxies = true;
@@ -1795,7 +2026,7 @@
     }
 
     // r128: e22000 IP without Time Studies
-    if (!Achievement(128).isUnlocked && PlayerProgress.eternityUnlocked() && tt >= 2500 && !EternityChallenge.isRunning) {
+    if (!Achievement(128).isUnlocked && PlayerProgress.eternityUnlocked() && tt >= 2500 && !EternityChallenge.isRunning && canTryAch("r128")) {
       setAchTask("r128 (無技能樹達 e22000 IP)");
       if (player.timestudy.studies.length > 0) {
         player.respec = true;
@@ -1807,7 +2038,7 @@
     }
 
     // r125: e90 IP with no Infinities and no AD1
-    if (!Achievement(125).isUnlocked && PlayerProgress.eternityUnlocked() && tt >= 1500 && !EternityChallenge.isRunning) {
+    if (!Achievement(125).isUnlocked && PlayerProgress.eternityUnlocked() && tt >= 1500 && !EternityChallenge.isRunning && canTryAch("r125")) {
       setAchTask("r125 (0 無限 0 第 1 維達 e90 IP)");
       if (!player.requirementChecks.eternity.noAD1 || Currency.infinities.gt(0)) {
         Autobuyer.antimatterDimension.zeroIndexed[0].isActive = false;
@@ -1815,13 +2046,18 @@
         eternity(true, true);
         return true;
       }
+      // 不能大坍縮，IP 只能靠 TS181 每秒自動入帳
+      ensureStudyTree(R125_TREE);
       for (let t = 2; t <= 8; t++) buyMaxDimension(t);
       buyMaxTickSpeed();
+      if (Sacrifice.canSacrifice && Sacrifice.nextBoost.gte(2)) sacrificeReset();
+      if (Galaxy.canBeBought && Galaxy.requirement.isSatisfied) requestGalaxyReset(true);
+      if (DimBoost.canBeBought && DimBoost.requirement.isSatisfied) requestDimensionBoost(true);
       return true;
     }
 
     // r132: 569 Antimatter Galaxies with 0 RG (post-Dilation)
-    if (!Achievement(132).isUnlocked && PlayerProgress.dilationUnlocked() && epExp >= 1500 && !EternityChallenge.isRunning) {
+    if (!Achievement(132).isUnlocked && PlayerProgress.dilationUnlocked() && epExp >= 1500 && !EternityChallenge.isRunning && canTryAch("r132")) {
       setAchTask("r132 (0 RG 達 569 星系)");
       if (!player.requirementChecks.eternity.noRG) {
         if (Autobuyer.replicantiGalaxy.isUnlocked) Autobuyer.replicantiGalaxy.isActive = false;
@@ -1833,7 +2069,7 @@
     }
 
     // r133: e200000 IP with no IDs and no ipMult (post-Dilation)
-    if (!Achievement(133).isUnlocked && PlayerProgress.dilationUnlocked() && epExp >= 2000 && !EternityChallenge.isRunning) {
+    if (!Achievement(133).isUnlocked && PlayerProgress.dilationUnlocked() && epExp >= 2000 && !EternityChallenge.isRunning && canTryAch("r133")) {
       setAchTask("r133 (不買 ID 與 IP 倍率達 e200000 IP)");
       const hasID = Array.from({ length: 8 }, (_, i) => InfinityDimension(i + 1).baseAmount).some(x => x > 0);
       if (hasID || player.IPMultPurchases > 0) {
@@ -1847,7 +2083,7 @@
     }
 
     // r138: e26000 IP without Time Studies while Dilated (post-Dilation)
-    if (!Achievement(138).isUnlocked && PlayerProgress.dilationUnlocked() && epExp >= 2500 && !EternityChallenge.isRunning) {
+    if (!Achievement(138).isUnlocked && PlayerProgress.dilationUnlocked() && epExp >= 2500 && !EternityChallenge.isRunning && canTryAch("r138")) {
       setAchTask("r138 (膨脹且無技能樹達 e26000 IP)");
       if (player.timestudy.studies.length > 0) {
         player.respec = true;
@@ -2110,8 +2346,9 @@
       if (typeof AlchemyResource !== "undefined" && AlchemyResource.reality && AlchemyResource.reality.isUnlocked) {
         const t4Low = ["effarig", "exponential", "force", "uncountability", "boundless", "multiversal", "unpredictability"]
           .some(k => AlchemyResource[k] && AlchemyResource[k].isUnlocked && AlchemyResource[k].amount < 15000);
-        if (t4Low && AlchemyResource.reality.isActive) {
-          AlchemyResource.reality.isActive = false;
+        const realityReaction = AlchemyResource.reality.reaction;
+        if (t4Low && realityReaction && realityReaction.isActive) {
+          realityReaction.isActive = false;
           logMsg("🧪 第四層煉金資源 < 15,000，已暫停現實古文字合成保護資源");
         }
       }
@@ -2170,7 +2407,7 @@
     }
     if (typeof DarkMatterDimensions !== "undefined") {
       for (const d of DarkMatterDimensions.all) {
-        if (!d || !d.isUnlocked || !d.canAscend) continue;
+        if (!d || !d.isUnlocked || d.interval > d.intervalPurchaseCap) continue;
         if (d.tier === 1 && !canAscendDMD1) continue;
         d.ascend();
       }
@@ -2241,6 +2478,19 @@
     }
   }
 
+  // 倒入量維持在持有 RM 的 1/10；持有量足以一次倒到 1e18（自動 EP 里程碑）時就直接倒到 1e18
+  function pourTeresaRM() {
+    for (let i = 0; i < 500; i++) {
+      const rm = Currency.realityMachines.value.toNumber();
+      const poured = Teresa.pouredAmount;
+      const target = poured < 1e18 && poured + rm >= 1e18 ? 1e18 : Math.min(rm / 10, Teresa.pouredAmountCap);
+      if (poured >= target) return;
+      // 遊戲以「按住的秒數」加速；每次歸零，讓一步大約只倒已倒量的 1%~25%
+      Teresa.timePoured = 0;
+      Teresa.pourRM(Math.min(5, Math.max(1, Math.sqrt(100 * (target - poured) / (poured + 1e6)))));
+    }
+  }
+
   function maintainCelestials() {
     if (typeof Pelle !== "undefined" && Pelle.isDoomed) return;
 
@@ -2253,15 +2503,13 @@
         }
       }
       const hasIU52 = typeof ImaginaryUpgrade !== "undefined" && ImaginaryUpgrade(22) && ImaginaryUpgrade(22).isBought;
-      if (!hasIU52 && Currency.realityMachines.gte(1e14) && Teresa.pouredRM < Teresa.rmCap) {
-        try { Teresa.pourRM(100); } catch (_) {}
-      }
+      if (!hasIU52) pourTeresaRM();
     }
 
     // Cel-2 Effarig: auto-buy Relic Shard unlocks
-    if (typeof Effarig !== "undefined" && Effarig.isUnlocked && typeof EffarigUnlock !== "undefined") {
+    if (typeof TeresaUnlocks !== "undefined" && TeresaUnlocks.effarig.canBeApplied && typeof EffarigUnlock !== "undefined") {
       for (const u of EffarigUnlock.all) {
-        if (u && !u.isUnlocked && u.canBeBought) {
+        if (u && !u.isUnlocked && u.cost && Currency.relicShards.gte(u.cost)) {
           u.purchase();
           logMsg(`🦌 解鎖鹿頸長升級：${u.id}`);
         }
@@ -2898,19 +3146,28 @@
   }
 
   function buyGalaxyGeneratorSmart() {
-    if (typeof GalaxyGenerator === "undefined" || !GalaxyGenerator.isUnlocked || typeof GalaxyGeneratorUpgrades === "undefined") return;
+    // 裂痕 4 填滿後，遊戲要玩家按一下「解鎖星系生成器」，這裡代按
+    if (!Pelle.hasGalaxyGenerator && PelleRifts.recursion.milestones[2].canBeApplied) {
+      player.celestials.pelle.galaxyGenerator.unlocked = true;
+      logMsg("🔥 已解鎖星系生成器！");
+    }
+    if (typeof GalaxyGenerator === "undefined" || !Pelle.hasGalaxyGenerator || typeof GalaxyGeneratorUpgrades === "undefined") return;
     // Per guide Ch. 22.2: prioritize upgrades 3~5 (AM/IP/EP) which don't spend galaxies
-    const freeKeys = ["galaxyGeneratorAntimatterMult", "galaxyGeneratorIPMult", "galaxyGeneratorEPMult"];
+    const freeKeys = ["antimatterMult", "IPMult", "EPMult"];
     for (const k of freeKeys) {
       const u = GalaxyGeneratorUpgrades[k];
       if (u && u.canBeBought) u.purchase();
     }
     // Only spend galaxies on upgrades 1~2 when we hold >= 2x their cost
-    const galKeys = ["galaxyGeneratorAdditive", "galaxyGeneratorMultiplicative"];
-    const curGals = Currency.galaxyGeneratorGalaxies ? Currency.galaxyGeneratorGalaxies.value : 0;
+    const galKeys = ["additive", "multiplicative"];
     for (const k of galKeys) {
       const u = GalaxyGeneratorUpgrades[k];
-      if (u && u.canBeBought && curGals >= u.cost * 2) u.purchase();
+      if (u && u.canBeBought && new Decimal(u.cost).times(2).lte(GalaxyGenerator.galaxies)) u.purchase();
+    }
+    // 星系數到上限時要抽乾對應的裂痕才會繼續生成
+    if (GalaxyGenerator.isCapped && GalaxyGenerator.capRift && !GalaxyGenerator.sacrificeActive) {
+      GalaxyGenerator.startSacrifice();
+      logMsg("🔥 星系生成器已達上限，開始抽取裂痕");
     }
   }
 
@@ -3022,10 +3279,16 @@
       if (TimeStudy.dilation.canBeBought) TimeStudy.dilation.purchase();
       setPhase("🔥 Cel-7 佩勒膨脹前", `TT ${totalTT()} | 裂痕4 ${(PelleRifts.recursion.percentage * 100).toFixed(1)}%`);
       doSmartCrunchAndPush();
+      eternityAtBestRate();
       return;
     }
 
     ensureStudyTree(CEL7_DILATION_TREE);
+    // 遺物達 3.8e7 才能在佩勒中膨脹；沒有膨脹就拿不到 TP，裂痕 5 也不會開
+    if (Pelle.canDilateInPelle && !player.dilation.active) {
+      startDilatedEternity(true);
+      return;
+    }
     tryUnlockTimeDimensions();
     maxAllTimeDimensions();
     TimeTheorems.buyMax(true);
@@ -3059,6 +3322,7 @@
 
     setPhase("🔥 Cel-7 佩勒膨脹終局", `DT ${safeFormat(Currency.dilatedTime.value)} | 裂痕5 ${(pPct * 100).toFixed(1)}%${holdForParadox ? " (存DT填裂痕5)" : ""}`);
     doSmartCrunchAndPush();
+    eternityAtBestRate();
   }
 
   function runPelle() {
@@ -3066,6 +3330,9 @@
       setPhase("🏆 全遊戲通關！", "佩勒終局已完成");
       return;
     }
+
+    // 佩勒中成就失效，開局只有 10 反物質，剛好買 1 個第一維度；「全部買滿」湊不齊 10 個會直接跳過
+    if (AntimatterDimension(1).amount.eq(0)) buyOneDimension(1);
 
     buyPelleUpgradesSmart();
     buyGalaxyGeneratorSmart();
@@ -3502,23 +3769,7 @@
     }
 
     // Reuse core progression loop inside each Reality
-    if (!PlayerProgress.infinityUnlocked()) {
-      runPreInfinity();
-    } else if (!player.break) {
-      runFirstInfinityToBreak();
-    } else if (!BreakInfinityUpgrade.galaxyBoost.isBought) {
-      runBreakInfinity();
-    } else if (!Replicanti.areUnlocked) {
-      runInfinityChallenges();
-    } else if (!PlayerProgress.eternityUnlocked()) {
-      runReplicantiToEternity();
-    } else if (totalTT() < 130 && !allECsDone()) {
-      runEarlyEternity();
-    } else if (!allECsDone()) {
-      runECPlan();
-    } else {
-      runDilationToReality();
-    }
+    runMainProgression();
   }
 
   // ========== Next Goal Summary ==========
@@ -4170,6 +4421,38 @@
     } catch (_) {}
   }
 
+  // ========== 主線分派（首次現實前與每次現實內共用） ==========
+  function runMainProgression() {
+    const rebuildingInfinity = PlayerProgress.infinityUnlocked() &&
+      (!player.break || !BreakInfinityUpgrade.galaxyBoost.isBought || !Replicanti.areUnlocked);
+    if (rebuildingInfinity && PlayerProgress.eternityUnlocked() && !EternityChallenge.isRunning) {
+      // 永恆次數還少時每輪要重建無限進度，這段期間也要買時間維度、TT、永恆升級與研究
+      maxAllTimeDimensions();
+      TimeTheorems.buyMax(true);
+      buyEternityUpgrades();
+      if (!allECsDone() && totalTT() < 130) ensureEarlyEternityTree();
+    }
+
+    if (!PlayerProgress.infinityUnlocked()) {
+      runPreInfinity();
+    } else if (!player.break) {
+      runFirstInfinityToBreak();
+    } else if (!BreakInfinityUpgrade.galaxyBoost.isBought) {
+      if (PlayerProgress.eternityUnlocked() && !NormalChallenge.isRunning && getNextIncompleteNC() <= 0) rebuildInfinityAfterEternity();
+      else runBreakInfinity();
+    } else if (!Replicanti.areUnlocked) {
+      runInfinityChallenges();
+    } else if (!PlayerProgress.eternityUnlocked()) {
+      runReplicantiToEternity();
+    } else if (totalTT() < 130 && !allECsDone()) {
+      runEarlyEternity();
+    } else if (!allECsDone()) {
+      runECPlan();
+    } else {
+      runDilationToReality();
+    }
+  }
+
   // ========== Main Loop ==========
   function botTick() {
     if (!STATE.running) return;
@@ -4212,23 +4495,7 @@
         return;
       }
 
-      if (!PlayerProgress.infinityUnlocked()) {
-        runPreInfinity();
-      } else if (!player.break) {
-        runFirstInfinityToBreak();
-      } else if (!BreakInfinityUpgrade.galaxyBoost.isBought) {
-        runBreakInfinity();
-      } else if (!Replicanti.areUnlocked) {
-        runInfinityChallenges();
-      } else if (!PlayerProgress.eternityUnlocked()) {
-        runReplicantiToEternity();
-      } else if (totalTT() < 130 && !allECsDone()) {
-        runEarlyEternity();
-      } else if (!allECsDone()) {
-        runECPlan();
-      } else {
-        runDilationToReality();
-      }
+      runMainProgression();
     } catch (err) {
       logMsg(`錯誤: ${err && err.message ? err.message : err}`);
     }
