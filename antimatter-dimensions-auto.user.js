@@ -968,8 +968,11 @@
     const rate = growth / (seconds + overhead);
     if (rate > tr.peak) { tr.peak = rate; tr.peakAt = seconds; }
     // 剛起步時的小峰值不算數：預設至少要翻倍，等越久門檻越低（約 10 分鐘後降到 9%）；已停滯就不用再等。
-    // 永恆不套用這個門檻，改由呼叫端多觀察一段時間（持有的 EP 遠多於單次獲得量是常態）
-    const minGrowth = name === "eternity" || (tr.stalled && seconds > 15) ? 0 : 0.3 * Math.exp(-seconds / 300);
+    // 永恆的門檻低很多（持有的 EP 遠多於單次獲得量是常態）：至少 0.1%，半小時還不到才放行，
+    // 否則 IP 還在往回推時的短暫停頓就會被當成峰值，一直重來而 EP 不動
+    let minGrowth;
+    if (name === "eternity") minGrowth = seconds > 1800 ? 0 : 0.0004;
+    else minGrowth = tr.stalled && seconds > 15 ? 0 : 0.3 * Math.exp(-seconds / 300);
     return growth >= minGrowth && seconds >= tr.peakAt * 1.1 + 0.5;
   }
 
@@ -1859,11 +1862,9 @@
     if (!PlayerProgress.dilationUnlocked()) {
       setPhase("階段 9：解鎖時間膨脹", `TT ${totalTT()} / 12,900`);
       if (totalTT() < 12900) {
-        ensureStudyTree(TD_PUSH_BASE);
+        ensureStudyTree(TD_PUSH_BASE, false, true);
         doSmartCrunchAndPush();
-        if (Player.canEternity && gainedEternityPoints().gte(Currency.eternityPoints.value.times(2))) {
-          eternity(false, true);
-        }
+        eternityAtBestRate();
         return;
       }
       ensureStudyTree(DILATION_TREE);
@@ -1926,15 +1927,8 @@
     ensureStudyTree(DILATION_TREE);
     doSmartCrunchAndPush();
 
-    if (Player.canEternity) {
-      const gained = gainedEternityPoints();
-      const elapsed = (now - STATE.dilationPhaseStart) / 1000;
-      if (gained.gte(Currency.eternityPoints.value.times(1e10)) || elapsed > 25) {
-        if (TimeStudy(181).isBought && Player.canCrunch) bigCrunchResetRequest(true);
-        eternity(false, true);
-        STATE.dilationPhaseStart = now;
-      }
-    }
+    // 不能固定每 25 秒永恆：IP 還沒推回原本高度就重來，EP 會永遠不動
+    eternityAtBestRate();
   }
 
   // ========== Auto Achievement Solver (r11 ~ r138) ==========
