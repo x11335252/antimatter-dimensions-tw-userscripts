@@ -91,6 +91,7 @@
     icSingleTier: 8,
     earlyPushIP: new Decimal(1),
     earlyPushAt: 0,
+    ttWatch: { tt: 0, gainedAt: 0, pushing: false, bestIP: 0, bestAt: 0, lastSeconds: 0 },
     lastEPGain: new Decimal(0),
     rgValue: { bought: 0, gainedLog: 0, at: 0, delta: 3 },
     ecWatch: { key: "", checkedAt: 0, bestIP: 0 },
@@ -956,7 +957,9 @@
       tr.sampleT = seconds;
       tr.sampleGain = new Decimal(gained);
     }
-    const growth = new Decimal(gained).dividedBy(new Decimal(current).clampMin(1)).plus(1).log10();
+    const ratio = new Decimal(gained).dividedBy(new Decimal(current).clampMin(1));
+    // 比例極小時 1 + ratio 會被捨入成 1，改用 log10(1 + x) ≈ 0.4343x
+    const growth = ratio.lt(1e-6) ? ratio.toNumber() * Math.LOG10E : ratio.plus(1).log10();
     if (growth <= 0) return false;
     const rate = growth / (seconds + overhead);
     if (rate > tr.peak) { tr.peak = rate; tr.peakAt = seconds; }
@@ -1342,6 +1345,8 @@
   function configureEternityAutobuyers(spendEP = true) {
     configureAllAutobuyersActive(true, AUTOBUYER_MODE.BUY_10);
     if (Autobuyer.sacrifice.isUnlocked) Autobuyer.sacrifice.isActive = true;
+    // 永恆時機由腳本決定；100 次永恆解鎖的自動永恆若開著，會每秒永恆一次，EP 完全不會成長
+    if (Autobuyer.eternity.isUnlocked) Autobuyer.eternity.isActive = false;
     if (Autobuyer.dimboost.isUnlocked) {
       Autobuyer.dimboost.isActive = true;
       Autobuyer.dimboost.limitDimBoosts = false;
@@ -1467,9 +1472,12 @@
     maxAll();
   }
 
-  function farmInfinities(targetCount) {
+  function farmInfinities(targetCount, treeStr) {
     setPhase("刷無限次數", `目前 ${safeFormat(Currency.infinitiesTotal.value)} / 目標 ${safeFormat(targetCount)}`);
-    if (Autobuyer.galaxy.isUnlocked) Autobuyer.galaxy.isActive = false;
+    // TS32 讓每次大坍縮的無限次數再乘上維度提升次數，沒點出來會慢上幾百倍
+    if (treeStr) ensureStudyTree(treeStr);
+    // 星系要開著：反物質推得越高，5 秒內的維度提升次數越多
+    if (Autobuyer.galaxy.isUnlocked) Autobuyer.galaxy.isActive = true;
     if (Autobuyer.dimboost.isUnlocked) Autobuyer.dimboost.isActive = true;
     // Disable eternity autobuyer so game's offline/idle autoInfinitiesAvailable() stays active
     if (Autobuyer.eternity.isUnlocked) Autobuyer.eternity.isActive = false;
@@ -1565,16 +1573,45 @@
     return now - STATE.earlyPushAt < 2 * 3600000;
   }
 
+  // TT 有三個來源（反物質、IP、EP）。只追求 EP／分的短局碰不到下一個反物質／IP 門檻，
+  // 所以 30 分鐘沒有新 TT 時，下一輪改成長推：推到 IP 5 分鐘漲不到 1% 才永恆
+  function isPushingForTT(seconds) {
+    const watch = STATE.ttWatch;
+    const now = Date.now();
+    const tt = totalTT();
+    if (tt < 17 || Currency.eternities.lt(100)) return false;
+    if (tt !== watch.tt) {
+      watch.tt = tt;
+      watch.gainedAt = now;
+    }
+    const ip = player.records.thisEternity.maxIP.clampMin(1).log10();
+    if (!watch.pushing) {
+      if (now - watch.gainedAt < 1800000) return false;
+      Object.assign(watch, { pushing: true, bestIP: ip, bestAt: now, lastSeconds: seconds });
+      logMsg(`📈 30 分鐘沒有新 TT，這一輪改成長推（目前 ${tt} TT）`);
+    }
+    if (seconds < watch.lastSeconds) watch.bestIP = 0;
+    watch.lastSeconds = seconds;
+    if (ip > watch.bestIP * 1.01 + 1) {
+      watch.bestIP = ip;
+      watch.bestAt = now;
+    }
+    if (now - watch.bestAt < 300000) return true;
+    watch.pushing = false;
+    watch.gainedAt = now;
+    return false;
+  }
+
   // 依 EP 平均成長率決定何時永恆；EP 會花掉，所以用本次現實持有過的最高 EP 當基準
   function eternityAtBestRate() {
     if (!Player.canEternity) return false;
     const t = Time.thisEternityRealTime.totalSeconds;
     const gained = gainedEternityPoints();
-    if (isHoldingEarlyEternity(gained)) return false;
+    if (isHoldingEarlyEternity(gained) || isPushingForTT(t)) return false;
     const base = Decimal.max(Currency.eternityPoints.value, player.records.thisReality.maxEP);
     // 100 次永恆前，一輪很短時先衝永恆次數拿里程碑
     const rushMilestones = Currency.eternities.lt(100) && t < 60;
-    if (!rushMilestones && !!(isPastBestRate("eternity", gained, base, t, 5) && t > RATE_TRACKERS.eternity.peakAt * 1.5 + 20)) return false;
+    if (!rushMilestones && !(isPastBestRate("eternity", gained, base, t, 5) && t > RATE_TRACKERS.eternity.peakAt * 1.5 + 20)) return false;
     if (TimeStudy(181).isBought && Player.canCrunch) bigCrunchResetRequest(true);
     STATE.lastEPGain = gained;
     eternity(false, true);
@@ -1623,6 +1660,22 @@
     return TimeTheoremPurchaseType.ep.cost;
   }
 
+  // EC4 限制大坍縮次數，所以漲幅要夠大（或複製子星系已滿又等了 10 分鐘）才用掉一次
+  function crunchInsideEC4(ec) {
+    if (!Player.canCrunch) return;
+    const left = ec.config.restriction(ec.completions) - Currency.infinities.value.toNumber() - 1;
+    if (left <= 0) return;
+    const gained = gainedInfinityPoints();
+    const current = Currency.infinityPoints.value.clampMin(1);
+    const t = Time.thisInfinityRealTime.totalSeconds;
+    const pastBest = isPastBestRate("crunch", gained, current, t, 30);
+    const growth = gained.dividedBy(current).plus(1).log10();
+    const needed = (ec.currentGoal.log10() - current.log10()) / left / 3;
+    const hasMaxRG = Replicanti.galaxies.bought >= Replicanti.galaxies.max;
+    const waitRG = isWorthWaitingForRG(gained, current, t);
+    if (t >= 30 && pastBest && !waitRG && (growth >= needed || (hasMaxRG && t > 600))) bigCrunchResetRequest(true);
+  }
+
   // 永恆挑戰推不動判斷：每 30 分鐘看一次最高 IP，照目前速度 2 小時內到不了目標就先退出
   function isECStalled(ec) {
     const now = Date.now();
@@ -1665,7 +1718,7 @@
       setPhase("階段 8：永恆挑戰進行中", `${step.label} (目前 EC${curEC.id}×${curEC.completions + 1}) | IP ${safeFormat(Currency.infinityPoints.value)}`);
 
       if (curEC.id === 4) {
-        // EC4: do NOT spam crunch — crunch only every 60s and stop before hitting the infinity cap
+        // EC4：大坍縮次數有限，不能一直坍縮
         if (Autobuyer.bigCrunch.isUnlocked) Autobuyer.bigCrunch.isActive = false;
         if (Galaxy.canBeBought && Galaxy.requirement.isSatisfied) requestGalaxyReset(true);
         if (DimBoost.canBeBought && DimBoost.requirement.isSatisfied) requestDimensionBoost(true);
@@ -1675,11 +1728,7 @@
           eternity(false, true);
           return;
         }
-        const maxInfs = curEC.config.restriction(curEC.completions);
-        const curInfs = Currency.infinities.value.toNumber();
-        if (Player.canCrunch && curInfs + 1 < maxInfs && Time.thisInfinityRealTime.totalSeconds >= 60) {
-          bigCrunchResetRequest(true);
-        }
+        crunchInsideEC4(curEC);
         return;
       }
       if (curEC.id === 8) {
@@ -1729,8 +1778,8 @@
       farmEternities(20000 * step.comp);
       return;
     }
-    if (ecId === 4 && Currency.infinitiesTotal.lt((100 + 25 * (step.comp - 1)) * 1e6)) {
-      farmInfinities((100 + 25 * (step.comp - 1)) * 1e6);
+    if (ecId === 4 && !TimeStudy.eternityChallenge(4).wasRequirementPreviouslyMet && Currency.infinitiesTotal.lt((100 + 25 * (step.comp - 1)) * 1e6)) {
+      farmInfinities((100 + 25 * (step.comp - 1)) * 1e6, step.tree.replace(/\|\d+!?$/, "|0"));
       return;
     }
     if (Autobuyer.bigCrunch.isUnlocked && Autobuyer.bigCrunch.isActive && Autobuyer.bigCrunch.mode === AUTO_CRUNCH_MODE.TIME) {
@@ -2137,8 +2186,8 @@
       return true;
     }
 
-    // r122: Eternity without buying AD 2-8 (once >= 150 TT)
-    if (!Achievement(122).isUnlocked && PlayerProgress.eternityUnlocked() && tt >= 150 && !EternityChallenge.isRunning && canTryAch("r122")) {
+    // r122: Eternity without buying AD 2-8（攻略在 3542 TT 才拿得到）
+    if (!Achievement(122).isUnlocked && PlayerProgress.eternityUnlocked() && tt >= 3500 && !EternityChallenge.isRunning && canTryAch("r122")) {
       setAchTask("r122 (不買第 2~8 維永恆)");
       if (player.requirementChecks.eternity.onlyAD1) {
         Autobuyer.antimatterDimension.zeroIndexed[0].isActive = true;
@@ -3594,16 +3643,12 @@
 
         // Cel-7 EC-specific limits:
         if (curEC.id === 4) {
-          // EC4: do NOT spam crunch — crunch only every 60s and stop at last infinity
+          // EC4：大坍縮次數有限，不能一直坍縮
           if (Autobuyer.bigCrunch.isUnlocked) Autobuyer.bigCrunch.isActive = false;
           if (Galaxy.canBeBought && Galaxy.requirement.isSatisfied) requestGalaxyReset(true);
           if (DimBoost.canBeBought && DimBoost.requirement.isSatisfied) requestDimensionBoost(true);
           maxAll();
-          const maxInfs = curEC.config.restriction(curEC.completions);
-          const curInfs = Currency.infinities.value.toNumber();
-          if (Player.canCrunch && curInfs + 1 < maxInfs && Time.thisInfinityRealTime.totalSeconds >= 60) {
-            bigCrunchResetRequest(true);
-          }
+          crunchInsideEC4(curEC);
           if (Player.canEternity) eternity(false, true);
           return;
         }
