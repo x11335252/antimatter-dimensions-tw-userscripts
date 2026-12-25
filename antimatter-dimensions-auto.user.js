@@ -1474,6 +1474,8 @@
       const t = Time.thisInfinityRealTime.totalSeconds;
       // 剛拿到 RG，反物質還要幾分鐘才爬得上去；沿用之前的峰值會馬上坍縮，等於白等這個 RG
       if (Replicanti.galaxies.bought > STATE.rgValue.bought && t > STATE.rgValue.at) RATE_TRACKERS.crunch.peak = 0;
+      // 還差一點就買得起 1e240 的升級時別坍縮：差這一級，複製子要 61 分鐘才滿，拿不到 r95
+      const isShortOfR95 = needRG === 2 && gained.lt(1e240) && gained.gte(1e238) && t < 10800;
       // 攻略每輪漲約 1e5 倍才坍縮。只看平均速度會漲 2~10 倍就重來，每輪重爬反物質與無限力量反而更久；
       // 實測至少漲 1e3 倍最快（2 小時還不到就放行，以免卡住）
       const isWorthReset = gained.gte(Currency.infinityPoints.value.times(1e3)) || t > 7200;
@@ -1481,7 +1483,7 @@
       const pastBest = isPastBestRate("crunch", gained, Currency.infinityPoints.value, t, 3, 180);
       // 上一個 RG 的漲幅混著無限力量的成長，只算一半才不會等過頭
       const waitRG = isWorthWaitingForRG(gained, Currency.infinityPoints.value, t, 0.5);
-      if (Replicanti.galaxies.bought >= needRG && isWorthReset && pastBest && !waitRG && !savingSacrifice) {
+      if (Replicanti.galaxies.bought >= needRG && isWorthReset && pastBest && !waitRG && !isShortOfR95 && !savingSacrifice) {
         bigCrunchResetRequest(true);
       }
     }
