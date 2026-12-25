@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Antimatter Dimensions 開荒自動化 (首次現實前)
 // @namespace    https://ivark.github.io/AntimatterDimensions/
-// @version      2.11.0
+// @version      2.11.1
 // @description  依攻略自動執行全流程 (10 AM → 首次現實 → 自動機協作+一鍵匯入Ninja/符文過濾器/古文字/黑洞 → Cel-1~Cel-6 全自動化 → Cel-7 佩勒 66 組研究樹 → 終局)
 // @author       x11335252
 // @homepageURL  https://github.com/x11335252/antimatter-dimensions-tw-userscripts
@@ -1103,7 +1103,7 @@
   const newRateTracker = () => ({ peak: 0, peakAt: 0, lastT: 0, sampleT: 0, sampleGain: new Decimal(0), stalled: false });
   const RATE_TRACKERS = { crunch: newRateTracker(), eternity: newRateTracker(), dilation: newRateTracker() };
 
-  function isPastBestRate(name, gained, current, seconds, overhead) {
+  function isPastBestRate(name, gained, current, seconds, overhead, maxMargin = Infinity) {
     const tr = RATE_TRACKERS[name];
     if (seconds < tr.lastT) Object.assign(tr, newRateTracker());
     tr.lastT = seconds;
@@ -1125,7 +1125,7 @@
     let minGrowth;
     if (name === "eternity") minGrowth = seconds > 1800 ? 0 : 0.0004;
     else minGrowth = tr.stalled && seconds > 15 ? 0 : 0.3 * Math.exp(-seconds / 300);
-    return growth >= minGrowth && seconds >= tr.peakAt * 1.1 + 0.5;
+    return growth >= minGrowth && seconds >= tr.peakAt + Math.min(tr.peakAt * 0.1, maxMargin) + 0.5;
   }
 
   // 第 2 次永恆起，開局就已打破無限但沒有任何無限升級；階段 3 的「關閉維度提升」會讓第一次大坍縮永遠湊不到
@@ -1168,7 +1168,7 @@
 
   // 再等一個複製子星系（RG）是否划算：比較「現在就坍縮」和「多等一個 RG 再坍縮」的平均 IP 成長率。
   // 一個 RG 通常讓單輪 IP 多好幾個數量級，後期只看目前獲得量會太早坍縮，RG 永遠累積不起來
-  function isWorthWaitingForRG(gained, current, seconds) {
+  function isWorthWaitingForRG(gained, current, seconds, weight = 1) {
     if (!Replicanti.areUnlocked) return false;
     const rg = Replicanti.galaxies;
     const log = STATE.rgValue;
@@ -1186,7 +1186,7 @@
     const logPerSecond = Math.log10(1 + ReplicantiUpgrade.chance.value) * 1000 / getReplicantiInterval().toNumber();
     const waitSeconds = Math.max(0, 308.25 - Replicanti.amount.clampMin(1).log10()) / logPerSecond;
     const growth = new Decimal(gained).dividedBy(new Decimal(current).clampMin(1)).plus(1).log10();
-    return (growth + log.delta) / (seconds + waitSeconds) > growth / seconds;
+    return (growth + log.delta * weight) / (seconds + waitSeconds) > growth / seconds;
   }
 
   // ========== PHASE 4: Infinity Challenges (IC1 ~ IC8 -> 1e140 IP) ==========
@@ -1468,13 +1468,20 @@
     if (Player.canCrunch) {
       const ipExp = Currency.infinityPoints.exponent;
       const gained = gainedInfinityPoints();
-      const needRG = ipExp >= 233 ? Math.min(3, Replicanti.galaxies.max) : (ipExp >= 200 ? 1 : 0);
+      // 1e195 IP 起每輪先等 1 個 RG，1e233 起等 2 個，好盡快買到 1e240 的機率升級、1 小時內養滿複製子拿 r95。
+      // 拿到 r95 後複製子與 1 個 RG 會留到下一輪，不必再硬等
+      const needRG = ipExp < 195 || Achievement(95).isUnlocked ? 0 : (ipExp >= 233 ? 2 : 1);
       const t = Time.thisInfinityRealTime.totalSeconds;
       // 剛拿到 RG，反物質還要幾分鐘才爬得上去；沿用之前的峰值會馬上坍縮，等於白等這個 RG
       if (Replicanti.galaxies.bought > STATE.rgValue.bought && t > STATE.rgValue.at) RATE_TRACKERS.crunch.peak = 0;
-      const pastBest = isPastBestRate("crunch", gained, Currency.infinityPoints.value, t, 3);
-      const waitRG = isWorthWaitingForRG(gained, Currency.infinityPoints.value, t);
-      if (Replicanti.galaxies.bought >= needRG && pastBest && !waitRG && !savingSacrifice) {
+      // 攻略每輪漲約 1e5 倍才坍縮。只看平均速度會漲 2~10 倍就重來，每輪重爬反物質與無限力量反而更久；
+      // 實測至少漲 1e3 倍最快（2 小時還不到就放行，以免卡住）
+      const isWorthReset = gained.gte(Currency.infinityPoints.value.times(1e3)) || t > 7200;
+      // 一輪可達 1~3 小時，過了峰值最多再看 3 分鐘
+      const pastBest = isPastBestRate("crunch", gained, Currency.infinityPoints.value, t, 3, 180);
+      // 上一個 RG 的漲幅混著無限力量的成長，只算一半才不會等過頭
+      const waitRG = isWorthWaitingForRG(gained, Currency.infinityPoints.value, t, 0.5);
+      if (Replicanti.galaxies.bought >= needRG && isWorthReset && pastBest && !waitRG && !savingSacrifice) {
         bigCrunchResetRequest(true);
       }
     }
