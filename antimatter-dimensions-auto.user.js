@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Antimatter Dimensions 開荒自動化 (首次現實前)
 // @namespace    https://ivark.github.io/AntimatterDimensions/
-// @version      2.11.1
+// @version      2.11.2
 // @description  依攻略自動執行全流程 (10 AM → 首次現實 → 自動機協作+一鍵匯入Ninja/符文過濾器/古文字/黑洞 → Cel-1~Cel-6 全自動化 → Cel-7 佩勒 66 組研究樹 → 終局)
 // @author       x11335252
 // @homepageURL  https://github.com/x11335252/antimatter-dimensions-tw-userscripts
@@ -123,6 +123,7 @@
     autoGlyphFilter: true,
     waitingForGlyphs: false,
     lastFilterKey: "",
+    ttHistory: [],
     eta: { goalKey: "", samples: [], lastSampleAt: 0, smoothedSec: null, text: "計算中…" },
     tickTimer: null
   };
@@ -165,7 +166,7 @@
     "ncRegrindPass", "ncRegrindPassStartWorst", "icRegrindRound", "icRegrindTries", "icRegrindStartedAt",
     "activeAchTask", "achTaskStartedAt", "r43Phase", "achCooldownUntil",
     "bestGalaxies", "lastRunGalaxies", "lastEternitySig", "icWatch", "icRetryIP", "icSingleTier", "icFreeze",
-    "amSamples", "rgValue", "earlyPushIP", "earlyPushAt", "ttWatch", "lastEPGain",
+    "amSamples", "rgValue", "earlyPushIP", "earlyPushAt", "ttWatch", "ttHistory", "lastEPGain",
     "ecWatch", "ecRetryTT", "epReserveAt", "epReserveFor",
     "dilationPhase", "dilationPhaseStart", "dilationWatch", "dilationMark", "dilationRetryEP", "epPushWatch",
     "lastArmageddonAt", "activeLoadout"
@@ -1168,6 +1169,13 @@
 
   // 再等一個複製子星系（RG）是否划算：比較「現在就坍縮」和「多等一個 RG 再坍縮」的平均 IP 成長率。
   // 一個 RG 通常讓單輪 IP 多好幾個數量級，後期只看目前獲得量會太早坍縮，RG 永遠累積不起來
+  // 還要幾秒才能再換 count 個 RG
+  function getSecondsUntilRG(count) {
+    const logPerSecond = Math.log10(1 + ReplicantiUpgrade.chance.value) * 1000 / getReplicantiInterval().toNumber();
+    const current = Math.min(308.25, Replicanti.amount.clampMin(1).log10());
+    return (308.25 * count - current) / logPerSecond;
+  }
+
   function isWorthWaitingForRG(gained, current, seconds, weight = 1) {
     if (!Replicanti.areUnlocked) return false;
     const rg = Replicanti.galaxies;
@@ -1183,8 +1191,7 @@
       log.at = seconds;
     }
     if (rg.bought >= rg.max) return false;
-    const logPerSecond = Math.log10(1 + ReplicantiUpgrade.chance.value) * 1000 / getReplicantiInterval().toNumber();
-    const waitSeconds = Math.max(0, 308.25 - Replicanti.amount.clampMin(1).log10()) / logPerSecond;
+    const waitSeconds = getSecondsUntilRG(1);
     const growth = new Decimal(gained).dividedBy(new Decimal(current).clampMin(1)).plus(1).log10();
     return (growth + log.delta * weight) / (seconds + waitSeconds) > growth / seconds;
   }
@@ -1312,10 +1319,21 @@
   function getSecondsUntilAM(target, seconds) {
     const cur = player.records.thisInfinity.maxAM.clampMin(1).log10();
     if (cur >= target) return 0;
+    recordAMSample(cur, seconds);
+    return predictSecondsUntilAM(target, seconds);
+  }
+
+  function recordAMSample(cur, seconds) {
     let samples = STATE.amSamples;
     if (samples.length && seconds < samples[samples.length - 1].t) samples = STATE.amSamples = [];
     if (!samples.length || seconds >= samples[samples.length - 1].t * 1.05 + 1) samples.push({ t: seconds, am: cur });
-    const half = samples.filter(x => x.t <= seconds / 2).pop();
+  }
+
+  // 只讀不記錄：面板的預估時間也用這個，才不會影響坍縮判斷的取樣
+  function predictSecondsUntilAM(target, seconds) {
+    const cur = player.records.thisInfinity.maxAM.clampMin(1).log10();
+    if (cur >= target) return 0;
+    const half = STATE.amSamples.filter(x => x.t <= seconds / 2).pop();
     if (!half || cur <= half.am) return Infinity;
     const slope = (cur - half.am) / Math.log(seconds / half.t);
     return seconds * (Math.exp((target - cur) / slope) - 1);
@@ -1434,6 +1452,13 @@
     return false;
   }
 
+  // 1e195 IP 起每輪先等 1 個 RG，1e233 起等 2 個，好盡快買到 1e240 的機率升級、1 小時內養滿複製子拿 r95。
+  // 拿到 r95 後複製子與 1 個 RG 會留到下一輪，不必再硬等
+  function getNeededRG() {
+    const ipExp = Currency.infinityPoints.exponent;
+    return ipExp < 195 || Achievement(95).isUnlocked ? 0 : (ipExp >= 233 ? 2 : 1);
+  }
+
   function runReplicantiToEternity() {
     if (Player.canEternity) {
       eternity(false, true);
@@ -1466,11 +1491,8 @@
     maxAll();
 
     if (Player.canCrunch) {
-      const ipExp = Currency.infinityPoints.exponent;
       const gained = gainedInfinityPoints();
-      // 1e195 IP 起每輪先等 1 個 RG，1e233 起等 2 個，好盡快買到 1e240 的機率升級、1 小時內養滿複製子拿 r95。
-      // 拿到 r95 後複製子與 1 個 RG 會留到下一輪，不必再硬等
-      const needRG = ipExp < 195 || Achievement(95).isUnlocked ? 0 : (ipExp >= 233 ? 2 : 1);
+      const needRG = getNeededRG();
       const t = Time.thisInfinityRealTime.totalSeconds;
       // 剛拿到 RG，反物質還要幾分鐘才爬得上去；沿用之前的峰值會馬上坍縮，等於白等這個 RG
       if (Replicanti.galaxies.bought > STATE.rgValue.bought && t > STATE.rgValue.at) RATE_TRACKERS.crunch.peak = 0;
@@ -4205,6 +4227,102 @@
   }
 
   // ========== Next Goal Summary ==========
+  // ========== 小目標：一個目標要跑很久時，改顯示最近會碰到的一步 ==========
+  // 目標只看「這次永恆／現實到過的最高值」，花掉 IP、EP 或中途重來都不會倒退，完成紀錄才不會誤報
+  function getStepTarget(current, step, final) {
+    return Math.min(final, (Math.floor(current / step) + 1) * step);
+  }
+
+  // TT 每 5 個一步；130 以上改成目前位數的十分之一（130→140、1300→1400）
+  function getTTStep(final) {
+    const tt = totalTT();
+    return getStepTarget(tt, tt < 130 ? 5 : 10 ** (Math.floor(Math.log10(tt)) - 1), final);
+  }
+
+  function getEternityStep(final) {
+    return getStepTarget(Currency.eternities.value.toNumber(), 5000, final);
+  }
+
+  function getEPStep() {
+    return getStepTarget(player.records.thisReality.maxEP.clampMin(1).log10(), 50, 4000);
+  }
+
+  // 階段 3 要存很久的 IP：每多一個首位數字一步（2e9→3e9）；之前就存到過的不拆
+  function getIPStep(cost) {
+    const best = player.records.thisEternity.maxIP;
+    if (best.gte(cost) || best.lt(1e8)) return new Decimal(cost);
+    return Decimal.min(cost, best.dividedBy(Decimal.pow10(best.exponent)).floor().plus(1).times(Decimal.pow10(best.exponent)));
+  }
+
+  function getIPGoalText(name, cost) {
+    const step = getIPStep(cost);
+    const current = `目前 ${safeFormat(Currency.infinityPoints.value)}`;
+    if (step.gte(cost)) return `${name}（需 ${safeFormat(cost)} IP，${current}）`;
+    return `存到 ${safeFormat(step)} IP（${current}；大目標 ${safeFormat(cost)} IP ${name}）`;
+  }
+
+  // 階段 4：下一個要解鎖的 IC 或無限維度；反物質還差一成以上時，先看每 1e5 倍 IP 一步
+  function getUnlockGoal(ic) {
+    const { maxAM, maxIP } = player.records.thisEternity;
+    const targets = [{ am: ic.unlockAM, name: `IC${ic.id}` }];
+    if (!InfinityDimension(8).isUnlocked) {
+      const next = InfinityDimensions.next();
+      targets.push({ am: next.amRequirement, name: `ID${next.tier}` });
+    }
+    const ahead = targets.filter(x => x.am.gt(maxAM)).sort((a, b) => Decimal.cmp(a.am, b.am));
+    const { am, name } = ahead[0] || targets[0];
+    if (maxAM.clampMin(1).log10() < am.log10() * 0.9) {
+      const step = getStepTarget(maxIP.clampMin(1).log10(), 5, 140);
+      return {
+        text: `推至 1e${step} IP（目前最高 ${safeFormat(maxIP)}；接著推到 e${am.exponent} AM 解鎖 ${name}）`,
+        spec: { cur: maxIP, target: Decimal.pow10(step), unit: "IP", mode: "log" }
+      };
+    }
+    return {
+      text: `推至 e${am.exponent} AM 解鎖 ${name}（目前 IP ${safeFormat(Currency.infinityPoints.value)}）`,
+      spec: { cur: Currency.antimatter.value, target: am, unit: "AM", mode: "log" }
+    };
+  }
+
+  // 階段 5：腳本接下來真的會買的東西，取需要的 IP 最少的一項
+  function getReplicantiGoal() {
+    const { maxIP } = player.records.thisEternity;
+    const items = [{ cost: new Decimal("1.8e308"), name: "首次永恆" }];
+    const upgrades = [
+      [ReplicantiUpgrade.chance, "複製子機率"],
+      [ReplicantiUpgrade.interval, "複製子間隔"],
+      [ReplicantiUpgrade.galaxies, "複製子星系上限"]
+    ];
+    for (const [upgrade, name] of upgrades) {
+      if (upgrade.isCapped) continue;
+      let cost = new Decimal(upgrade.cost);
+      // IP 剛到、還沒買的那一刻先看下一級，目標文字才不會閃一下
+      while (cost.lte(maxIP)) cost = cost.times(upgrade.costIncrease);
+      items.push({ cost, name: `買${name}` });
+    }
+    for (let tier = 1; tier <= 8; tier++) {
+      const cost = new Decimal(InfinityDimension(tier).cost);
+      if (InfinityDimension(tier).baseAmount === 0 && cost.gt(maxIP)) items.push({ cost, name: `買 ID${tier}` });
+    }
+    const target = items.reduce((min, x) => Decimal.min(min, x.cost), items[0].cost);
+    const names = items.filter(x => x.cost.eq(target)).map(x => x.name).join("、");
+    const rg = Replicanti.galaxies;
+    const needed = getNeededRG();
+    const progress = [
+      `目前 e${Currency.infinityPoints.exponent}`,
+      `複製子 e${Math.floor(Replicanti.amount.clampMin(1).log10())}/308`,
+      `RG ${rg.bought}/${rg.max}${needed > rg.bought ? `，等 ${needed} 個才坍縮` : ""}`
+    ].join("，");
+    const isLast = target.gte("1.8e308");
+    return {
+      text: `推至 ${isLast ? "1.8e308" : `1e${target.exponent}`} IP：${names}（${progress}${isLast ? "" : "；大目標首次永恆 e308"}）`,
+      spec: {
+        cur: maxIP, target, unit: "IP", mode: "log",
+        minSeconds: needed > rg.bought ? getSecondsUntilRG(needed - rg.bought) : 0
+      }
+    };
+  }
+
   function computeNextGoal() {
     try {
       if (typeof Pelle !== "undefined" && Pelle.isDoomed) {
@@ -4370,11 +4488,11 @@
           return `長跑至 1e1100 AM 解鎖並購買 ID1（目前 e${Currency.antimatter.exponent}/1100，星系 ${player.galaxies}，提升 ${DimBoost.purchasedBoosts}）`;
         }
         if (!BreakInfinityUpgrade.autobuyMaxDimboosts.isBought) {
-          return `購買 BIU32 (批量維度提升)（需 ${safeFormat(BreakInfinityUpgrade.autobuyMaxDimboosts.cost)} IP）`;
+          return getIPGoalText("購買 BIU32 [批量維度提升]", BreakInfinityUpgrade.autobuyMaxDimboosts.cost);
         }
         if (!InfinityDimension(2).isUnlocked) {
           if (Currency.infinityPoints.lt(1e10)) {
-            return `存至 1.00e10 IP 準備解鎖 ID2（目前 ${safeFormat(Currency.infinityPoints.value)} IP）`;
+            return getIPGoalText("準備解鎖 ID2", 1e10);
           }
           return `長跑至 1e1900 AM 解鎖並購買 ID2（目前 e${Currency.antimatter.exponent}/1900，星系 ${player.galaxies}，提升 ${DimBoost.purchasedBoosts}）`;
         }
@@ -4395,9 +4513,9 @@
         }
         if (midCands.length > 0) {
           midCands.sort((a, b) => Decimal.cmp(a.cost, b.cost));
-          return `購買 ${midCands[0].name}（需 ${safeFormat(midCands[0].cost)} IP）`;
+          return getIPGoalText(`購買 ${midCands[0].name}`, midCands[0].cost);
         }
-        return `購買 BIU13 (星系效果 +50%)（需 ${safeFormat(BreakInfinityUpgrade.galaxyBoost.cost)} IP）`;
+        return getIPGoalText("購買 BIU13 [星系效果 +50%]", BreakInfinityUpgrade.galaxyBoost.cost);
       }
 
       // Phase 4: Infinity Challenges -> 1e140 IP
@@ -4410,7 +4528,7 @@
           const ic = InfinityChallenge(id);
           if (!ic.isCompleted) {
             if (ic.isUnlocked) return `進入並完成 IC${id}`;
-            return `推至 e${ic.unlockAM.exponent} AM 解鎖 IC${id}（目前 IP ${safeFormat(Currency.infinityPoints.value)}）`;
+            return getUnlockGoal(ic).text;
           }
         }
         return `累積至 1e140 IP 解鎖複製子（目前 e${Currency.infinityPoints.exponent}/140）`;
@@ -4419,18 +4537,18 @@
       // Phase 5: Replicanti -> First Eternity
       if (!PlayerProgress.eternityUnlocked()) {
         if (Player.canEternity) return "執行首次永恆 → 獲得 1 EP！";
-        return `複製子推至 1.8e308 IP 首次永恆（e${Currency.infinityPoints.exponent}/308，RG ${Replicanti.galaxies.bought}/${Replicanti.galaxies.max}）`;
+        return getReplicantiGoal().text;
       }
 
       // Phase 6: Early Eternity (0 -> 130 TT)
       const tt = totalTT();
       if (tt < 130 && !allECsDone()) {
         if (tt >= 117 && Currency.eternities.lt(STATE.farmEternityTarget)) {
-          return `刷永恆次數（${safeFormat(Currency.eternities.value)} / ${STATE.farmEternityTarget}）`;
+          return `刷永恆次數至 ${getEternityStep(STATE.farmEternityTarget)}（目前 ${safeFormat(Currency.eternities.value)}；大目標 ${STATE.farmEternityTarget} 次）`;
         }
         const stops = [9, 11, 17, 22, 40, 54, 67, 100, 130];
         const nextTT = stops.find(x => tt < x) || 130;
-        return `推進至 ${nextTT} TT（目前 ${tt} TT，目標 130 TT 進 EC1×1）`;
+        return `推進至 ${getTTStep(nextTT)} TT（目前 ${tt} TT；大目標 130 TT 進 EC1×1）`;
       }
 
       // Phase 7-8: 60 ECs
@@ -4441,9 +4559,9 @@
           const cur = EternityChallenge.current;
           return `完成 EC${cur.id}×${cur.completions + 1}（IP e${Currency.infinityPoints.exponent} / e${cur.currentGoal.exponent}）`;
         }
-        if (tt < step.tt) return `累積 TT：${tt} / ${step.tt} TT（為了 ${step.label}）`;
+        if (tt < step.tt) return `累積至 ${getTTStep(step.tt)} TT（目前 ${tt} TT；大目標 ${step.tt} TT 進 ${step.label}）`;
         if (step.type === "EC" && step.ecId === 1 && Currency.eternities.lt(20000 * step.comp)) {
-          return `${step.label} 需永恆次數：${safeFormat(Currency.eternities.value)} / ${20000 * step.comp}`;
+          return `刷永恆次數至 ${getEternityStep(20000 * step.comp)}（目前 ${safeFormat(Currency.eternities.value)}；${step.label} 要 ${20000 * step.comp} 次）`;
         }
         if (step.type === "EC" && step.ecId === 4 && Currency.infinitiesTotal.lt((100 + 25 * (step.comp - 1)) * 1e6)) {
           return `${step.label} 需無限次數：${safeFormat(Currency.infinitiesTotal.value)} / ${safeFormat((100 + 25 * (step.comp - 1)) * 1e6)}`;
@@ -4453,7 +4571,12 @@
 
       // Phase 9-10: Dilation -> Reality
       if (!PlayerProgress.dilationUnlocked()) {
-        return `推進至 12,900 TT 解鎖時間膨脹（目前 ${tt} TT）`;
+        return `推進至 ${getTTStep(12900)} TT（目前 ${tt} TT；大目標 12,900 TT 解鎖時間膨脹）`;
+      }
+      if (player.records.thisReality.maxEP.lt("1e4000")) {
+        const nextTD = [5, 6, 7, 8].find(t => !TimeStudy.timeDimension(t).isBought);
+        const extra = nextTD ? `，途中解鎖第 ${nextTD} 時間維度` : "";
+        return `推至 1e${getEPStep()} EP（目前 e${Currency.eternityPoints.exponent}${extra}；大目標 1e4000 EP 首次現實）`;
       }
       if (!TimeStudy.reality.isBought) {
         const nextTD = [5, 6, 7, 8].find(t => !TimeStudy.timeDimension(t).isBought);
@@ -4603,11 +4726,11 @@
           return { cur: Currency.antimatter.value, target: new Decimal("1e1100"), unit: "AM", mode: "log" };
         }
         if (!BreakInfinityUpgrade.autobuyMaxDimboosts.isBought) {
-          return { cur: Currency.infinityPoints.value, target: new Decimal(BreakInfinityUpgrade.autobuyMaxDimboosts.cost), unit: "IP", mode: "linear", fallbackRate: bestIPPS };
+          return { cur: Currency.infinityPoints.value, target: getIPStep(BreakInfinityUpgrade.autobuyMaxDimboosts.cost), unit: "IP", mode: "linear", fallbackRate: bestIPPS };
         }
         if (!InfinityDimension(2).isUnlocked) {
           if (Currency.infinityPoints.lt(1e10)) {
-            return { cur: Currency.infinityPoints.value, target: new Decimal(1e10), unit: "IP", mode: "linear", fallbackRate: bestIPPS };
+            return { cur: Currency.infinityPoints.value, target: getIPStep(1e10), unit: "IP", mode: "linear", fallbackRate: bestIPPS };
           }
           return { cur: Currency.antimatter.value, target: new Decimal("1e1900"), unit: "AM", mode: "log" };
         }
@@ -4618,9 +4741,9 @@
         if (Decimal.lt(InfinityUpgrade.ipMult.cost, 5e11)) midCosts.push(new Decimal(InfinityUpgrade.ipMult.cost));
         if (midCosts.length > 0) {
           midCosts.sort((a, b) => Decimal.cmp(a, b));
-          return { cur: Currency.infinityPoints.value, target: midCosts[0], unit: "IP", mode: "linear", fallbackRate: bestIPPS };
+          return { cur: Currency.infinityPoints.value, target: getIPStep(midCosts[0]), unit: "IP", mode: "linear", fallbackRate: bestIPPS };
         }
-        return { cur: Currency.infinityPoints.value, target: new Decimal(BreakInfinityUpgrade.galaxyBoost.cost), unit: "IP", mode: "linear", fallbackRate: bestIPPS };
+        return { cur: Currency.infinityPoints.value, target: getIPStep(BreakInfinityUpgrade.galaxyBoost.cost), unit: "IP", mode: "linear", fallbackRate: bestIPPS };
       }
 
       // Phase 4: Infinity Challenges -> 1e140 IP
@@ -4632,7 +4755,7 @@
           const ic = InfinityChallenge(id);
           if (!ic.isCompleted) {
             if (ic.isUnlocked) return null;
-            return { cur: Currency.antimatter.value, target: ic.unlockAM, unit: "AM", mode: "log" };
+            return getUnlockGoal(ic).spec;
           }
         }
         return { cur: Currency.infinityPoints.value, target: new Decimal("1e140"), unit: "IP", mode: "log" };
@@ -4641,18 +4764,18 @@
       // Phase 5: Replicanti -> First Eternity
       if (!PlayerProgress.eternityUnlocked()) {
         if (Player.canEternity) return null;
-        return { cur: Currency.infinityPoints.value, target: new Decimal("1.8e308"), unit: "IP", mode: "log" };
+        return getReplicantiGoal().spec;
       }
 
       // Phase 6: Early Eternity
       const tt = totalTT();
       if (tt < 130 && !allECsDone()) {
         if (tt >= 117 && Currency.eternities.lt(STATE.farmEternityTarget)) {
-          return { cur: Currency.eternities.value, target: new Decimal(STATE.farmEternityTarget), unit: "永恆", mode: "linear" };
+          return { cur: Currency.eternities.value, target: new Decimal(getEternityStep(STATE.farmEternityTarget)), unit: "永恆", mode: "linear" };
         }
         const stops = [9, 11, 17, 22, 40, 54, 67, 100, 130];
         const nextTT = stops.find(x => tt < x) || 130;
-        return { cur: new Decimal(tt), target: new Decimal(nextTT), unit: "TT", mode: "linear" };
+        return { cur: new Decimal(tt), target: new Decimal(getTTStep(nextTT)), unit: "TT", mode: "linear" };
       }
 
       // Phase 7-8: 60 ECs
@@ -4663,10 +4786,10 @@
           return { cur: Currency.infinityPoints.value, target: EternityChallenge.current.currentGoal, unit: "IP", mode: "log" };
         }
         if (tt < step.tt) {
-          return { cur: new Decimal(tt), target: new Decimal(step.tt), unit: "TT", mode: "linear" };
+          return { cur: new Decimal(tt), target: new Decimal(getTTStep(step.tt)), unit: "TT", mode: "linear" };
         }
         if (step.type === "EC" && step.ecId === 1 && Currency.eternities.lt(20000 * step.comp)) {
-          return { cur: Currency.eternities.value, target: new Decimal(20000 * step.comp), unit: "永恆", mode: "linear" };
+          return { cur: Currency.eternities.value, target: new Decimal(getEternityStep(20000 * step.comp)), unit: "永恆", mode: "linear" };
         }
         if (step.type === "EC" && step.ecId === 4 && Currency.infinitiesTotal.lt((100 + 25 * (step.comp - 1)) * 1e6)) {
           return { cur: Currency.infinitiesTotal.value, target: new Decimal((100 + 25 * (step.comp - 1)) * 1e6), unit: "無限", mode: "linear" };
@@ -4676,12 +4799,92 @@
 
       // Phase 9-10: Dilation -> Reality
       if (!PlayerProgress.dilationUnlocked()) {
-        return { cur: new Decimal(tt), target: new Decimal(12900), unit: "TT", mode: "linear" };
+        return { cur: new Decimal(tt), target: new Decimal(getTTStep(12900)), unit: "TT", mode: "linear" };
       }
-      return { cur: Currency.eternityPoints.value, target: new Decimal("1e4000"), unit: "EP", mode: "log" };
+      if (player.records.thisReality.maxEP.gte("1e4000")) return null;
+      return { cur: player.records.thisReality.maxEP, target: Decimal.pow10(getEPStep()), unit: "EP", mode: "log" };
     } catch {
       return null;
     }
+  }
+
+  const ETA_COLLECTING = "還在統計，多跑幾輪才估得準";
+
+  function formatHourlyRate(perSec, unit) {
+    return `均速 ${safeFormat(new Decimal(perSec).times(3600))} ${unit}/小時`;
+  }
+
+  // IP、EP 與次數在坍縮／永恆那一刻才跳，只看 90 秒會估成好幾天。
+  // 改用遊戲自己記的最近 10 輪；紀錄在存檔裡，重新載入也接得上
+  function estimateByRuns(spec, cur, target, mode) {
+    const isInfinity = spec.unit === "IP" || spec.unit === "無限";
+    if (!isInfinity && spec.unit !== "EP" && spec.unit !== "永恆") return null;
+    const { records } = player;
+    const runs = (isInfinity ? records.recentInfinities : records.recentEternities)
+      .filter(run => run[1] < Number.MAX_VALUE).reverse();
+    const elapsed = (isInfinity ? records.thisInfinity : records.thisEternity).realTime / 1000;
+    if (runs.length < 3) return mode === "log" ? { text: ETA_COLLECTING } : null;
+    const total = runs.reduce((sum, run) => sum + run[1] / 1000, 0);
+    // 一輪只有幾秒時，90 秒視窗已經涵蓋很多輪
+    if (total + elapsed < 90) return null;
+    const average = total / runs.length;
+    const isOverdue = elapsed > average * 1.5;
+
+    if (mode === "linear") {
+      const index = spec.unit === "IP" || spec.unit === "EP" ? 2 : 3;
+      const rate = runs.reduce((sum, run) => sum.plus(run[index]), new Decimal(0)).dividedBy(total + (isOverdue ? elapsed : 0));
+      if (rate.lte(0)) return { text: ETA_COLLECTING };
+      const seconds = target.minus(cur).dividedBy(rate).toNumber() - (isOverdue ? 0 : elapsed);
+      return { seconds, label: formatHourlyRate(rate, spec.unit) };
+    }
+
+    const log = x => new Decimal(x).clampMin(1).log10();
+    const canReset = isInfinity ? Player.canCrunch : Player.canEternity;
+    const pending = canReset ? log(isInfinity ? gainedInfinityPoints() : gainedEternityPoints()) : 0;
+    const peak = Math.max(log(cur), ...runs.map(run => log(run[2])));
+    // 這一輪已經超過之前的最高，或拖得比平常久，才把它算進去
+    const includesCurrent = pending > peak || isOverdue;
+    const best = Math.max(peak, pending);
+    // 重置後從很低爬回來的那幾輪不算成長，從接近最高的第一輪算起
+    const recent = runs.slice(runs.findIndex(run => log(run[2]) >= peak * 0.9));
+    if (log(recent[0][2]) < peak * 0.9) return { text: ETA_COLLECTING };
+    const span = recent.slice(1).reduce((sum, run) => sum + run[1] / 1000, 0) + (includesCurrent ? elapsed : 0);
+    const rate = (best - log(recent[0][2])) / span;
+    if (!(rate * 3600 > 0.01)) return { text: ETA_COLLECTING };
+    const seconds = (target.log10() - best) / rate - (includesCurrent ? 0 : elapsed);
+    return { seconds: Math.max(seconds, spec.minSeconds || 0), label: `最近幾輪平均每小時 +e${(rate * 3600).toFixed(1)}` };
+  }
+
+  // TT 要隔好幾輪才多一個，遊戲也沒有紀錄，所以自己記最近 6 小時。用遊玩時間當時鐘，停機不會算進去
+  function recordTTHistory() {
+    const history = STATE.ttHistory;
+    const played = player.records.realTimePlayed / 1000;
+    const tt = totalTT();
+    const last = history[history.length - 1];
+    if (last && (tt < last.tt || played < last.played)) history.length = 0;
+    if (!last || history.length === 0 || (tt > last.tt && played - last.played >= 60)) history.push({ played, tt });
+    while (history.length > 2 && played - history[0].played > 21600) history.shift();
+  }
+
+  function estimateTT(target) {
+    const first = STATE.ttHistory[0];
+    const span = first ? player.records.realTimePlayed / 1000 - first.played : 0;
+    const gained = first ? totalTT() - first.tt : 0;
+    if (STATE.ttHistory.length < 3 || span < 300 || gained <= 0) return { text: ETA_COLLECTING };
+    const rate = gained / span;
+    return { seconds: (target.toNumber() - totalTT()) / rate, label: formatHourlyRate(rate, "TT") };
+  }
+
+  // 打破無限後反物質越推越慢，沿用坍縮判斷的外推；超過 2 小時的多半要靠之後幾輪，外推不準
+  function estimateAM(target) {
+    const seconds = predictSecondsUntilAM(target.log10(), Time.thisInfinityRealTime.totalSeconds);
+    return seconds < 7200 ? { seconds, label: "依本輪速度" } : { text: "反物質越推越慢，還估不準" };
+  }
+
+  function estimateSlowGoal(spec, cur, target, mode) {
+    if (spec.unit === "TT") return estimateTT(target);
+    if (spec.unit === "AM" && player.break) return estimateAM(target);
+    return estimateByRuns(spec, cur, target, mode);
   }
 
   function updateGoalETA(goalText) {
@@ -4714,6 +4917,13 @@
     const curLog = cur.gt(1) ? cur.log10() : 0;
     const targetLog = target.gt(1) ? target.log10() : 0;
     const mode = (spec.mode === "linear" && targetLog - curLog >= 5) ? "log" : spec.mode;
+
+    recordTTHistory();
+    const slow = estimateSlowGoal(spec, cur, target, mode);
+    if (slow) {
+      eta.text = slow.text || (slow.seconds < 60 ? "快到了，看這一輪的結果" : `${formatETADuration(slow.seconds)}（${slow.label}）`);
+      return eta.text;
+    }
 
     const now = Date.now();
     let didSample = false;
