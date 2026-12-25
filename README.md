@@ -9,7 +9,7 @@
 | 腳本 | 版本 | 功能說明 | 一鍵安裝 |
 | --- | --- | --- | --- |
 | **🌐 繁體中文翻譯腳本** | `v1.2.0` | 採用 Android 官方 `zh-rTW (v3.22.1)` 詞庫即時翻譯網頁版介面，左下角可一鍵切換中／英 | **[👉 點此安裝](https://raw.githubusercontent.com/x11335252/antimatter-dimensions-tw-userscripts/main/antimatter-dimensions-zh-tw.user.js)** |
-| **🤖 全流程自動化腳本** | `v2.10.1` | 10 AM → 首次現實開荒 → 現實後自動機協作（內建一鍵匯入 8 份 Ninja）／符文過濾器／Cel-1~Cel-6 全天神完整自動化 → Cel-7 佩勒全破（附下個目標即時均速與 ETA 預估） | **[👉 點此安裝](https://raw.githubusercontent.com/x11335252/antimatter-dimensions-tw-userscripts/main/antimatter-dimensions-auto.user.js)** |
+| **🤖 全流程自動化腳本** | `v2.11.0` | 10 AM → 首次現實開荒 → 現實後自動機協作（內建一鍵匯入 8 份 Ninja）／符文過濾器／Cel-1~Cel-6 全天神完整自動化 → Cel-7 佩勒全破（附下個目標即時均速與 ETA 預估） | **[👉 點此安裝](https://raw.githubusercontent.com/x11335252/antimatter-dimensions-tw-userscripts/main/antimatter-dimensions-auto.user.js)** |
 
 > 💡 **電腦版**：安裝 [Tampermonkey](https://www.tampermonkey.net/)（Chrome / Edge / Firefox 皆可）後，直接點擊上方「點此安裝」連結即可。  
 > 💡 **手機版（Android）**：手機 Chrome 不支援擴充功能，請使用 **Firefox for Android** 或 **Lemur Browser** 安裝 Tampermonkey 後再點擊安裝連結。
@@ -77,6 +77,7 @@
 
 - 兩款腳本可同時啟用，互不衝突；執行時可自由切換遊戲分頁，無需停留在特定畫面。
 - 自動化腳本會記住執行狀態與勾選設定：執行中重新整理會自動接著跑，按過暫停則維持暫停。
+- 頁面重新載入或瀏覽器重啟後，自動化腳本會接續重啟前的判斷（重刷到哪個挑戰、哪些剛失敗要晚點再試、本輪推進多久等），不會從頭重來。這些資料跟著遊戲自動存檔一起寫進瀏覽器的 localStorage；匯入別的存檔或讀回舊備份時會自動作廢。
 - 建議隨時定期匯出備份你的遊戲存檔。
 - 若遇到任何未翻譯的英文或卡關點，歡迎開 Issue 回報並附上截圖或存檔！
 

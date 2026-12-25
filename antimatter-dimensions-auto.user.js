@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Antimatter Dimensions 開荒自動化 (首次現實前)
 // @namespace    https://ivark.github.io/AntimatterDimensions/
-// @version      2.10.1
+// @version      2.11.0
 // @description  依攻略自動執行全流程 (10 AM → 首次現實 → 自動機協作+一鍵匯入Ninja/符文過濾器/古文字/黑洞 → Cel-1~Cel-6 全自動化 → Cel-7 佩勒 66 組研究樹 → 終局)
 // @author       x11335252
 // @homepageURL  https://github.com/x11335252/antimatter-dimensions-tw-userscripts
@@ -155,6 +155,124 @@
   function setRunning(running) {
     STATE.running = running;
     saveSettings();
+  }
+
+  // ========== 進度狀態保存：頁面重新載入後接續原本的判斷，不用重來 ==========
+  // 跟著遊戲存檔一起存，兩者才對得上。沒存的話，重啟後會重刷普通挑戰、重試剛失敗的挑戰、重進膨脹
+  const RESUME_KEY = "ad_auto_resume_v1"; // 欄位格式有改就換編號，舊資料自動作廢
+  const RESUME_FIELDS = [
+    "ncRegrindLevel", "ncRegrindActive", "ncRegrindTriedLevel", "ncRegrindTriedIds", "ncRegrindStartAt",
+    "ncRegrindPass", "ncRegrindPassStartWorst", "icRegrindRound", "icRegrindTries", "icRegrindStartedAt",
+    "activeAchTask", "achTaskStartedAt", "r43Phase", "achCooldownUntil",
+    "bestGalaxies", "lastRunGalaxies", "lastEternitySig", "icWatch", "icRetryIP", "icSingleTier", "icFreeze",
+    "amSamples", "rgValue", "earlyPushIP", "earlyPushAt", "ttWatch", "lastEPGain",
+    "ecWatch", "ecRetryTT", "epReserveAt", "epReserveFor",
+    "dilationPhase", "dilationPhaseStart", "dilationWatch", "dilationMark", "dilationRetryEP", "epPushWatch",
+    "lastArmageddonAt", "activeLoadout"
+  ];
+  // 記「從什麼時候開始」的欄位：停機期間不能算進去，否則一回來就被當成逾時或推不動
+  const TIMER_FIELDS = [
+    ["ncRegrindStartAt"], ["icRegrindStartedAt"], ["achTaskStartedAt"], ["earlyPushAt"], ["epReserveAt"],
+    ["dilationPhaseStart"], ["icWatch", "checkedAt"], ["icFreeze", "at"], ["ecWatch", "checkedAt"],
+    ["dilationWatch", "checkedAt"], ["epPushWatch", "at"], ["ttWatch", "gainedAt"], ["ttWatch", "bestAt"]
+  ];
+
+  // JSON 存不了 Decimal、Set 與 Infinity，改用帶標記的物件
+  function packValue(v) {
+    if (v instanceof Decimal) return { $decimal: v.toString() };
+    if (v instanceof Set) return { $set: [...v] };
+    if (typeof v === "number" && !Number.isFinite(v)) return { $number: String(v) };
+    if (Array.isArray(v)) return v.map(packValue);
+    if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, packValue(x)]));
+    return v;
+  }
+
+  function unpackValue(v) {
+    if (Array.isArray(v)) return v.map(unpackValue);
+    if (!v || typeof v !== "object") return v;
+    if ("$decimal" in v) return new Decimal(v.$decimal);
+    if ("$set" in v) return new Set(v.$set);
+    if ("$number" in v) return Number(v.$number);
+    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, unpackValue(x)]));
+  }
+
+  function packRunState() {
+    const data = { trackers: packValue(RATE_TRACKERS) };
+    for (const key of RESUME_FIELDS) data[key] = packValue(STATE[key]);
+    return data;
+  }
+
+  function applyRunState(data) {
+    for (const key of RESUME_FIELDS) {
+      const value = unpackValue(data[key]);
+      // 型別不符（資料毀損或舊版沒有這欄）就沿用預設
+      if (value === undefined || value === null || value.constructor !== STATE[key].constructor) continue;
+      // 腳本更新後物件可能多了欄位，用預設值補上
+      STATE[key] = value.constructor === Object ? { ...unpackValue(initialRunState[key]), ...value } : value;
+    }
+    for (const [name, tracker] of Object.entries(unpackValue(data.trackers) || {})) {
+      if (RATE_TRACKERS[name]) Object.assign(RATE_TRACKERS[name], tracker);
+    }
+  }
+
+  function getRunMark() {
+    const rec = player.records;
+    return { created: rec.gameCreatedTime, played: rec.realTimePlayed, realities: player.realities, at: Date.now() };
+  }
+
+  // 是不是同一份進度的延續：匯入別的存檔、讀舊備份或重新開局時，遊玩時間會倒退或跳太多，舊狀態就不能用
+  function isSameRun(prev, cur) {
+    const played = cur.played - prev.played;
+    return prev.created === cur.created && cur.realities >= prev.realities &&
+      played >= -120000 && played <= cur.at - prev.at + 60000;
+  }
+
+  function shiftTimers(ms) {
+    for (const [key, sub] of TIMER_FIELDS) {
+      const holder = sub ? STATE[key] : STATE;
+      const name = sub || key;
+      if (holder[name] > 0) holder[name] += ms;
+    }
+  }
+
+  let runMark = null;
+  let initialRunState = null;
+  let resumeSavedAt = 0;
+
+  function loadRunState() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(RESUME_KEY) || "null");
+      if (!saved || !saved.mark || !saved.state || !isSameRun(saved.mark, getRunMark())) return;
+      applyRunState(saved.state);
+      shiftTimers(Date.now() - saved.mark.at);
+      // 腳本比遊戲存檔晚一點點才存，回來時本輪秒數可能略小；不校正會被誤判成新的一輪
+      const seconds = Time.thisInfinityRealTime.totalSeconds;
+      STATE.amSamples = STATE.amSamples.filter(x => x.t <= seconds);
+      STATE.ttWatch.lastSeconds = Math.max(0, STATE.ttWatch.lastSeconds - 2);
+      for (const tracker of Object.values(RATE_TRACKERS)) tracker.lastT = Math.max(0, tracker.lastT - 2);
+      logMsg("已接續重新載入前的進度判斷");
+    } catch (_) {}
+  }
+
+  // 每個 tick 呼叫：第一次先還原；換了存檔就清掉舊狀態；睡眠或暫停很久就把計時往後移；遊戲存檔時一起存
+  function syncRunState() {
+    if (!initialRunState) {
+      initialRunState = packRunState();
+      loadRunState();
+    }
+    const cur = getRunMark();
+    if (runMark && !isSameRun(runMark, cur)) {
+      applyRunState(initialRunState);
+      logMsg("偵測到換了存檔，重新判斷進度");
+    } else if (runMark && cur.at - runMark.at > 90000) {
+      shiftTimers(cur.at - runMark.at);
+    }
+    runMark = cur;
+    if (GameStorage.lastSaveTime === resumeSavedAt) return;
+    resumeSavedAt = GameStorage.lastSaveTime;
+    try {
+      localStorage.setItem(RESUME_KEY, JSON.stringify({ mark: cur, state: packRunState() }));
+    } catch (_) {}
   }
 
   // 存檔載入完成、離線進度也跑完（遊戲主迴圈已啟動）才算就緒
@@ -4759,6 +4877,7 @@
     if (!STATE.running) return;
     if (!isGameReady()) return;
     try {
+      syncRunState();
       disableConfirmations();
       ensureFastUpdateRate();
       unlockSlowAutobuyers();
@@ -4819,7 +4938,7 @@
 
     panel.innerHTML = `
       <div id="ad-auto-hdr" style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:#0f172a;border-bottom:1px solid #334155;border-radius:10px 10px 0 0;cursor:move;">
-        <span style="font-weight:700;color:#38bdf8;">⚡ AD 全流程自動 v2.10</span>
+        <span style="font-weight:700;color:#38bdf8;">⚡ AD 全流程自動 v2.11</span>
         <button id="ad-auto-min" style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:14px;padding:0 4px;">─</button>
       </div>
       <div id="ad-auto-body" style="padding:10px;display:flex;flex-direction:column;gap:8px;">
