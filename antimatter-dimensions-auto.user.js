@@ -1470,6 +1470,8 @@
       const gained = gainedInfinityPoints();
       const needRG = ipExp >= 233 ? Math.min(3, Replicanti.galaxies.max) : (ipExp >= 200 ? 1 : 0);
       const t = Time.thisInfinityRealTime.totalSeconds;
+      // 剛拿到 RG，反物質還要幾分鐘才爬得上去；沿用之前的峰值會馬上坍縮，等於白等這個 RG
+      if (Replicanti.galaxies.bought > STATE.rgValue.bought && t > STATE.rgValue.at) RATE_TRACKERS.crunch.peak = 0;
       const pastBest = isPastBestRate("crunch", gained, Currency.infinityPoints.value, t, 3);
       const waitRG = isWorthWaitingForRG(gained, Currency.infinityPoints.value, t);
       if (Replicanti.galaxies.bought >= needRG && pastBest && !waitRG && !savingSacrifice) {
