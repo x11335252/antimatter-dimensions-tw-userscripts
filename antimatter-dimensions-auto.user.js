@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Antimatter Dimensions 開荒自動化 (首次現實前)
 // @namespace    https://ivark.github.io/AntimatterDimensions/
-// @version      2.11.3
+// @version      2.11.4
 // @description  依攻略自動執行全流程 (10 AM → 首次現實 → 自動機協作+一鍵匯入Ninja/符文過濾器/古文字/黑洞 → Cel-1~Cel-6 全自動化 → Cel-7 佩勒 66 組研究樹 → 終局)
 // @author       x11335252
 // @homepageURL  https://github.com/x11335252/antimatter-dimensions-tw-userscripts
@@ -1365,14 +1365,34 @@
     return eta < secondsPerTenfold * 4 && seconds < 7200;
   }
 
-  function runInfinityChallenges() {
-    // 先檢查複製子：IP 剛到 1e140 時不能先被 ID／IP 翻倍花掉
-    if (Currency.infinityPoints.gte(1e140)) {
-      Replicanti.unlock();
-      return;
+  // 永恆後 IP 漲得快，剛解鎖就打 IC3 要爬十幾分鐘、IC7 要 4 分鐘；先坍縮幾次讓 IP 高一點，再打只要幾秒。
+  // 首次永恆前 IP 漲得慢，實測解鎖就打比較快
+  const IC_MIN_IP = { 3: new Decimal(1e60), 7: new Decimal(1e125) };
+
+  function getICMinIP(id) {
+    return new Decimal(STATE.icRetryIP[id] || (PlayerProgress.eternityUnlocked() && IC_MIN_IP[id]) || 0);
+  }
+
+  function getNextIC() {
+    const ip = Currency.infinityPoints.value;
+    for (let id = 1; id <= 8; id++) {
+      const ic = InfinityChallenge(id);
+      if (ic.isUnlocked && !ic.isCompleted && ip.gte(getICMinIP(id))) return ic;
     }
-    // 挑戰中也要買：進挑戰時才入帳的 IP 可以立刻變成 ID 與升級
-    buyInfinityStageStuff();
+    return null;
+  }
+
+  function runInfinityChallenges() {
+    // 先檢查複製子：IP 到 1e140 後不能先被 ID／IP 翻倍花掉；但已解鎖的 IC 要先打完，解鎖複製子後就不會再回來打
+    if (Currency.infinityPoints.gte(1e140)) {
+      if (!InfinityChallenge.isRunning && !getNextIC()) {
+        Replicanti.unlock();
+        return;
+      }
+    } else {
+      // 挑戰中也要買：進挑戰時才入帳的 IP 可以立刻變成 ID 與升級
+      buyInfinityStageStuff();
+    }
 
     if (NormalChallenge.isRunning) {
       if (tryRegrindNCTimes()) return;
@@ -1397,12 +1417,10 @@
     STATE.icWatch.id = 0;
 
     // Start next unlocked & incomplete IC
-    for (let id = 1; id <= 8; id++) {
-      const ic = InfinityChallenge(id);
-      if (ic.isUnlocked && !ic.isCompleted && Currency.infinityPoints.gte(STATE.icRetryIP[id] || 0)) {
-        ic.start();
-        return;
-      }
+    const nextIC = getNextIC();
+    if (nextIC) {
+      nextIC.start();
+      return;
     }
 
     configureAllAutobuyersActive(true, AUTOBUYER_MODE.BUY_10);
@@ -1668,8 +1686,13 @@
       }
       const gained = gainedInfinityPoints();
       const t = Time.thisInfinityRealTime.totalSeconds;
-      const waitRG = isWorthWaitingForRG(gained, Currency.infinityPoints.value, t);
-      if (isPastBestRate("crunch", gained, Currency.infinityPoints.value, t, 1) && !waitRG) {
+      const ip = Currency.infinityPoints.value;
+      // 17 TT 以前每輪從頭推 IP：不特地等複製子星系，這輪能漲 1e10 倍就坍縮（實測比等星系、比漲更少就坍縮都快）；
+      // 之後一輪很短，沿用原本的算法
+      const isReady = getEarlyTargetEP() > 0
+        ? gained.gte(ip.times(1e10)) || t > 1800
+        : !isWorthWaitingForRG(gained, ip, t);
+      if (isPastBestRate("crunch", gained, ip, t, 1) && isReady) {
         bigCrunchResetRequest(true);
       }
     }
@@ -1777,11 +1800,12 @@
   }
 
   // 17 TT 以前每一輪都要從頭重建無限，所以比照試算表：一輪推久一點，
-  // 直到 EP 夠買下一批 TT（11 TT 開 TS42、14 TT 開 TS51、17 TT 開 TS61）才永恆，夠了就馬上永恆；IP 兩小時漲不到 10 倍就不再等
+  // 直到 EP 夠買下一批 TT（11 TT 開 TS42、13 TT、17 TT 開 TS61）才永恆，夠了就馬上永恆；
+  // 13 TT 時推到 1e500 IP 就會多 1 個 TT、當場點 TS51，所以直接推到 8 EP，不先拿 4 EP；IP 兩小時漲不到 10 倍就不再等
   function getEarlyTargetEP() {
     const tt = totalTT();
     if (tt >= 17 || Currency.eternities.gte(100)) return 0;
-    return tt < 11 ? (TimeDimension(1).bought > 0 ? 3 : 1) : (tt < 14 ? 4 : 8);
+    return tt < 11 ? (TimeDimension(1).bought > 0 ? 3 : 1) : (tt < 13 ? 4 : 8);
   }
 
   function isHoldingEarlyEternity() {
@@ -4274,6 +4298,14 @@
   // 階段 4：下一個要解鎖的 IC 或無限維度；反物質還差一成以上時，先看每 1e5 倍 IP 一步
   function getUnlockGoal(ic) {
     const { maxAM, maxIP } = player.records.thisEternity;
+    if (ic.isUnlocked) {
+      const minIP = getICMinIP(ic.id);
+      if (Currency.infinityPoints.gte(minIP)) return { text: `進入並完成 IC${ic.id}`, spec: null };
+      return {
+        text: `推至 1e${minIP.exponent} IP 再打 IC${ic.id}（目前 e${Currency.infinityPoints.exponent}）`,
+        spec: { cur: Currency.infinityPoints.value, target: minIP, unit: "IP", mode: "log" }
+      };
+    }
     const targets = [{ am: ic.unlockAM, name: `IC${ic.id}` }];
     if (!InfinityDimension(8).isUnlocked) {
       const next = InfinityDimensions.next();
@@ -4291,6 +4323,25 @@
     return {
       text: `推至 e${am.exponent} AM 解鎖 ${name}（目前 IP ${safeFormat(Currency.infinityPoints.value)}）`,
       spec: { cur: Currency.antimatter.value, target: am, unit: "AM", mode: "log" }
+    };
+  }
+
+  // 階段 6 前期（17 TT 以前）：下一個 TT 或下一次永恆要推到多少 IP，離得遠時每 50 個數量級一步
+  function getEarlyEternityGoal(targetEP) {
+    const { maxIP, maxAM } = player.records.thisEternity;
+    const eternityIP = new Decimal(requiredIPForEP(targetEP));
+    const ttIP = new Decimal(TimeTheoremPurchaseType.ip.cost);
+    const isEternityNext = eternityIP.lte(ttIP);
+    const goal = isEternityNext ? eternityIP : ttIP;
+    const step = getStepTarget(maxIP.clampMin(1).log10(), 50, Math.ceil(goal.log10()));
+    const action = isEternityNext ? `拿 ${targetEP} EP 永恆` : "多買 1 個 TT";
+    const later = isEternityNext ? "" : `；到 1e${Math.ceil(eternityIP.log10())} IP 拿 ${targetEP} EP 永恆`;
+    const title = step < goal.log10() ? `推至 1e${step} IP（接著到 1e${Math.ceil(goal.log10())} ${action}，` : `推至 1e${step} IP：${action}（`;
+    const ttAM = new Decimal(TimeTheoremPurchaseType.am.cost).exponent;
+    const nearTT = maxAM.exponent >= ttAM * 0.95 ? `；AM 到 e${ttAM} 也多 1 個 TT，目前 e${maxAM.exponent}` : "";
+    return {
+      text: `${title}目前 e${maxIP.exponent}，${totalTT()} TT${nearTT}${later}）`,
+      spec: { cur: maxIP, target: Decimal.pow10(step), unit: "IP", mode: "log" }
     };
   }
 
@@ -4537,7 +4588,6 @@
         for (let id = 1; id <= 8; id++) {
           const ic = InfinityChallenge(id);
           if (!ic.isCompleted) {
-            if (ic.isUnlocked) return `進入並完成 IC${id}`;
             return getUnlockGoal(ic).text;
           }
         }
@@ -4556,7 +4606,8 @@
         if (tt >= 117 && Currency.eternities.lt(STATE.farmEternityTarget)) {
           return `刷永恆次數至 ${getEternityStep(STATE.farmEternityTarget)}（目前 ${safeFormat(Currency.eternities.value)}；大目標 ${STATE.farmEternityTarget} 次）`;
         }
-        const stops = [9, 11, 17, 22, 40, 54, 67, 100, 130];
+        if (getEarlyTargetEP() > 0) return getEarlyEternityGoal(getEarlyTargetEP()).text;
+        const stops = [17, 22, 40, 54, 67, 100, 130];
         const nextTT = stops.find(x => tt < x) || 130;
         return `推進至 ${getTTStep(nextTT)} TT（目前 ${tt} TT；大目標 130 TT 進 EC1×1）`;
       }
@@ -4764,7 +4815,6 @@
         for (let id = 1; id <= 8; id++) {
           const ic = InfinityChallenge(id);
           if (!ic.isCompleted) {
-            if (ic.isUnlocked) return null;
             return getUnlockGoal(ic).spec;
           }
         }
@@ -4783,7 +4833,8 @@
         if (tt >= 117 && Currency.eternities.lt(STATE.farmEternityTarget)) {
           return { cur: Currency.eternities.value, target: new Decimal(getEternityStep(STATE.farmEternityTarget)), unit: "永恆", mode: "linear" };
         }
-        const stops = [9, 11, 17, 22, 40, 54, 67, 100, 130];
+        if (getEarlyTargetEP() > 0) return getEarlyEternityGoal(getEarlyTargetEP()).spec;
+        const stops = [17, 22, 40, 54, 67, 100, 130];
         const nextTT = stops.find(x => tt < x) || 130;
         return { cur: new Decimal(tt), target: new Decimal(getTTStep(nextTT)), unit: "TT", mode: "linear" };
       }
