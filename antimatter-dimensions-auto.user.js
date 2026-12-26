@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Antimatter Dimensions 開荒自動化 (首次現實前)
 // @namespace    https://ivark.github.io/AntimatterDimensions/
-// @version      2.11.2
+// @version      2.11.3
 // @description  依攻略自動執行全流程 (10 AM → 首次現實 → 自動機協作+一鍵匯入Ninja/符文過濾器/古文字/黑洞 → Cel-1~Cel-6 全自動化 → Cel-7 佩勒 66 組研究樹 → 終局)
 // @author       x11335252
 // @homepageURL  https://github.com/x11335252/antimatter-dimensions-tw-userscripts
@@ -594,6 +594,11 @@
     return 0;
   }
 
+  // 剛打破無限時 IP 太少，硬打 C2、C9 會拖很久（首次打破無限時要十幾分鐘）；先推 IP，買到 BIU21（1e5 IP）再回頭打
+  function getNextNCAfterBreak() {
+    return BreakInfinityUpgrade.infinitiedMult.isBought ? getNextIncompleteNC() : 0;
+  }
+
   function handleActiveNormalChallenge(fastRegrind = false) {
     const nc = NormalChallenge.current;
     if (!nc) return false;
@@ -975,17 +980,18 @@
       BreakInfinityUpgrade.ipGen.purchase();
     }
 
-    // 1. Finish all remaining Normal Challenges first (exit leftover already-completed NC from before reload)
+    // 1. Finish remaining Normal Challenges once BIU21 is bought (exit leftover NC from before reload, or one started too early)
     if (NormalChallenge.isRunning) {
       if (tryRegrindNCTimes()) return;
-      if (NormalChallenge.current.isCompleted && STATE.activeAchTask === "") {
+      const isTooEarly = !BreakInfinityUpgrade.infinitiedMult.isBought;
+      if ((NormalChallenge.current.isCompleted || isTooEarly) && STATE.activeAchTask === "") {
         NormalChallenge.current.exit();
         return;
       }
       handleActiveNormalChallenge(false);
       return;
     }
-    const nextNC = getNextIncompleteNC();
+    const nextNC = getNextNCAfterBreak();
     if (nextNC > 0) {
       NormalChallenge(nextNC).start();
       return;
@@ -1771,12 +1777,14 @@
   }
 
   // 17 TT 以前每一輪都要從頭重建無限，所以比照試算表：一輪推久一點，
-  // 直到 EP 夠買下一批 TT（11 TT 開 TS42、14 TT 開 TS51、17 TT 開 TS61）才永恆；IP 兩小時漲不到 10 倍就不再等
-  function isHoldingEarlyEternity(gained) {
+  // 直到 EP 夠買下一批 TT（11 TT 開 TS42、14 TT 開 TS51、17 TT 開 TS61）才永恆，夠了就馬上永恆；IP 兩小時漲不到 10 倍就不再等
+  function getEarlyTargetEP() {
     const tt = totalTT();
-    if (tt >= 17 || Currency.eternities.gte(100)) return false;
-    const targetEP = tt < 11 ? (TimeDimension(1).bought > 0 ? 3 : 1) : (tt < 14 ? 4 : 8);
-    if (gained.gte(targetEP)) return false;
+    if (tt >= 17 || Currency.eternities.gte(100)) return 0;
+    return tt < 11 ? (TimeDimension(1).bought > 0 ? 3 : 1) : (tt < 14 ? 4 : 8);
+  }
+
+  function isHoldingEarlyEternity() {
     const ip = player.records.thisEternity.maxIP;
     const now = Date.now();
     if (ip.lt(STATE.earlyPushIP) || ip.gte(STATE.earlyPushIP.times(10))) {
@@ -1820,11 +1828,13 @@
     if (!Player.canEternity) return false;
     const t = Time.thisEternityRealTime.totalSeconds;
     const gained = gainedEternityPoints();
-    if (isHoldingEarlyEternity(gained) || isPushingForTT(t)) return false;
+    const targetEP = getEarlyTargetEP();
+    const hasReachedTarget = targetEP > 0 && gained.gte(targetEP);
+    if ((targetEP > 0 && !hasReachedTarget && isHoldingEarlyEternity()) || isPushingForTT(t)) return false;
     const base = Decimal.max(Currency.eternityPoints.value, player.records.thisReality.maxEP);
     // 100 次永恆前，一輪很短時先衝永恆次數拿里程碑
     const rushMilestones = Currency.eternities.lt(100) && t < 60;
-    if (!rushMilestones && !(isPastBestRate("eternity", gained, base, t, 5) && t > RATE_TRACKERS.eternity.peakAt * 1.5 + 20)) return false;
+    if (!rushMilestones && !hasReachedTarget && !(isPastBestRate("eternity", gained, base, t, 5) && t > RATE_TRACKERS.eternity.peakAt * 1.5 + 20)) return false;
     if (TimeStudy(181).isBought && Player.canCrunch) bigCrunchResetRequest(true);
     STATE.lastEPGain = gained;
     eternity(false, true);
@@ -4460,7 +4470,7 @@
 
       // Phase 3: Break Infinity -> 5e11 IP
       if (!BreakInfinityUpgrade.galaxyBoost.isBought) {
-        const nextNC = getNextIncompleteNC();
+        const nextNC = getNextNCAfterBreak();
         if (nextNC > 0) {
           const left = [2,3,4,5,6,7,8,9,10,11,12].filter(i => !NormalChallenge(i).isCompleted).length;
           return `完成普通挑戰 C${nextNC}（剩餘 ${left} 個）`;
@@ -4704,7 +4714,7 @@
 
       // Phase 3: Break Infinity -> 5e11 IP
       if (!BreakInfinityUpgrade.galaxyBoost.isBought) {
-        if (getNextIncompleteNC() > 0) return null;
+        if (getNextNCAfterBreak() > 0) return null;
         const preID1BIU = [
           BreakInfinityUpgrade.totalAMMult, BreakInfinityUpgrade.currentAMMult,
           BreakInfinityUpgrade.infinitiedMult, BreakInfinityUpgrade.achievementMult,
@@ -5078,7 +5088,9 @@
     } else if (!player.break) {
       runFirstInfinityToBreak();
     } else if (!BreakInfinityUpgrade.galaxyBoost.isBought) {
-      if (PlayerProgress.eternityUnlocked() && !NormalChallenge.isRunning && getNextIncompleteNC() <= 0) rebuildInfinityAfterEternity();
+      // 只有還沒買齊無限升級時才需要重建流程；買齊後用階段 3 的短局刷 IP 快很多
+      const needsRebuild = PlayerProgress.eternityUnlocked() && !InfinityUpgrade.skipResetGalaxy.isBought;
+      if (needsRebuild && !NormalChallenge.isRunning) rebuildInfinityAfterEternity();
       else runBreakInfinity();
     } else if (!Replicanti.areUnlocked) {
       runInfinityChallenges();
