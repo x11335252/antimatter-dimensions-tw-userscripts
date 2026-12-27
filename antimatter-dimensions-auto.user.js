@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Antimatter Dimensions 開荒自動化 (首次現實前)
 // @namespace    https://ivark.github.io/AntimatterDimensions/
-// @version      2.11.4
+// @version      2.11.5
 // @description  依攻略自動執行全流程 (10 AM → 首次現實 → 自動機協作+一鍵匯入Ninja/符文過濾器/古文字/黑洞 → Cel-1~Cel-6 全自動化 → Cel-7 佩勒 66 組研究樹 → 終局)
 // @author       x11335252
 // @homepageURL  https://github.com/x11335252/antimatter-dimensions-tw-userscripts
@@ -23,12 +23,11 @@
 
   // 各 TT 節點的研究樹（攻略 6.3 節）：67~99 TT 走 ID 路，點得出 TS171（100 TT）才換 TD 路
   const EARLY_ETERNITY_TREES = [
-    { minTT: 120, tree: "11,21,22,31,32,33,42,51,61,73,83,93,103,111,121,131,141,151,161,162,171|0" },
-    { minTT: 107, tree: "11,22,32,42,51,61,73,83,93,103,111,121,131,141,151,161,162,171|0" },
-    { minTT: 100, tree: "11,22,32,42,51,61,73,83,93,103,111,121,131,141,151,161,171|0" },
-    { minTT: 67,  tree: "11,22,32,42,51,61,72,82,92,102,111,121,131,141,151,161,162|0" },
-    { minTT: 59,  tree: "11,22,32,42,51,61,71,81,91,101,111,121,131,141|0" },
-    { minTT: 54,  tree: "11,22,32,42,51,61,71,81,91,101,111,122|0" },
+    // 54 TT 起走放置路（122、132、142）：一輪十幾秒時，主動路（121）的加成只剩一半以下，實測 EP 少一半
+    // 100 TT 點得出研究 171 後，時間維度路最快（和攻略一樣）
+    { minTT: 100, tree: "11,22,32,42,51,61,73,83,93,103,111,122,132,142,151,161,171,162,21,33,31,41|0" },
+    { minTT: 93,  tree: "11,22,32,42,51,61,72,82,92,102,111,122,132,142,151,161,162,21,33|0" },
+    { minTT: 54,  tree: "11,22,32,42,51,61,71,81,91,101,111,122,132,142,151,161,162,21,33|0" },
     { minTT: 52,  tree: "11,22,32,42,51,61,72,82,92,102,111|0" },
     { minTT: 45,  tree: "11,22,32,42,51,61,71,81,91,101,111,21,33|0" },
     { minTT: 40,  tree: "11,22,32,42,51,61,72,82,92,102|0" },
@@ -38,6 +37,9 @@
     { minTT: 0,   tree: "11,21,22,33|0" }
   ];
 
+  const EP_SHARE_TD = 0.05; // 時間維度單價不超過大目標的幾分之幾才買
+  const EP_SHARE_TT = 0.2; // TT 單價不超過大目標的幾分之幾才買
+  const TT_PUSH_LIMIT = 0.7; // 長推估計時間不超過「用 EP 買 1 個 TT」的幾倍
   const ETERNITY_FARM_TREE = "11,21,22,31,32,41,42,51,61,72,82,92,102,111,121,131,141,151,161,162,171|0";
   // 膨脹外推 EP 用（攻略 8.6 的 7865 TT 全暗樹）：TS201 要先有 TS192，少了它第二條路徑永遠點不出來；
   // 最後的 71~101 要等 DU8（三條路徑全開）才買得到
@@ -90,6 +92,7 @@
     seenNormalAchs: new Set(),
     seenSecretAchs: new Set(),
     lastGoalKey: "",
+    lastGoalPurchases: 0,
     bestGalaxies: 0,
     lastRunGalaxies: 0,
     icWatch: { id: 0, checkedAt: 0, bestAM: 0 },
@@ -101,7 +104,9 @@
     epPushWatch: { at: 0, maxEP: new Decimal(0) },
     dilationMark: { powerKey: "", maxEP: new Decimal(0), dt: new Decimal(0) },
     dilationRetryEP: new Decimal(0),
-    ttWatch: { tt: 0, gainedAt: 0, pushing: false, bestIP: 0, bestAt: 0, lastSeconds: 0 },
+    ttPush: { samples: [], bestRate: 0, goal: null, failedTT: 0, failedAt: 0 },
+    fastEternity: { tt: 0, left: 0 },
+    epRate: { rate: 0, at: 0 },
     lastEPGain: new Decimal(0),
     rgValue: { bought: 0, gainedLog: 0, at: 0, delta: 3 },
     ecWatch: { key: "", checkedAt: 0, bestIP: 0 },
@@ -166,7 +171,7 @@
     "ncRegrindPass", "ncRegrindPassStartWorst", "icRegrindRound", "icRegrindTries", "icRegrindStartedAt",
     "activeAchTask", "achTaskStartedAt", "r43Phase", "achCooldownUntil",
     "bestGalaxies", "lastRunGalaxies", "lastEternitySig", "icWatch", "icRetryIP", "icSingleTier", "icFreeze",
-    "amSamples", "rgValue", "earlyPushIP", "earlyPushAt", "ttWatch", "ttHistory", "lastEPGain",
+    "amSamples", "rgValue", "earlyPushIP", "earlyPushAt", "ttPush", "fastEternity", "epRate", "ttHistory", "lastEPGain",
     "ecWatch", "ecRetryTT", "epReserveAt", "epReserveFor",
     "dilationPhase", "dilationPhaseStart", "dilationWatch", "dilationMark", "dilationRetryEP", "epPushWatch",
     "lastArmageddonAt", "activeLoadout"
@@ -175,7 +180,7 @@
   const TIMER_FIELDS = [
     ["ncRegrindStartAt"], ["icRegrindStartedAt"], ["achTaskStartedAt"], ["earlyPushAt"], ["epReserveAt"],
     ["dilationPhaseStart"], ["icWatch", "checkedAt"], ["icFreeze", "at"], ["ecWatch", "checkedAt"],
-    ["dilationWatch", "checkedAt"], ["epPushWatch", "at"], ["ttWatch", "gainedAt"], ["ttWatch", "bestAt"]
+    ["dilationWatch", "checkedAt"], ["epPushWatch", "at"], ["ttPush", "failedAt"]
   ];
 
   // JSON 存不了 Decimal、Set 與 Infinity，改用帶標記的物件
@@ -249,7 +254,8 @@
       // 腳本比遊戲存檔晚一點點才存，回來時本輪秒數可能略小；不校正會被誤判成新的一輪
       const seconds = Time.thisInfinityRealTime.totalSeconds;
       STATE.amSamples = STATE.amSamples.filter(x => x.t <= seconds);
-      STATE.ttWatch.lastSeconds = Math.max(0, STATE.ttWatch.lastSeconds - 2);
+      const eternitySeconds = Time.thisEternityRealTime.totalSeconds;
+      STATE.ttPush.samples = STATE.ttPush.samples.filter(x => x.t <= eternitySeconds);
       for (const tracker of Object.values(RATE_TRACKERS)) tracker.lastT = Math.max(0, tracker.lastT - 2);
       logMsg("已接續重新載入前的進度判斷");
     } catch (_) {}
@@ -1621,12 +1627,43 @@
     }
   }
 
+  // 130 TT 以前的 EP 分配照攻略：5 倍 EP（每次讓 EP 變 5 倍）與永恆升級 1~4 是大目標，先存最便宜的那個；
+  // 時間維度與 TT 比大目標便宜很多時才順手買（攻略各段的上限大約就是 1/10 與 1/4，時間維度再低一點更快），否則 EP 會一直花在小東西上
+  function getEPSavingGoal() {
+    const goals = [{ name: "買 5 倍 EP", cost: EternityUpgrade.epMult.cost }];
+    const upgrades = [EternityUpgrade.idMultEP, EternityUpgrade.idMultEternities, EternityUpgrade.idMultICRecords, EternityUpgrade.tdMultAchs];
+    upgrades.forEach((eu, i) => {
+      if (!eu.isBought) goals.push({ name: `買永恆升級 ${i + 1}`, cost: new Decimal(eu.cost) });
+    });
+    return goals.reduce((x, y) => (y.cost.lt(x.cost) ? y : x));
+  }
+
+  // 54 TT 點得出研究 122（EP 35 倍），比 5 倍 EP 還值得，快到時 EP 與長推都先給 TT
+  const isNearStudy122 = () => totalTT() >= 49 && totalTT() < 54;
+  const getTTShare = () => (isNearStudy122() ? 0.5 : EP_SHARE_TT);
+
+  function spendEarlyEternityPoints() {
+    for (const ab of Autobuyer.timeDimension.zeroIndexed) ab.isActive = false;
+    if (Autobuyer.timeTheorem.isUnlocked) Autobuyer.timeTheorem.isActive = false;
+    buyEternityUpgrades();
+    const goalCost = getEPSavingGoal().cost;
+    for (let tier = 1; tier <= 4; tier++) {
+      while (TimeDimension(tier).cost.lte(goalCost.times(EP_SHARE_TD)) && buySingleTimeDimension(tier));
+    }
+    buyTheoremsWithoutEP();
+    while (TimeTheoremPurchaseType.ep.cost.lte(goalCost.times(getTTShare())) && TimeTheoremPurchaseType.ep.purchase(false));
+  }
+
   // 優先順序照試算表：5 倍 EP ＞ 永恆升級 ＞ 時間維度 ＞ TT。5 倍 EP 在 20 次永恆內存得到就先存
   function spendEternityPoints() {
     // 17 TT 以前每 1 EP 都關鍵：先買 1 個第一時間維度（之後才能買 TT），其餘全部買 TT
     if (totalTT() < 17 && Currency.eternities.lt(100)) {
       if (TimeDimension(1).bought === 0) buySingleTimeDimension(1);
       TimeTheorems.buyMax(true);
+      return;
+    }
+    if (totalTT() < 130 && !allECsDone()) {
+      spendEarlyEternityPoints();
       return;
     }
     EternityUpgrade.epMult.buyMax(true);
@@ -1701,17 +1738,18 @@
   function farmEternities(targetCount) {
     setPhase("刷永恆次數", `目前 ${safeFormat(Currency.eternities.value)} / 目標 ${targetCount}`);
     ensureStudyTree(ETERNITY_FARM_TREE);
-    if (Autobuyer.galaxy.isUnlocked) Autobuyer.galaxy.isActive = false;
-    if (Autobuyer.dimboost.isUnlocked) Autobuyer.dimboost.isActive = false;
+    setGameTickTask("farm");
+  }
+
+  // 刷永恆次數的一步：夠永恆就永恆，不管拿多少 EP
+  function farmEternityTick() {
     if (Player.canEternity) {
       eternity(false, true);
       return;
     }
-    if (Player.canCrunch && gainedInfinityPoints().gte(Currency.infinityPoints.value.times(1e50).clampMin(1e100))) {
-      bigCrunchResetRequest(true);
-      return;
-    }
-    maxAll();
+    InfinityDimensions.buyMax();
+    buyAndResetRepeatedly();
+    crunchFastPush(1e80);
   }
 
   function farmInfinities(targetCount, treeStr) {
@@ -1742,11 +1780,12 @@
   }
 
   // ========== PHASE 6: Early Eternity (0 -> 130 TT) ==========
-  // 重跑 IC1~IC8 壓低最佳時間來加強永恆升級 3。遊戲更新頻率會限制能壓到多低，
-  // 所以每個 IC 每輪最多試 3 次，不強求 <100ms；變強後（67 TT、125 TT）再各補一輪
+  // 重跑 IC1~IC8 壓低最佳時間來加強永恆升級 3，總和 0.61 秒就到上限 6.4e14 倍。
+  // 一個 IC 只有幾個遊戲 tick，等腳本自己的循環才動手會慢好幾倍，所以重刷時每個遊戲 tick 都操作；
+  // 每個 IC 每輪最多試 3 次，變強後再補一輪，直到上限
   function regrindICTimes() {
     const round = STATE.icRegrindRound;
-    const minTT = [0, 67, 125][round];
+    const minTT = [0, 40, 45, 54, 67, 85, 125][round];
     const eu3 = EternityUpgrade.idMultICRecords;
     if (minTT === undefined || !eu3.isBought || totalTT() < minTT) return false;
     if (InfinityChallenge.isRunning) {
@@ -1755,6 +1794,7 @@
         InfinityChallenge.current.exit();
         return true;
       }
+      setGameTickTask("ic");
       handleActiveIC();
       return true;
     }
@@ -1769,8 +1809,112 @@
     }
     STATE.icRegrindTries[next] = (STATE.icRegrindTries[next] || 0) + 1;
     STATE.icRegrindStartedAt = Date.now();
+    setGameTickTask("ic");
     InfinityChallenge(next).start();
+    rushActiveIC();
     return true;
+  }
+
+  // 起始反物質就夠買到下一次提升或星系時，同一個 tick 內連續「買滿 → 重置」，最後一定要買回維度，
+  // 不然每次重置都空等一個 tick（重刷 IC 會從 1 個 tick 變成 4 個）
+  function buyAndResetRepeatedly() {
+    for (let i = 0; i < 10; i++) {
+      maxAll();
+      if (Galaxy.canBeBought && Galaxy.requirement.isSatisfied) requestGalaxyReset(true);
+      else if (DimBoost.canBeBought && DimBoost.requirement.isSatisfied) requestDimensionBoost(true);
+      else return;
+    }
+    maxAll();
+  }
+
+  function rushActiveIC() {
+    buyAndResetRepeatedly();
+    handleActiveIC();
+    if (InfinityChallenge.isRunning) maxAll();
+  }
+
+  // 以秒計較的動作（重刷 IC、早期永恆的短局）每個遊戲 tick 都操作一次：
+  // 一輪永恆只有十幾秒，等腳本自己的循環（0.12 秒）才動手，每分鐘拿到的 EP 會少一半以上
+  let isGameTickHooked = false;
+  function hookGameTick() {
+    if (isGameTickHooked) return;
+    isGameTickHooked = true;
+    EventHub.logic.on(GAME_EVENT.GAME_TICK_AFTER, () => {
+      if (!STATE.running || Date.now() - gameTickTask.at > 1000) return;
+      if (gameTickTask.name === "ic" && InfinityChallenge.isRunning) rushActiveIC();
+      if (player.challenge.infinity.current || player.challenge.eternity.current) return;
+      if (gameTickTask.name === "push") fastPushTick();
+      if (gameTickTask.name === "farm") farmEternityTick();
+    });
+  }
+
+  // 每個 tick 要做的事由腳本的主循環指定，主循環每次開頭先清掉，所以離開這個階段就會停
+  const gameTickTask = { name: "", at: 0 };
+  function setGameTickTask(name) {
+    if (name) hookGameTick();
+    gameTickTask.name = name;
+    gameTickTask.at = Date.now();
+  }
+
+  // 早期永恆（17 TT 起）的一步：買滿、坍縮、永恆
+  function fastPushTick() {
+    InfinityDimensions.buyMax();
+    buyAndResetRepeatedly();
+    if (Sacrifice.canSacrifice && Sacrifice.nextBoost.gte(2)) sacrificeReset();
+    maxAll();
+    crunchFastPush();
+    if (STATE.fastEternity.left > 0) {
+      runFastEternity();
+    } else if (eternityAtBestRate()) {
+      ensureEarlyEternityTree();
+      startFastEternities();
+    }
+  }
+
+  // 攻略：自動大坍縮 1e35 倍（實測比漲更少就坍縮、比原本的算法都快）；推到漲不了那麼多時才改用原本的算法
+  function crunchFastPush(minMultiple = 1e35) {
+    if (!Player.canCrunch) return;
+    const gained = gainedInfinityPoints();
+    const ip = Currency.infinityPoints.value;
+    const t = Time.thisInfinityRealTime.totalSeconds;
+    const isPastBest = isPastBestRate("crunch", gained, ip, t, 1);
+    const isReady = gained.gte(ip.clampMin(1).times(minMultiple)) ||
+      (!Player.canEternity && ip.plus(gained).gte(Player.eternityGoal)) ||
+      (t > 20 && isPastBest && !isWorthWaitingForRG(gained, ip, t));
+    if (!isReady) return;
+    crunchTimes = [crunchTimes[1], Time.thisEternityRealTime.totalSeconds];
+    bigCrunchResetRequest(true);
+  }
+
+  // 每次坍縮後 EP 會停一下才又往上，所以要峰值之後又坍縮過兩次、還是沒有更好，才算真的過了峰值
+  let crunchTimes = [0, 0];
+  function hasCrunchedTwiceSince(seconds) {
+    const t = Time.thisEternityRealTime.totalSeconds;
+    return crunchTimes[0] > seconds && crunchTimes[0] < crunchTimes[1] && crunchTimes[1] <= t;
+  }
+
+  // 研究 92 依最快永恆時間加成無限維度，2 秒到上限：換到無限維度路後（TT 變多也再試），連續快速永恆幾次壓低時間。
+  // 攻略：自動大坍縮 1e35 倍、能永恆就永恆
+  function startFastEternities() {
+    const fast = STATE.fastEternity;
+    const tt = totalTT();
+    if (!TimeStudy(92).isBought || fast.tt === tt || player.records.bestEternity.time <= 2000) return false;
+    Object.assign(fast, { tt, left: 5 });
+    return true;
+  }
+
+  function runFastEternity() {
+    const fast = STATE.fastEternity;
+    if (Time.thisEternityRealTime.totalSeconds > 60) {
+      fast.left = 0;
+      return;
+    }
+    if (!Player.canEternity) return;
+    STATE.lastEPGain = gainedEternityPoints();
+    eternity(false, true);
+    ensureEarlyEternityTree();
+    fast.left--;
+    if (fast.left === 0) logMsg(`⚡ 快速永恆完成，最快 ${(player.records.bestEternity.time / 1000).toFixed(1)} 秒`);
   }
 
   function runEarlyEternity() {
@@ -1789,6 +1933,10 @@
     ensureEarlyEternityTree();
 
     setPhase("階段 6：早期永恆", `TT ${tt} / 130 | EP ${safeFormat(Currency.eternityPoints.value)}`);
+    if (tt >= 17) {
+      setGameTickTask("push");
+      return;
+    }
     doSmartCrunchAndPush();
     eternityAtBestRate();
   }
@@ -1797,6 +1945,9 @@
     const tt = totalTT();
     const picked = EARLY_ETERNITY_TREES.find(x => tt >= x.minTT) || EARLY_ETERNITY_TREES[EARLY_ETERNITY_TREES.length - 1];
     ensureStudyTree(picked.tree, false, true);
+    // 早期 TT 少時先點了旁支（例如 21、33），後面的主線就買不起；同樣的 TT 重排能多點主線時，下次永恆重置研究
+    const ideal = trimTree(picked.tree, tt).replace("|0", "").split(",").map(Number);
+    if (ideal.some(id => id > 0 && !TimeStudy(id).isBought)) player.respec = true;
   }
 
   // 17 TT 以前每一輪都要從頭重建無限，所以比照試算表：一輪推久一點，
@@ -1819,46 +1970,97 @@
   }
 
   // TT 有三個來源（反物質、IP、EP）。只追求 EP／分的短局碰不到下一個反物質／IP 門檻，
-  // 所以 30 分鐘沒有新 TT 時，下一輪改成長推：推到 IP 5 分鐘漲不到 1% 才永恆
-  function isPushingForTT(seconds) {
-    const watch = STATE.ttWatch;
-    const now = Date.now();
+  // 所以該永恆時先估：再推多久會碰到門檻？比用 EP 買 1 個 TT 還快，這一輪就繼續推（攻略的「長推」）
+  function recordTTPushSample() {
+    const push = STATE.ttPush;
+    const t = Time.thisEternityRealTime.totalSeconds;
+    const last = push.samples[push.samples.length - 1];
+    if (last && t < last.t) Object.assign(push, { samples: [], bestRate: 0, goal: null });
+    if (Player.canEternity && t > 5) {
+      const rate = gainedEternityPoints().dividedBy(t).toNumber();
+      push.bestRate = Math.max(push.bestRate, rate);
+      if (rate > STATE.epRate.rate) STATE.epRate = { rate, at: t };
+    }
+    if (last && t >= last.t && t < last.t * 1.1 + 2) return;
+    const rec = player.records.thisEternity;
+    push.samples.push({ t, am: rec.maxAM.clampMin(1).log10(), ip: rec.maxIP.clampMin(1).log10() });
+    if (push.samples.length > 40) push.samples.shift();
+  }
+
+  // 估到下一個反物質／IP 的 TT 門檻還要幾秒：成長越來越慢，大致與「時間的對數」成正比
+  function getTTPushGoal() {
+    const { samples } = STATE.ttPush;
+    const t = Time.thisEternityRealTime.totalSeconds;
+    const past = samples.filter(x => x.t <= t / 1.4).pop();
+    if (!past || past.t <= 0) return null;
+    const rec = player.records.thisEternity;
+    const goals = [
+      { unit: "AM", key: "am", cost: TimeTheoremPurchaseType.am.cost, now: rec.maxAM },
+      { unit: "IP", key: "ip", cost: TimeTheoremPurchaseType.ip.cost, now: rec.maxIP }
+    ].map(g => {
+      const now = g.now.clampMin(1).log10();
+      const slope = (now - past[g.key]) / Math.log(t / past.t);
+      const seconds = slope > 0 ? t * (Math.exp((g.cost.log10() - now) / slope) - 1) : Infinity;
+      return { unit: g.unit, target: g.cost.exponent, seconds };
+    });
+    // 兩邊差不多時不要換來換去：正在推的那個優先，另一個快一倍以上才換
+    const isPushed = g => STATE.ttPush.goal && STATE.ttPush.goal.unit === g.unit;
+    const score = g => (isPushed(g) ? g.seconds / 2 : g.seconds);
+    return score(goals[0]) <= score(goals[1]) ? goals[0] : goals[1];
+  }
+
+  // 每秒 EP 對時間常有好幾個峰：TT 變多後，推 100~300 秒比停在前面的小峰好得多。
+  // 長推時會順便記下最好的一次；這一輪離那個水準還遠，就推到差不多的時間再說，真的到不了就重新記
+  function isBelowKnownRate(t) {
+    const known = STATE.epRate;
+    if (STATE.ttPush.bestRate >= known.rate * 0.8) return false;
+    if (t < known.at * 1.5) return true;
+    STATE.epRate = { rate: STATE.ttPush.bestRate, at: t };
+    return false;
+  }
+
+  function isPushingForTT() {
+    const push = STATE.ttPush;
     const tt = totalTT();
     if (tt < 17 || Currency.eternities.lt(100)) return false;
-    if (tt !== watch.tt) {
-      watch.tt = tt;
-      watch.gainedAt = now;
+    // 推不到就先回去刷 EP；多了 TT 或過了 10 分鐘再試
+    if (tt === push.failedTT && Date.now() - push.failedAt < 600000) return false;
+    const goal = getTTPushGoal();
+    if (!goal) return false;
+    const epCost = TimeTheoremPurchaseType.ep.cost;
+    const worthEP = tt < 130 ? Decimal.min(epCost, getEPSavingGoal().cost.times(getTTShare())) : epCost;
+    const epSeconds = worthEP.dividedBy(Math.max(push.bestRate, 1e-9)).toNumber();
+    if (goal.seconds > epSeconds * (isNearStudy122() ? 2 : TT_PUSH_LIMIT)) {
+      if (push.goal) Object.assign(push, { goal: null, failedTT: tt, failedAt: Date.now() });
+      return false;
     }
-    const ip = player.records.thisEternity.maxIP.clampMin(1).log10();
-    if (!watch.pushing) {
-      if (now - watch.gainedAt < 1800000) return false;
-      Object.assign(watch, { pushing: true, bestIP: ip, bestAt: now, lastSeconds: seconds });
-      logMsg(`📈 30 分鐘沒有新 TT，這一輪改成長推（目前 ${tt} TT）`);
+    if (!push.goal || push.goal.target !== goal.target || push.goal.unit !== goal.unit) {
+      logMsg(`📈 這一輪改成長推：推到 1e${goal.target} ${goal.unit}，多買 1 個 TT（目前 ${tt} TT）`);
     }
-    if (seconds < watch.lastSeconds) watch.bestIP = 0;
-    watch.lastSeconds = seconds;
-    if (ip > watch.bestIP * 1.01 + 1) {
-      watch.bestIP = ip;
-      watch.bestAt = now;
-    }
-    if (now - watch.bestAt < 300000) return true;
-    watch.pushing = false;
-    watch.gainedAt = now;
-    return false;
+    push.goal = goal;
+    return true;
   }
 
   // 依 EP 平均成長率決定何時永恆；EP 會花掉，所以用本次現實持有過的最高 EP 當基準
   function eternityAtBestRate() {
+    recordTTPushSample();
     if (!Player.canEternity) return false;
     const t = Time.thisEternityRealTime.totalSeconds;
     const gained = gainedEternityPoints();
     const targetEP = getEarlyTargetEP();
     const hasReachedTarget = targetEP > 0 && gained.gte(targetEP);
-    if ((targetEP > 0 && !hasReachedTarget && isHoldingEarlyEternity()) || isPushingForTT(t)) return false;
+    if (targetEP > 0 && !hasReachedTarget && isHoldingEarlyEternity()) return false;
     const base = Decimal.max(Currency.eternityPoints.value, player.records.thisReality.maxEP);
     // 100 次永恆前，一輪很短時先衝永恆次數拿里程碑
     const rushMilestones = Currency.eternities.lt(100) && t < 60;
-    if (!rushMilestones && !hasReachedTarget && !(isPastBestRate("eternity", gained, base, t, 5) && t > RATE_TRACKERS.eternity.peakAt * 1.5 + 20)) return false;
+    // 每個 tick 都操作時一輪只有十幾秒，峰值過後不用再多等那麼久
+    const isFast = gameTickTask.name === "push";
+    const isPastPeak = isPastBestRate("eternity", gained, base, t, isFast ? 0.5 : 5);
+    const { peakAt } = RATE_TRACKERS.eternity;
+    const isAtKnownBest = STATE.ttPush.bestRate >= STATE.epRate.rate * 0.85 && t > peakAt * 1.1 + 2;
+    const isPastBest = isPastPeak && (t > peakAt * 1.5 + 20 || (isFast && (isAtKnownBest || hasCrunchedTwiceSince(peakAt))));
+    if (!rushMilestones && !hasReachedTarget && !isPastBest) return false;
+    if ((isFast && isBelowKnownRate(t)) || isPushingForTT()) return false;
     if (TimeStudy(181).isBought && Player.canCrunch) bigCrunchResetRequest(true);
     STATE.lastEPGain = gained;
     eternity(false, true);
@@ -4345,6 +4547,42 @@
     };
   }
 
+  // 17~130 TT：正在長推就顯示要推到哪；否則顯示正在存 EP 買什麼（取腳本接下來會買的東西裡最便宜的）
+  function getEarlyEPGoal() {
+    const tt = totalTT();
+    const push = STATE.ttPush.goal;
+    if (push) {
+      const cur = push.unit === "AM" ? player.records.thisEternity.maxAM : player.records.thisEternity.maxIP;
+      return {
+        text: `長推至 1e${push.target} ${push.unit}：多買 1 個 TT（目前 e${cur.exponent}，${tt} TT；大目標 130 TT 進 EC1×1）`,
+        spec: { cur, target: Decimal.pow10(push.target), unit: push.unit, mode: "log", seconds: push.seconds, label: "依這一輪速度" }
+      };
+    }
+    const saving = getEPSavingGoal();
+    const items = [
+      { name: "多買 1 個 TT", cost: TimeTheoremPurchaseType.ep.cost, share: getTTShare() },
+      ...[1, 2, 3, 4].map(tier => ({ name: `買第 ${tier} 時間維度`, cost: TimeDimension(tier).cost, share: EP_SHARE_TD }))
+    ].filter(x => x.cost.lte(saving.cost.times(x.share)));
+    const next = items.reduce((x, y) => (y.cost.lt(x.cost) ? y : x), { name: saving.name, cost: saving.cost, isMain: true });
+    const later = next.isMain ? "" : `；接著存 ${safeFormat(saving.cost)} EP ${saving.name}`;
+    const cur = Currency.eternityPoints.value;
+    return {
+      text: `存到 ${safeFormat(next.cost)} EP：${next.name}（目前 ${safeFormat(cur)} EP，${tt} TT${later}；大目標 130 TT 進 EC1×1）`,
+      spec: { cur, target: next.cost, unit: "EP", mode: "linear", ...estimateEPSeconds(next.cost.minus(cur)) }
+    };
+  }
+
+  // 用最近幾次永恆的平均每秒 EP 估還要多久
+  function estimateEPSeconds(missing) {
+    const recent = player.records.recentEternities.filter(x => x[1] < 1e300);
+    const ms = recent.reduce((sum, x) => sum + x[1], 0);
+    if (ms <= 0) return {};
+    const rate = recent.reduce((sum, x) => sum.plus(x[2]), new Decimal(0)).dividedBy(ms / 1000);
+    if (rate.lte(0)) return {};
+    const seconds = missing.dividedBy(rate).toNumber() - Time.thisEternityRealTime.totalSeconds;
+    return { seconds: Math.max(seconds, 1), label: `最近幾輪平均每分鐘 ${safeFormat(rate.times(60))} EP` };
+  }
+
   // 階段 5：腳本接下來真的會買的東西，取需要的 IP 最少的一項
   function getReplicantiGoal() {
     const { maxIP } = player.records.thisEternity;
@@ -4607,9 +4845,7 @@
           return `刷永恆次數至 ${getEternityStep(STATE.farmEternityTarget)}（目前 ${safeFormat(Currency.eternities.value)}；大目標 ${STATE.farmEternityTarget} 次）`;
         }
         if (getEarlyTargetEP() > 0) return getEarlyEternityGoal(getEarlyTargetEP()).text;
-        const stops = [17, 22, 40, 54, 67, 100, 130];
-        const nextTT = stops.find(x => tt < x) || 130;
-        return `推進至 ${getTTStep(nextTT)} TT（目前 ${tt} TT；大目標 130 TT 進 EC1×1）`;
+        return getEarlyEPGoal().text;
       }
 
       // Phase 7-8: 60 ECs
@@ -4834,9 +5070,7 @@
           return { cur: Currency.eternities.value, target: new Decimal(getEternityStep(STATE.farmEternityTarget)), unit: "永恆", mode: "linear" };
         }
         if (getEarlyTargetEP() > 0) return getEarlyEternityGoal(getEarlyTargetEP()).spec;
-        const stops = [17, 22, 40, 54, 67, 100, 130];
-        const nextTT = stops.find(x => tt < x) || 130;
-        return { cur: new Decimal(tt), target: new Decimal(getTTStep(nextTT)), unit: "TT", mode: "linear" };
+        return getEarlyEPGoal().spec;
       }
 
       // Phase 7-8: 60 ECs
@@ -4943,6 +5177,7 @@
   }
 
   function estimateSlowGoal(spec, cur, target, mode) {
+    if (spec.seconds !== undefined) return spec;
     if (spec.unit === "TT") return estimateTT(target);
     if (spec.unit === "AM" && player.break) return estimateAM(target);
     return estimateByRuns(spec, cur, target, mode);
@@ -5105,10 +5340,20 @@
     if (!currentGoalText || currentGoalText.startsWith("待機中") || currentGoalText.startsWith("計算中")) return;
     const key = normalizeGoalKey(currentGoalText);
     if (!key) return;
-    if (STATE.lastGoalKey && key !== STATE.lastGoalKey) {
+    // 17~130 TT 會在「存 EP」與「長推」之間切換，真的買到東西才算完成
+    const isEarlyGoal = /^(存到|長推)/.test(STATE.lastGoalKey);
+    const purchases = getEternityPurchaseCount();
+    if (STATE.lastGoalKey && key !== STATE.lastGoalKey && (!isEarlyGoal || purchases !== STATE.lastGoalPurchases)) {
       logMsg(`✅ 完成目標：${STATE.lastGoalKey}`);
     }
+    if (key !== STATE.lastGoalKey) STATE.lastGoalPurchases = purchases;
     STATE.lastGoalKey = key;
+  }
+
+  function getEternityPurchaseCount() {
+    const { amBought, ipBought, epBought } = player.timestudy;
+    const dimensions = [1, 2, 3, 4].reduce((sum, tier) => sum + TimeDimension(tier).bought, 0);
+    return amBought + ipBought + epBought + dimensions + player.epmultUpgrades + player.eternityUpgrades.size;
   }
 
   function ensureFastUpdateRate() {
@@ -5161,6 +5406,7 @@
     if (!STATE.running) return;
     if (!isGameReady()) return;
     try {
+      setGameTickTask("");
       syncRunState();
       disableConfirmations();
       ensureFastUpdateRate();
