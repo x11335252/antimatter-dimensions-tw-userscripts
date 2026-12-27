@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Antimatter Dimensions 開荒自動化 (首次現實前)
 // @namespace    https://ivark.github.io/AntimatterDimensions/
-// @version      2.11.6
+// @version      2.12.0
 // @description  依攻略自動執行全流程 (10 AM → 首次現實 → 自動機協作+一鍵匯入Ninja/符文過濾器/古文字/黑洞 → Cel-1~Cel-6 全自動化 → Cel-7 佩勒 66 組研究樹 → 終局)
 // @author       x11335252
 // @homepageURL  https://github.com/x11335252/antimatter-dimensions-tw-userscripts
@@ -23,10 +23,10 @@
 
   // 各 TT 節點的研究樹（攻略 6.3 節）：67~99 TT 走 ID 路，點得出 TS171（100 TT）才換 TD 路
   const EARLY_ETERNITY_TREES = [
-    // 54 TT 起走放置路（122、132、142）：一輪十幾秒時，主動路（121）的加成只剩一半以下，實測 EP 少一半
-    // 100 TT 點得出研究 171 後，時間維度路最快（和攻略一樣）
-    { minTT: 100, tree: "11,22,32,42,51,61,73,83,93,103,111,122,132,142,151,161,171,162,21,33,31,41|0" },
-    { minTT: 93,  tree: "11,22,32,42,51,61,72,82,92,102,111,122,132,142,151,161,162,21,33|0" },
+    // 67 TT 起走主動路（121、131、141）長推，每次長推前先連續快速永恆把 121 拉到 50 倍（見 isChargingActiveEP）；
+    // 67 TT 前還是被動路（122、132、142）的 EP 比較多。100 TT 點得出研究 171 後，時間維度路最快（和攻略一樣）
+    { minTT: 100, tree: "11,22,32,42,51,61,73,83,93,103,111,121,131,141,151,161,171,162,21,33,31,41|0" },
+    { minTT: 67,  tree: "11,22,32,42,51,61,72,82,92,102,111,121,131,141,151,161,162,21,33|0" },
     { minTT: 54,  tree: "11,22,32,42,51,61,71,81,91,101,111,122,132,142,151,161,162,21,33|0" },
     { minTT: 52,  tree: "11,22,32,42,51,61,72,82,92,102,111|0" },
     { minTT: 45,  tree: "11,22,32,42,51,61,71,81,91,101,111,21,33|0" },
@@ -1850,10 +1850,11 @@
   }
 
   // 每個 tick 要做的事由腳本的主循環指定，主循環每次開頭先清掉，所以離開這個階段就會停
-  const gameTickTask = { name: "", at: 0 };
-  function setGameTickTask(name) {
+  const gameTickTask = { name: "", at: 0, tree: "" };
+  function setGameTickTask(name, tree = "") {
     if (name) hookGameTick();
     gameTickTask.name = name;
+    gameTickTask.tree = tree; // 130 TT 後推 TT 用的研究樹；空的就依 EARLY_ETERNITY_TREES
     gameTickTask.at = Date.now();
   }
 
@@ -1863,9 +1864,15 @@
     buyAndResetRepeatedly();
     if (Sacrifice.canSacrifice && Sacrifice.nextBoost.gte(2)) sacrificeReset();
     maxAll();
-    crunchFastPush();
+    // 研究 131 會停用遊戲的自動複製子星系，要自己買；主動路每次坍縮等漲更多倍，IP 推得更快
+    const isActivePath = TimeStudy(131).isBought;
+    if (isActivePath && Replicanti.galaxies.canBuyMore) replicantiGalaxy(true);
+    crunchFastPush(isActivePath ? 1e100 : 1e35);
     if (STATE.fastEternity.left > 0) {
       runFastEternity();
+    } else if (isChargingActiveEP()) {
+      if (Player.canEternity) eternity(false, true);
+      ensureEarlyEternityTree();
     } else if (eternityAtBestRate()) {
       ensureEarlyEternityTree();
       startFastEternities();
@@ -1873,7 +1880,7 @@
   }
 
   // 攻略：自動大坍縮 1e35 倍（實測比漲更少就坍縮、比原本的算法都快）；推到漲不了那麼多時才改用原本的算法
-  function crunchFastPush(minMultiple = 1e35) {
+  function crunchFastPush(minMultiple) {
     if (!Player.canCrunch) return;
     const gained = gainedInfinityPoints();
     const ip = Currency.infinityPoints.value;
@@ -1892,6 +1899,13 @@
   function hasCrunchedTwiceSince(seconds) {
     const t = Time.thisEternityRealTime.totalSeconds;
     return crunchTimes[0] > seconds && crunchTimes[0] < crunchTimes[1] && crunchTimes[1] <= t;
+  }
+
+  // 研究 121 依最近 10 次永恆的平均時間加成 EP，5 秒內到上限 50 倍：長推完會掉下來，所以下一輪長推前，
+  // 先連續快速永恆拉回上限（看遊戲自己的紀錄決定，重新載入後會自動接著做）。這一輪已經超過 5 秒就直接長推
+  function isChargingActiveEP() {
+    const study = TimeStudy(121);
+    return study.isBought && study.effectValue < 50 && Time.thisEternityRealTime.totalSeconds < 5;
   }
 
   // 研究 92 依最快永恆時間加成無限維度，2 秒到上限：換到無限維度路後（TT 變多也再試），連續快速永恆幾次壓低時間。
@@ -1944,10 +1958,10 @@
 
   function ensureEarlyEternityTree() {
     const tt = totalTT();
-    const picked = EARLY_ETERNITY_TREES.find(x => tt >= x.minTT) || EARLY_ETERNITY_TREES[EARLY_ETERNITY_TREES.length - 1];
-    ensureStudyTree(picked.tree, false, true);
+    const tree = gameTickTask.tree || EARLY_ETERNITY_TREES.find(x => tt >= x.minTT).tree;
+    ensureStudyTree(tree, false, true);
     // 早期 TT 少時先點了旁支（例如 21、33），後面的主線就買不起；同樣的 TT 重排能多點主線時，下次永恆重置研究
-    const ideal = trimTree(picked.tree, tt).replace("|0", "").split(",").map(Number);
+    const ideal = trimTree(tree, tt).replace("|0", "").split(",").map(Number);
     if (ideal.some(id => id > 0 && !TimeStudy(id).isBought)) player.respec = true;
   }
 
@@ -2105,6 +2119,12 @@
     return trimTree(base, budget);
   }
 
+  // EC1 每次要的永恆次數。EC1×2 只要 4 萬次就能解鎖，但試算表建議 6 萬次：實測 4 萬次會停在 1e1998 IP、差一點過不了，
+  // 6 萬次約 9 分鐘就過；EC1×3 本來就要 6 萬次，先刷不會浪費
+  function getEC1Eternities(step) {
+    return step.comp === 2 ? 60000 : 20000 * step.comp;
+  }
+
   // 進挑戰前要留的 EP：約等於下一個用 EP 買的 TT 價格（130 TT 時約 3e17，和試算表一致）
   function getECReserveEP() {
     return TimeTheoremPurchaseType.ep.cost;
@@ -2208,8 +2228,7 @@
       STATE.epReserveAt = 0;
       STATE.epReserveFor = "";
       ensureStudyTree(TD_PUSH_BASE, false, true);
-      doSmartCrunchAndPush();
-      eternityAtBestRate();
+      setGameTickTask("push", TD_PUSH_BASE);
       return;
     }
 
@@ -2217,15 +2236,14 @@
     if (step.type === "PUSH") {
       setPhase("階段 8：TT 推進農樹", `${step.label} (${tt} TT)`);
       ensureStudyTree(step.tree, false, true);
-      doSmartCrunchAndPush();
-      eternityAtBestRate();
+      setGameTickTask("push", step.tree);
       return;
     }
 
     // 3. EC node: check secondary requirements
     const ecId = step.ecId;
-    if (ecId === 1 && Currency.eternities.lt(20000 * step.comp)) {
-      farmEternities(20000 * step.comp);
+    if (ecId === 1 && Currency.eternities.lt(getEC1Eternities(step))) {
+      farmEternities(getEC1Eternities(step));
       return;
     }
     if (ecId === 4 && !TimeStudy.eternityChallenge(4).wasRequirementPreviouslyMet && Currency.infinitiesTotal.lt((100 + 25 * (step.comp - 1)) * 1e6)) {
@@ -2243,8 +2261,7 @@
       if (Currency.eternityPoints.lt(reserve) && Date.now() - STATE.epReserveAt < 1800000) {
         setPhase("階段 8：進挑戰前先存 EP", `${step.label}：EP ${safeFormat(Currency.eternityPoints.value)} / ${safeFormat(reserve)}`);
         ensureStudyTree(TD_PUSH_BASE, false, true);
-        doSmartCrunchAndPush();
-        eternityAtBestRate();
+        setGameTickTask("push", TD_PUSH_BASE);
         return;
       }
       STATE.epReserveFor = step.label;
@@ -4858,8 +4875,8 @@
           return `完成 EC${cur.id}×${cur.completions + 1}（IP e${Currency.infinityPoints.exponent} / e${cur.currentGoal.exponent}）`;
         }
         if (tt < step.tt) return `累積至 ${getTTStep(step.tt)} TT（目前 ${tt} TT；大目標 ${step.tt} TT 進 ${step.label}）`;
-        if (step.type === "EC" && step.ecId === 1 && Currency.eternities.lt(20000 * step.comp)) {
-          return `刷永恆次數至 ${getEternityStep(20000 * step.comp)}（目前 ${safeFormat(Currency.eternities.value)}；${step.label} 要 ${20000 * step.comp} 次）`;
+        if (step.type === "EC" && step.ecId === 1 && Currency.eternities.lt(getEC1Eternities(step))) {
+          return `刷永恆次數至 ${getEternityStep(getEC1Eternities(step))}（目前 ${safeFormat(Currency.eternities.value)}；${step.label} 要 ${getEC1Eternities(step)} 次）`;
         }
         if (step.type === "EC" && step.ecId === 4 && Currency.infinitiesTotal.lt((100 + 25 * (step.comp - 1)) * 1e6)) {
           return `${step.label} 需無限次數：${safeFormat(Currency.infinitiesTotal.value)} / ${safeFormat((100 + 25 * (step.comp - 1)) * 1e6)}`;
@@ -5084,8 +5101,8 @@
         if (tt < step.tt) {
           return { cur: new Decimal(tt), target: new Decimal(getTTStep(step.tt)), unit: "TT", mode: "linear" };
         }
-        if (step.type === "EC" && step.ecId === 1 && Currency.eternities.lt(20000 * step.comp)) {
-          return { cur: Currency.eternities.value, target: new Decimal(getEternityStep(20000 * step.comp)), unit: "永恆", mode: "linear" };
+        if (step.type === "EC" && step.ecId === 1 && Currency.eternities.lt(getEC1Eternities(step))) {
+          return { cur: Currency.eternities.value, target: new Decimal(getEternityStep(getEC1Eternities(step))), unit: "永恆", mode: "linear" };
         }
         if (step.type === "EC" && step.ecId === 4 && Currency.infinitiesTotal.lt((100 + 25 * (step.comp - 1)) * 1e6)) {
           return { cur: Currency.infinitiesTotal.value, target: new Decimal((100 + 25 * (step.comp - 1)) * 1e6), unit: "無限", mode: "linear" };
@@ -5469,7 +5486,7 @@
 
     panel.innerHTML = `
       <div id="ad-auto-hdr" style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:#0f172a;border-bottom:1px solid #334155;border-radius:10px 10px 0 0;cursor:move;">
-        <span style="font-weight:700;color:#38bdf8;">⚡ AD 全流程自動 v2.11</span>
+        <span style="font-weight:700;color:#38bdf8;">⚡ AD 全流程自動 v2.12</span>
         <button id="ad-auto-min" style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:14px;padding:0 4px;">─</button>
       </div>
       <div id="ad-auto-body" style="padding:10px;display:flex;flex-direction:column;gap:8px;">
