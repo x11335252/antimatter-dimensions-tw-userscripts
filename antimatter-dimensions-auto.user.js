@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Antimatter Dimensions 開荒自動化 (首次現實前)
 // @namespace    https://ivark.github.io/AntimatterDimensions/
-// @version      2.11.5
+// @version      2.11.6
 // @description  依攻略自動執行全流程 (10 AM → 首次現實 → 自動機協作+一鍵匯入Ninja/符文過濾器/古文字/黑洞 → Cel-1~Cel-6 全自動化 → Cel-7 佩勒 66 組研究樹 → 終局)
 // @author       x11335252
 // @homepageURL  https://github.com/x11335252/antimatter-dimensions-tw-userscripts
@@ -30,10 +30,11 @@
     { minTT: 54,  tree: "11,22,32,42,51,61,71,81,91,101,111,122,132,142,151,161,162,21,33|0" },
     { minTT: 52,  tree: "11,22,32,42,51,61,72,82,92,102,111|0" },
     { minTT: 45,  tree: "11,22,32,42,51,61,71,81,91,101,111,21,33|0" },
-    { minTT: 40,  tree: "11,22,32,42,51,61,72,82,92,102|0" },
+    // 尾端的 21、33 是補位：41～44 TT 還點不出 111，多的 TT 先拿去點（實測短局 21 比 33 快，43 TT 起點得起 21）
+    { minTT: 40,  tree: "11,22,32,42,51,61,72,82,92,102,21,33|0" },
     { minTT: 17,  tree: "11,22,32,42,51,61,71,81,91,101,21,33|0" },
     { minTT: 11,  tree: "11,22,32,42,51,61|0" },
-    { minTT: 9,   tree: "11,22,32,42|0" },
+    { minTT: 9,   tree: "11,22,32,42,21,33|0" },
     { minTT: 0,   tree: "11,21,22,33|0" }
   ];
 
