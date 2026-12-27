@@ -1638,9 +1638,9 @@
     return goals.reduce((x, y) => (y.cost.lt(x.cost) ? y : x));
   }
 
-  // 54 TT 點得出研究 122（EP 35 倍），比 5 倍 EP 還值得，快到時 EP 與長推都先給 TT
-  const isNearStudy122 = () => totalTT() >= 49 && totalTT() < 54;
-  const getTTShare = () => (isNearStudy122() ? 0.5 : EP_SHARE_TT);
+  // 54 TT 點得出研究 122（EP 35 倍）、130 TT 就能進 EC1，都比 5 倍 EP 還值得，快到時 EP 與長推都先給 TT
+  const isNearKeyTT = () => (totalTT() >= 49 && totalTT() < 54) || totalTT() >= 125;
+  const getTTShare = () => (isNearKeyTT() ? 0.5 : EP_SHARE_TT);
 
   function spendEarlyEternityPoints() {
     for (const ab of Autobuyer.timeDimension.zeroIndexed) ab.isActive = false;
@@ -2030,7 +2030,7 @@
     const epCost = TimeTheoremPurchaseType.ep.cost;
     const worthEP = tt < 130 ? Decimal.min(epCost, getEPSavingGoal().cost.times(getTTShare())) : epCost;
     const epSeconds = worthEP.dividedBy(Math.max(push.bestRate, 1e-9)).toNumber();
-    if (goal.seconds > epSeconds * (isNearStudy122() ? 2 : TT_PUSH_LIMIT)) {
+    if (goal.seconds > epSeconds * (tt < 130 && isNearKeyTT() ? 2 : TT_PUSH_LIMIT)) {
       if (push.goal) Object.assign(push, { goal: null, failedTT: tt, failedAt: Date.now() });
       return false;
     }
