@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Antimatter Dimensions 開荒自動化 (首次現實前)
 // @namespace    https://ivark.github.io/AntimatterDimensions/
-// @version      2.14.0
+// @version      2.15.0
 // @description  依攻略自動執行全流程 (10 AM → 首次現實 → 自動機協作+一鍵匯入Ninja/符文過濾器/古文字/黑洞 → Cel-1~Cel-6 全自動化 → Cel-7 佩勒 66 組研究樹 → 終局)
 // @author       x11335252
 // @homepageURL  https://github.com/x11335252/antimatter-dimensions-tw-userscripts
@@ -1930,7 +1930,34 @@
   }
 
   // 早期永恆（17 TT 起）的一步：買滿、坍縮、永恆
+  // 買了研究 181 之後每次永恆開局，先等 5 秒坍縮、共兩次：滿 5 秒的坍縮拿到的無限次數有 250 倍，倍率拉起來再停坍縮推進。
+  // 從 890 TT 到 EC12×4，開局 0、1、2、4、8 次的推 EP 時間加起來是 188、196、167、172、196 分鐘，兩次最快；
+  // EC10×1 之前無限次數還沒加成時間維度，多坍縮只會變慢（760 → 825 TT：0 次 45 分、2 次 65 分），所以不做
+  const OPENING_CRUNCHES = 2;
+  let openingCrunch = { at: 0, count: 0 };
+  function crunchAtOpening() {
+    const now = Time.thisEternityRealTime.totalSeconds;
+    if (now < openingCrunch.at) openingCrunch.count = 0;
+    openingCrunch.at = now;
+    // 正常 20 秒內就做完；超過 1 分鐘表示是重新載入後接著推，不再坍縮
+    if (now > 60 || openingCrunch.count >= OPENING_CRUNCHES) return false;
+    if (!TimeStudy(181).isBought || EternityChallenge(10).completions === 0) return false;
+    if (STATE.fastEternity.left > 0 || isChargingActiveEP()) return false;
+    const t = Time.thisInfinityRealTime.totalSeconds;
+    InfinityDimensions.buyMax();
+    if (t < 3) buyAndResetRepeatedly();
+    maxAll();
+    if (Replicanti.galaxies.canBuyMore) replicantiGalaxy(true);
+    if (DimBoost.canBeBought && DimBoost.requirement.isSatisfied) requestDimensionBoost(true);
+    if (Player.canCrunch && t >= 5.05) {
+      openingCrunch.count++;
+      bigCrunchResetRequest(true);
+    }
+    return true;
+  }
+
   function fastPushTick() {
+    if (crunchAtOpening()) return;
     pushIPTick();
     if (STATE.fastEternity.left > 0) {
       runFastEternity();
@@ -1954,6 +1981,8 @@
       if (Currency.infinities.gte(2e9)) eternityAtBestRate();
       return;
     }
+    // 刷無限次數時沒有評估永恆時機，要清掉上一輪的紀錄；否則一刷滿就被當成過了最佳時機而永恆，刷的次數全白費
+    RATE_TRACKERS.eternity.lastT = Infinity;
     InfinityDimensions.buyMax();
     if (t < 3) buyAndResetRepeatedly();
     maxAll();
@@ -2400,6 +2429,9 @@
         eternity(false, true);
         return;
       }
+      // EC9 不能買時間速度升級，只能靠時間碎片送的：把手上的 EP 都買成時間維度。EC9×5 原本留著 EP 沒買，
+      // 1e441 時間碎片要等 1 小時；買滿後約 4 分鐘就到，過關從 48 分鐘縮到約 4 分鐘
+      if (curEC.id === 9) maxAllTimeDimensions();
       // EC11 只剩維度提升和無限力量有用，IP 靠研究 181 每秒入帳：不坍縮，讓複製子一直長（研究 225 依複製子多給星系）。
       // 實測 EC11×2 一直坍縮 54 分鐘還差 1e24 倍，不坍縮約 7 分鐘過關。EC10×3 起也要等複製子（研究 192），24 → 5 分鐘
       const isWaitingReplicanti = curEC.id === 11 || (curEC.id === 10 && curEC.completions >= 2);
@@ -5762,7 +5794,7 @@
 
     panel.innerHTML = `
       <div id="ad-auto-hdr" style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:#0f172a;border-bottom:1px solid #334155;border-radius:10px 10px 0 0;cursor:move;">
-        <span style="font-weight:700;color:#38bdf8;">⚡ AD 全流程自動 v2.14</span>
+        <span style="font-weight:700;color:#38bdf8;">⚡ AD 全流程自動 v2.15</span>
         <button id="ad-auto-min" style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:14px;padding:0 4px;">─</button>
       </div>
       <div id="ad-auto-body" style="padding:10px;display:flex;flex-direction:column;gap:8px;">
