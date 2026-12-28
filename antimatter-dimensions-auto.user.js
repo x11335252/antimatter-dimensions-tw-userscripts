@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Antimatter Dimensions 開荒自動化 (首次現實前)
 // @namespace    https://ivark.github.io/AntimatterDimensions/
-// @version      2.15.0
+// @version      2.16.0
 // @description  依攻略自動執行全流程 (10 AM → 首次現實 → 自動機協作+一鍵匯入Ninja/符文過濾器/古文字/黑洞 → Cel-1~Cel-6 全自動化 → Cel-7 佩勒 66 組研究樹 → 終局)
 // @author       x11335252
 // @homepageURL  https://github.com/x11335252/antimatter-dimensions-tw-userscripts
@@ -49,6 +49,7 @@
   const DILATION_TREE = "11,21,22,31,32,33,41,42,51,61,62,73,83,93,103,111,121,131,141,151,161,162,171,181,191,192,193,201,71,81,91,101,211,212,213,214,222,223,225,228,232,233,72,82,92,102|0";
   // 買到 DU6（依 DT 加成反物質維度）以前的膨脹：主動路的 TS141 衰減太快，改走 AD + TD + 放置路
   const FIRST_DILATION_TREE = "11,21,22,31,32,33,41,42,51,61,62,73,83,93,103,111,123,133,143,151,161,162,171,181,191,192,193,201,71,81,91,101,211,212,213,214,222,223,225,228,232,233|0";
+  const R116_TREE = "11,21,31,41,51,61,73,83,93,103,111,121,131,141,151,161,171|0";
   const R125_TREE = "11,21,22,31,32,41,42,51,61,73,83,93,103,111,123,133,143,151,161,162,171,181|0";
   const TD_PUSH_BASE = "11,22,32,42,51,61,73,83,93,103,111,121,131,141,151,161,171,162,21,33,31,41,62,181,191,192,201,72,82,92,102,211,212,222,224,232,193,214,213,228,234,226|0";
 
@@ -2357,6 +2358,26 @@
     return stalled;
   }
 
+  // EC4（坍縮次數）和 EC12（時間）超過限制時，遊戲會直接判定失敗並退出。用同樣的 TT 馬上重打多半還是失敗，
+  // 所以比照推不動的情況，先多累積一些 TT 再挑戰
+  let hasFailedForR114 = false;
+
+  // 挑戰失敗時遊戲會跳出要按確認的視窗。遊戲和腳本其實都照常跑，但看起來像停住了，所以自動關掉；
+  // 只關這種訊息視窗，使用者自己打開的視窗不動
+  function closeChallengeFailedModal() {
+    if (ui.view.modal.current === Modal.message) Modal.hide();
+  }
+
+  function delayFailedEC(tt) {
+    const [id, completions] = STATE.ecWatch.key.split("x").map(Number);
+    if ((id !== 4 && id !== 12) || EternityChallenge(id).completions !== completions) return false;
+    const label = `EC${id}×${completions + 1}`;
+    STATE.ecRetryTT[label] = tt + Math.max(3, Math.ceil(tt * 0.03));
+    closeChallengeFailedModal();
+    logMsg(`⏭ ${label} 超過限制失敗了，累積到 ${STATE.ecRetryTT[label]} TT 再挑戰`);
+    return true;
+  }
+
   function runECPlan() {
     const step = getNextECStep();
     if (!step) return;
@@ -2366,13 +2387,18 @@
     const spendEP = !EternityChallenge.isRunning && tt < needTT;
     configureEternityAutobuyers(spendEP);
     buyEternityStuff(spendEP);
-    if (!EternityChallenge.isRunning) STATE.ecWatch.key = "";
+    if (!EternityChallenge.isRunning) {
+      const hasFailed = delayFailedEC(tt);
+      STATE.ecWatch.key = "";
+      if (hasFailed) return; // 需要的 TT 變多了，下一輪重新決定要做什麼
+    }
 
     if (EternityChallenge.isRunning && !Player.canEternity && isECStalled(EternityChallenge.current)) {
       const ec = EternityChallenge.current;
       const label = `EC${ec.id}×${ec.completions + 1}`;
       STATE.ecRetryTT[label] = tt + Math.max(3, Math.ceil(tt * 0.03));
       logMsg(`⏭ ${label} 推不動，先退出，累積到 ${STATE.ecRetryTT[label]} TT 再挑戰`);
+      STATE.ecWatch.key = "";
       ec.exit(false);
       return;
     }
@@ -2383,7 +2409,8 @@
       setPhase("階段 8：永恆挑戰進行中", `${step.label} (目前 EC${curEC.id}×${curEC.completions + 1}) | IP ${safeFormat(Currency.infinityPoints.value)}`);
 
       if (curEC.id === 4) {
-        // EC4：大坍縮次數有限，不能一直坍縮
+        // EC4：大坍縮次數有限，不能一直坍縮。每 3 分鐘左右才坍縮一次，要在面板寫清楚，不然看起來像卡住
+        setPhase("階段 8：永恆挑戰進行中", `${hasFailedForR114 ? "剛才故意失敗一次拿 r114，正在重打。" : ""}EC4×${curEC.completions + 1}：已坍縮 ${Currency.infinities.value.toNumber()} / ${curEC.config.restriction(curEC.completions)} 次，等複製子星系滿 1 分鐘再坍縮（約 3 分鐘一次）| IP ${safeFormat(Currency.infinityPoints.value)}`);
         if (Autobuyer.bigCrunch.isUnlocked) Autobuyer.bigCrunch.isActive = false;
         if (Galaxy.canBeBought && Galaxy.requirement.isSatisfied) requestGalaxyReset(true);
         if (DimBoost.canBeBought && DimBoost.requirement.isSatisfied) requestDimensionBoost(true);
@@ -2461,14 +2488,7 @@
       farmEternities(getECEternities(step));
       return;
     }
-    if (isInfinityShort(step)) {
-      farmInfinities(getEC4Infinities(step), step.tree.replace(/\|\d+!?$/, "|0"));
-      return;
-    }
-    if (Autobuyer.bigCrunch.isUnlocked && Autobuyer.bigCrunch.isActive && Autobuyer.bigCrunch.mode === AUTO_CRUNCH_MODE.TIME) {
-      Autobuyer.bigCrunch.isActive = false;
-    }
-
+    // 存 EP 要永恆，無限次數會歸零，所以一定要排在 EC4 刷無限次數（約 42 分鐘）前面，不然刷完又得從頭再刷。
     // 先存 EP 再解鎖並進挑戰（最多存 30 分鐘，EC10 和 EC6×5 一定要存到夠所以不限；存夠之後不再回頭存，以免研究樹來回重置）
     if (STATE.epReserveFor !== step.label) {
       if (STATE.epReserveAt === 0) STATE.epReserveAt = Date.now();
@@ -2482,6 +2502,14 @@
       STATE.epReserveFor = step.label;
       STATE.epReserveAt = 0;
       if (isEU5Needed(step)) EternityUpgrade.tdMultTheorems.purchase();
+    }
+
+    if (isInfinityShort(step)) {
+      farmInfinities(getEC4Infinities(step), step.tree.replace(/\|\d+!?$/, "|0"));
+      return;
+    }
+    if (Autobuyer.bigCrunch.isUnlocked && Autobuyer.bigCrunch.isActive && Autobuyer.bigCrunch.mode === AUTO_CRUNCH_MODE.TIME) {
+      Autobuyer.bigCrunch.isActive = false;
     }
 
     // Unlock EC if not unlocked yet
@@ -2687,7 +2715,7 @@
 
   // 每個成就最多連續嘗試的秒數；時間到還沒拿到就先放棄，隔 10 倍時間再試，避免一直重來卡住主線
   const ACH_TRY_SECONDS = {
-    r34: 600, r36: 600, r71: 300, r101: 300, r122: 300, r125: 600, r126: 900, r128: 900, r132: 1800, r133: 900, r138: 900
+    r34: 600, r36: 600, r71: 300, r101: 300, r108: 900, r111: 1800, r116: 120, r122: 300, r125: 600, r126: 900, r128: 900, r132: 1800, r133: 900, r138: 900
   };
 
   function canTryAch(id) {
@@ -2893,12 +2921,92 @@
     // r114: Fail an Eternity Challenge (do once inside EC4)
     if (!Achievement(114).isUnlocked && EternityChallenge(4).isRunning && Player.canCrunch) {
       setAchTask("r114 (EC4 故意失敗)");
+      STATE.ecWatch.key = "";
       bigCrunchReset(true, false);
+      if (!EternityChallenge.isRunning) {
+        hasFailedForR114 = true;
+        closeChallengeFailedModal();
+        logMsg("💡 故意失敗一次拿成就 r114，接著自動重進 EC4 正式打，約 45 分鐘");
+      }
       return true;
     }
 
-    // r101: Eternity without buying AD 1-7 (once >= EM100 / 150 TT)
-    if (!Achievement(101).isUnlocked && PlayerProgress.eternityUnlocked() && tt >= 150 && !EternityChallenge.isRunning && canTryAch("r101")) {
+    // r111：連續 10 次大坍縮，每次的 IP 都至少是前一次的 1.8e308 倍。攻略排在 EC3×1 之後、EC4×1 之前：
+    // 從新的一次永恆開始，第一次一能坍縮就坍縮，之後漲夠 1.8e308 倍才坍縮
+    const canRestartForAch = EternityChallenge(3).completions > 0 && !player.dilation.active && !EternityChallenge.isRunning &&
+      !isFarmingEC4Infinities();
+    if (!Achievement(111).isUnlocked && canRestartForAch && canTryAch("r111")) {
+      const isStarting = !STATE.activeAchTask.startsWith("r111 ");
+      setAchTask("r111 (連續 10 次坍縮，每次 IP 都漲 1.8e308 倍)");
+      if (Autobuyer.bigCrunch.isUnlocked) Autobuyer.bigCrunch.isActive = false;
+      if (Autobuyer.eternity.isUnlocked) Autobuyer.eternity.isActive = false; // EC12 會打開自動永恆
+      if (isStarting) {
+        eternity(!Player.canEternity, true);
+        ensureStudyTree(getLateFarmTree(), false, true);
+        return true;
+      }
+      const last = player.records.recentInfinities[0];
+      const isFirst = last[0] === Number.MAX_VALUE;
+      InfinityDimensions.buyMax();
+      buyAndResetRepeatedly();
+      if (Replicanti.galaxies.canBuyMore) replicantiGalaxy(true);
+      if (Player.canCrunch && (isFirst || gainedInfinityPoints().gte(last[2].times(Decimal.NUMBER_MAX_VALUE)))) bigCrunchResetRequest(true);
+      return true;
+    }
+
+    // r116（只用 1 次無限就永恆）、r107（不到 10 次無限就永恆）：研究樹不點 32（無限次數會乘上維度提升次數），
+    // 而且每次都在 5 秒內坍縮（r87 之後滿 5 秒會變 250 次）。第一次坍縮就夠永恆的話兩個一起拿，不夠就湊到 9 次以內先拿 r107
+    if ((!Achievement(116).isUnlocked || !Achievement(107).isUnlocked) && canRestartForAch && canTryAch("r116")) {
+      const isStarting = !STATE.activeAchTask.startsWith("r116 ");
+      setAchTask("r116 (只用 1 次無限就永恆，順便拿 r107)");
+      if (Autobuyer.bigCrunch.isUnlocked) Autobuyer.bigCrunch.isActive = false;
+      if (Autobuyer.eternity.isUnlocked) Autobuyer.eternity.isActive = false;
+      const t = Time.thisInfinityRealTime.totalSeconds;
+      const used = Currency.infinities.value.toNumber();
+      if (!isStarting && Player.canEternity && used < 10) {
+        eternity(false, true);
+        return true;
+      }
+      if (isStarting || used >= 9 || t >= 5 || TimeStudy(32).isBought) {
+        player.respec = true;
+        eternity(!Player.canEternity, true);
+        ensureStudyTree(R116_TREE);
+        return true;
+      }
+      InfinityDimensions.buyMax();
+      buyAndResetRepeatedly();
+      if (Replicanti.galaxies.canBuyMore) replicantiGalaxy(true);
+      const isEnough = gainedInfinityPoints().gte(Player.eternityGoal);
+      if (Player.canCrunch && (isEnough || t >= 4.5)) bigCrunchResetRequest(true);
+      return true;
+    }
+
+    // r108：剛好 9 個複製子時永恆。永恆後複製子從 1 開始、升級歸零，所以先不買複製子升級讓它慢慢長：
+    // 推到能永恆就停坍縮，等數量剛好是 9；超過了就重新永恆再來
+    if (!Achievement(108).isUnlocked && canRestartForAch && canTryAch("r108")) {
+      const isStarting = !STATE.activeAchTask.startsWith("r108 ");
+      setAchTask("r108 (剛好 9 個複製子時永恆)");
+      for (const ab of Autobuyer.replicantiUpgrade.zeroIndexed) ab.isActive = false;
+      if (Autobuyer.bigCrunch.isUnlocked) Autobuyer.bigCrunch.isActive = false;
+      if (Autobuyer.eternity.isUnlocked) Autobuyer.eternity.isActive = false;
+      const amount = Replicanti.amount.round();
+      if (isStarting || amount.gt(9)) {
+        eternity(!Player.canEternity, true);
+        ensureStudyTree(getLateFarmTree(), false, true); // 沒有研究時 IP 推不到永恆，複製子先超過 9 就會一直重來
+        return true;
+      }
+      if (Player.canEternity) {
+        if (amount.eq(9)) eternity(false, true);
+        return true;
+      }
+      InfinityDimensions.buyMax();
+      buyAndResetRepeatedly();
+      if (Player.canCrunch) crunchFastPush(1e10);
+      return true;
+    }
+
+    // r101: Eternity without buying AD 1-7。排在 r111 後面：r111 讓維度提升和星系不再重置反物質，幾秒就拿得到
+    if (!Achievement(101).isUnlocked && canRestartForAch && canTryAch("r101")) {
       setAchTask("r101 (不買第 1~7 維永恆)");
       // 重新永恆前就要關掉，不然新的一輪一開始就被自動購買搶先買了第 1~7 維，會一直重來
       for (let i = 0; i < 7; i++) Autobuyer.antimatterDimension.zeroIndexed[i].isActive = false;
@@ -4736,6 +4844,11 @@
   const getEC4Infinities = step => (100 + 25 * (step.comp - 1)) * 1e6;
   const isInfinityShort = step => step.type === "EC" && step.ecId === 4 &&
     !TimeStudy.eternityChallenge(4).wasRequirementPreviouslyMet && Currency.infinitiesTotal.lt(getEC4Infinities(step));
+  // EC4 前的無限次數刷到一半：這時重新永恆會歸零，不能插隊去拿成就
+  function isFarmingEC4Infinities() {
+    const step = getNextECStep();
+    return step !== null && totalTT() >= step.tt && isInfinityShort(step) && Currency.infinities.gt(1e6);
+  }
   function getInfinityGoal(step) {
     const cur = Currency.infinitiesTotal.value;
     const final = getEC4Infinities(step);
@@ -5669,7 +5782,10 @@
     // 17~130 TT 會在「存 EP」與「長推」之間切換，真的買到東西才算完成
     const isEarlyGoal = /^(存到|長推)/.test(STATE.lastGoalKey);
     const purchases = getEternityPurchaseCount();
-    if (STATE.lastGoalKey && key !== STATE.lastGoalKey && (!isEarlyGoal || purchases !== STATE.lastGoalPurchases)) {
+    // 永恆挑戰失敗或中途退出時目標也會變，但不算完成
+    const ec = /^完成 EC(\d+)×(\d+)/.exec(STATE.lastGoalKey);
+    const isFailedEC = ec !== null && EternityChallenge(Number(ec[1])).completions < Number(ec[2]);
+    if (STATE.lastGoalKey && key !== STATE.lastGoalKey && !isFailedEC && (!isEarlyGoal || purchases !== STATE.lastGoalPurchases)) {
       logMsg(`✅ 完成目標：${STATE.lastGoalKey}`);
     }
     if (key !== STATE.lastGoalKey) STATE.lastGoalPurchases = purchases;
@@ -5794,7 +5910,7 @@
 
     panel.innerHTML = `
       <div id="ad-auto-hdr" style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:#0f172a;border-bottom:1px solid #334155;border-radius:10px 10px 0 0;cursor:move;">
-        <span style="font-weight:700;color:#38bdf8;">⚡ AD 全流程自動 v2.15</span>
+        <span style="font-weight:700;color:#38bdf8;">⚡ AD 全流程自動 v2.16</span>
         <button id="ad-auto-min" style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:14px;padding:0 4px;">─</button>
       </div>
       <div id="ad-auto-body" style="padding:10px;display:flex;flex-direction:column;gap:8px;">
