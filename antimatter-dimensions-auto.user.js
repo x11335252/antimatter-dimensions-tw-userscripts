@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Antimatter Dimensions 開荒自動化 (首次現實前)
 // @namespace    https://ivark.github.io/AntimatterDimensions/
-// @version      2.16.0
+// @version      2.16.1
 // @description  依攻略自動執行全流程 (10 AM → 首次現實 → 自動機協作+一鍵匯入Ninja/符文過濾器/古文字/黑洞 → Cel-1~Cel-6 全自動化 → Cel-7 佩勒 66 組研究樹 → 終局)
 // @author       x11335252
 // @homepageURL  https://github.com/x11335252/antimatter-dimensions-tw-userscripts
@@ -1917,6 +1917,7 @@
       if (gameTickTask.name === "infinity") farmInfinityTick();
       if (gameTickTask.name === "unlock") unlockECTick(gameTickTask.ecId);
       if (gameTickTask.name === "lastTT") lastTTTick();
+      if (gameTickTask.name === "r108") nineReplicantiTick();
     });
   }
 
@@ -1989,6 +1990,30 @@
     maxAll();
     if (DimBoost.canBeBought && DimBoost.requirement.isSatisfied) requestDimensionBoost(true);
     if (Player.canCrunch && t >= 5.05) bigCrunchResetRequest(true);
+  }
+
+  // r108（剛好 9 個複製子時永恆）的一步，每個 tick 看一次數量。
+  // 機率 2%、5%、10%、20% 各跑 30 次，平均 5.1、2.7、1.9、1.7 秒；瀏覽器放背景時 10% 最快（平均 47 秒）
+  const NINE_REPLICANTI_CHANCE = 0.1;
+  function nineReplicantiTick() {
+    if (Achievement(108).isUnlocked) return;
+    const amount = Replicanti.amount.round();
+    if (amount.gt(9) || (amount.eq(9) && Player.canEternity)) {
+      eternity(!Player.canEternity, true);
+      return;
+    }
+    InfinityDimensions.buyMax();
+    buyAndResetRepeatedly();
+    if (Player.canCrunch) crunchFastPush(1e10);
+    if (!Player.canEternity) return;
+    // 機率太高會直接跳過 9；間隔比一個 tick 還短的話，兩次檢查之間會長好幾次，一樣會跳過。
+    // 瀏覽器放背景時一個 tick 約 1 秒，所以間隔要跟著 tick 的長度決定
+    const { chance, interval } = ReplicantiUpgrade;
+    const tickMs = Time.unscaledDeltaTime.totalMilliseconds;
+    while (interval.canBeBought && getReplicantiInterval(false, interval.nextValue).gte(tickMs)) interval.purchase();
+    // 後期的研究會讓間隔不用買就比一個 tick 短，這時機率要買少一點，一個 tick 才不會長太多
+    const growthsPerTick = Math.max(1, tickMs / getReplicantiInterval(false).toNumber());
+    while (chance.nextValue * growthsPerTick < NINE_REPLICANTI_CHANCE + 0.001 && chance.canBeBought) chance.purchase();
   }
 
   // 推到永恆挑戰次要條件的一步：反物質和 IP 坍縮後會掉回去，所以每個 tick 先看買不買得起，再繼續推；不永恆
@@ -2981,27 +3006,20 @@
       return true;
     }
 
-    // r108：剛好 9 個複製子時永恆。永恆後複製子從 1 開始、升級歸零，所以先不買複製子升級讓它慢慢長：
-    // 推到能永恆就停坍縮，等數量剛好是 9；超過了就重新永恆再來
+    // r108：剛好 9 個複製子時永恆。永恆後複製子從 1 開始、升級歸零，所以先推到能永恆，再買速度與機率讓它快點長到 9 個；
+    // 跳過 9 就重新永恆再來，一輪只要幾秒
     if (!Achievement(108).isUnlocked && canRestartForAch && canTryAch("r108")) {
       const isStarting = !STATE.activeAchTask.startsWith("r108 ");
       setAchTask("r108 (剛好 9 個複製子時永恆)");
       for (const ab of Autobuyer.replicantiUpgrade.zeroIndexed) ab.isActive = false;
       if (Autobuyer.bigCrunch.isUnlocked) Autobuyer.bigCrunch.isActive = false;
       if (Autobuyer.eternity.isUnlocked) Autobuyer.eternity.isActive = false;
-      const amount = Replicanti.amount.round();
-      if (isStarting || amount.gt(9)) {
+      if (isStarting) {
         eternity(!Player.canEternity, true);
         ensureStudyTree(getLateFarmTree(), false, true); // 沒有研究時 IP 推不到永恆，複製子先超過 9 就會一直重來
-        return true;
       }
-      if (Player.canEternity) {
-        if (amount.eq(9)) eternity(false, true);
-        return true;
-      }
-      InfinityDimensions.buyMax();
-      buyAndResetRepeatedly();
-      if (Player.canCrunch) crunchFastPush(1e10);
+      setGameTickTask("r108");
+      nineReplicantiTick();
       return true;
     }
 
