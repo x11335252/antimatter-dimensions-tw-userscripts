@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Antimatter Dimensions 開荒自動化 (首次現實前)
 // @namespace    https://ivark.github.io/AntimatterDimensions/
-// @version      2.18.0
+// @version      2.18.1
 // @description  依攻略自動執行全流程 (10 AM → 首次現實 → 第 2~30 次現實 → 自動機協作+自動匯入Ninja/符文過濾器/古文字/黑洞 → Cel-1~Cel-6 全自動化 → Cel-7 佩勒 66 組研究樹 → 終局)
 // @author       x11335252
 // @homepageURL  https://github.com/x11335252/antimatter-dimensions-tw-userscripts
@@ -144,6 +144,7 @@
     earlyPushAt: 0,
     dilationWatch: { checkedAt: 0, bestIP: 0 },
     epPushWatch: { at: 0, maxEP: new Decimal(0) },
+    bankWatch: { at: 0, maxEP: new Decimal(0), upgrades: 0, isOn: false, isHolding: false },
     dilationMark: { powerKey: "", maxEP: new Decimal(0), dt: new Decimal(0) },
     dilationRetryEP: new Decimal(0),
     ttPush: { samples: [], bestRate: 0, goal: null, failedTT: 0, failedAt: 0 },
@@ -216,14 +217,14 @@
     "bestGalaxies", "lastRunGalaxies", "lastEternitySig", "icWatch", "icRetryIP", "icSingleTier", "icFreeze",
     "amSamples", "rgValue", "earlyPushIP", "earlyPushAt", "ttPush", "fastEternity", "epRate", "epRuns", "ttHistory", "lastEPGain",
     "ecWatch", "ecRetryTT", "epReserveAt", "epReserveFor",
-    "dilationPhase", "dilationPhaseStart", "dilationWatch", "dilationMark", "dilationRetryEP", "epPushWatch",
+    "dilationPhase", "dilationPhaseStart", "dilationWatch", "dilationMark", "dilationRetryEP", "epPushWatch", "bankWatch",
     "lastArmageddonAt", "activeLoadout", "realityRate", "isAutoAchieveHeld", "automatorWatch", "automatorSkipUntil", "dilrWaitAt"
   ];
   // 記「從什麼時候開始」的欄位：停機期間不能算進去，否則一回來就被當成逾時或推不動
   const TIMER_FIELDS = [
     ["ncRegrindStartAt"], ["icRegrindStartedAt"], ["achTaskStartedAt"], ["earlyPushAt"], ["epReserveAt"],
     ["dilationPhaseStart"], ["icWatch", "checkedAt"], ["icFreeze", "at"], ["ecWatch", "checkedAt"],
-    ["dilationWatch", "checkedAt"], ["epPushWatch", "at"], ["automatorWatch", "at"], ["dilrWaitAt"], ["ttPush", "failedAt"]
+    ["dilationWatch", "checkedAt"], ["epPushWatch", "at"], ["bankWatch", "at"], ["automatorWatch", "at"], ["dilrWaitAt"], ["ttPush", "failedAt"]
   ];
 
   // JSON 存不了 Decimal、Set 與 Infinity，改用帶標記的物件
@@ -2021,7 +2022,7 @@
   }
 
   function bankInfinitiesTick(target) {
-    if (Player.canEternity && getBankedInfinitiesAfterEternity().gt(target)) {
+    if (!isHoldingForR134() && Player.canEternity && getBankedInfinitiesAfterEternity().gt(target)) {
       eternity(false, true);
       return;
     }
@@ -2687,6 +2688,40 @@
     return isStalled;
   }
 
+  // 還沒有 r137 和膨脹升級 10 之前，膨脹外大多在等 DT，推 EP 幾乎不動。照攻略 9.3 把這段空檔拿來拿成就：
+  // 先推 EP，10 分鐘漲不到 1e20 倍就停下來刷。
+  // 還沒有 r134 時，同一次永恆裡掛複製子、每 5.05 秒坍縮一次，約 9 小時同時拿到 r134 和 r131，中途不永恆。
+  // 只差 r131 時，每刷 80 分鐘或買到膨脹升級就再推一次；進膨脹前的永恆會把刷到的 5% 存起來，不會白刷
+  function shouldFarmWhileWaiting() {
+    if (player.realities > 0) return false;
+    if (isHoldingForR134()) return true;
+    const maxEP = player.records.thisReality.maxEP;
+    // 剛解鎖膨脹時 TP 還少，多進幾次膨脹、繼續推 EP 比較快，1e1600 EP 起才真的卡在等 DT
+    if (maxEP.exponent < 1600) return false;
+    const canHold = !Achievement(134).isUnlocked && maxEP.exponent < 2300;
+    if (Achievement(131).isUnlocked && !canHold) return false;
+    const now = Date.now();
+    const upgrades = player.dilation.upgrades.size;
+    const watch = STATE.bankWatch;
+    const isNewRound = watch.at < STATE.dilationPhaseStart || watch.upgrades !== upgrades ||
+      (watch.isOn ? now - watch.at > 80 * 60000 : maxEP.gte(watch.maxEP.times(1e20)));
+    if (isNewRound) STATE.bankWatch = { at: now, maxEP, upgrades, isOn: false, isHolding: false };
+    else if (!watch.isOn && now - watch.at > 600000) STATE.bankWatch = { at: now, maxEP, upgrades, isOn: true, isHolding: canHold };
+    return STATE.bankWatch.isOn;
+  }
+
+  // 膨脹外正在掛複製子等 r134：這次永恆不能斷，不進膨脹、不永恆、也不去補會重開永恆的成就
+  function isHoldingForR134() {
+    return STATE.bankWatch.isHolding === true && !Achievement(134).isUnlocked && player.realities === 0 &&
+      !player.dilation.active && !EternityChallenge.isRunning;
+  }
+
+  function startBankingInfinities() {
+    if (Autobuyer.bigCrunch.isUnlocked) Autobuyer.bigCrunch.isActive = false;
+    ensureStudyTree(DILATED_PUSH_TREE, false, true);
+    setGameTickTask("r131");
+  }
+
   // 首次現實前先推到 1e4297 EP（3 RM）並拿到 r143，之後各次現實不受這個條件限制
   const FIRST_REALITY_EP = 4297;
   function getRealityEPExponent() {
@@ -2704,11 +2739,34 @@
 
   // 每買一個複製子星系，複製子就除以 1.8e308；買到上限後就別再買，不然等 r134 時會一直倒退
   function isHoldingRGForR134() {
-    return player.dilation.active && Replicanti.amount.exponent >= 9000 && isWaitingForR134();
+    return isHoldingForR134() || (player.dilation.active && Replicanti.amount.exponent >= 9000 && isWaitingForR134());
   }
 
   function isWaitingForR134() {
-    return !Achievement(134).isUnlocked && player.realities === 0 && player.records.thisReality.maxEP.exponent >= 2650;
+    return !Achievement(134).isUnlocked && player.realities === 0 && player.records.thisReality.maxEP.exponent >= 2400;
+  }
+
+  // 要連續等好幾小時的兩個成就，面板拆成小目標，不然會一直顯示推 EP、預估也不準
+  function getLongAchGoal() {
+    const isWaitingInDilation = player.dilation.active && isWaitingForR134() &&
+      Achievement(137).isUnlocked && DilationUpgrade.ttGenerator.isBought;
+    if (isWaitingInDilation || isHoldingForR134()) {
+      const cur = Replicanti.amount;
+      const step = Math.min(18000, (Math.floor(cur.exponent / 500) + 1) * 500);
+      return {
+        text: `${isWaitingInDilation ? "在膨脹裡" : "等 DT 時"}掛複製子到 1e${step}（目前 1e${cur.exponent}；大目標 1e18000 拿 r134）`,
+        spec: { cur, target: Decimal.pow10(step), unit: "複製子", mode: "log" }
+      };
+    }
+    if (STATE.bankWatch.isOn && !Achievement(131).isUnlocked && !player.dilation.active) {
+      const cur = getBankedInfinitiesAfterEternity();
+      const target = new Decimal(getStepTarget(new Decimal(cur).toNumber(), 2e8, 2e9));
+      return {
+        text: `等 DT 時刷保留無限次數至 ${safeFormat(target)}（目前 ${safeFormat(cur)}；大目標 ${safeFormat(new Decimal(2e9))} 拿 r131）`,
+        spec: { cur, target, unit: "保留無限", mode: "linear" }
+      };
+    }
+    return null;
   }
 
   function runDilationToReality() {
@@ -2774,7 +2832,8 @@
         const maxStay = player.realities > 0 ? 3600 : 14400;
         isDone = Currency.dilatedTime.value.gte(STATE.dilationMark.dt.times(2)) || elapsed > maxStay ||
           (isPastPeak && gainTP.gt(currentTP.times(0.2)));
-        // r134（1e18000 複製子）照攻略在膨脹裡等：同一次永恆約 9 小時，期間 DT、TT 照樣加倍
+        // r134（1e18000 複製子）照攻略在膨脹裡等：同一次永恆約 9 小時，期間 DT、TT 照樣加倍。
+        // 攻略是 1e2650 EP 之後才等；買到膨脹升級 10 到那時之間 TP 幾乎不變，提早等再快約 5 小時
         if (isWaitingForR134() && elapsed < 50000) {
           isDone = false;
           setPhase("階段 9-10：時間膨脹中", `等複製子到 1e18000 拿 r134（目前 1e${Replicanti.amount.exponent}）| DT ${safeFormat(Currency.dilatedTime.value)}`);
@@ -2803,13 +2862,23 @@
       (isFarmingInDilation ? isEPPushStalled() : player.records.thisReality.maxEP.gte(mark.maxEP.times("1e50")));
     const canRetryDilation = player.records.thisReality.maxEP.gte(STATE.dilationRetryEP);
     const dilationTree = DilationUpgrade.ndMultDT.isBought ? DILATION_TREE : FIRST_DILATION_TREE;
-    if (canRetryDilation && isStronger) {
+    if (canRetryDilation && isStronger && !isHoldingForR134()) {
       STATE.dilationMark = { powerKey, maxEP: player.records.thisReality.maxEP, dt: Currency.dilatedTime.value };
       STATE.dilationWatch = { checkedAt: now, bestIP: 0 };
       ensureStudyTree(dilationTree);
       STATE.dilationPhase = "DILATE";
       STATE.dilationPhaseStart = now;
       startDilatedEternity(true);
+      return;
+    }
+
+    if (!isFarmingInDilation && shouldFarmWhileWaiting()) {
+      const bankText = Achievement(131).isUnlocked ? "" : `保留無限次數 ${safeFormat(getBankedInfinitiesAfterEternity())} / 2.00 B | `;
+      const replicantiText = isHoldingForR134() ? `複製子 1e${Replicanti.amount.exponent} / 1e18000 | ` : "";
+      const names = [isHoldingForR134() ? "r134" : "", Achievement(131).isUnlocked ? "" : "r131"].filter(Boolean).join("、");
+      setPhase(`階段 10：等 DT，先刷 ${names}`, `${replicantiText}${bankText}DT ${safeFormat(Currency.dilatedTime.value)}`);
+      startBankingInfinities();
+      if (isHoldingForR134()) Autobuyer.replicantiGalaxy.isActive = false;
       return;
     }
 
@@ -3233,12 +3302,13 @@
       return true;
     }
     if (!Achievement(125).isUnlocked && PlayerProgress.dilationUnlocked() && DilationUpgrade.ipMultDT.isBought &&
-      !player.dilation.active && !EternityChallenge.isRunning && canTryAch("r125")) {
+      !isHoldingForR134() && !player.dilation.active && !EternityChallenge.isRunning && canTryAch("r125")) {
       setAchTask("r125 (0 無限 0 第 1 維達 e90 IP)");
       if (!player.requirementChecks.eternity.noAD1 || Currency.infinities.gt(0) || !NormalChallenge(12).isRunning) {
         for (const ab of Autobuyer.antimatterDimension.zeroIndexed) ab.isActive = false;
         if (Autobuyer.bigCrunch.isUnlocked) Autobuyer.bigCrunch.isActive = false;
-        eternity(true, true);
+        // 能永恆就正常永恆：強制重開不會把這輪的無限次數存進保留次數
+        eternity(!Player.canEternity, true);
         ensureStudyTree(R125_TREE);
         NormalChallenge(12).start();
         return true;
@@ -5977,6 +6047,7 @@
       if (!PlayerProgress.dilationUnlocked()) {
         return `推進至 ${getTTStep(12900)} TT（目前 ${tt} TT；大目標 12,900 TT 解鎖時間膨脹）`;
       }
+      if (getLongAchGoal()) return getLongAchGoal().text;
       if (!hasEnoughEPForReality()) {
         const nextTD = [5, 6, 7, 8].find(t => !TimeStudy.timeDimension(t).isBought);
         const extra = nextTD ? `，途中解鎖第 ${nextTD} 時間維度` : "";
@@ -6200,6 +6271,7 @@
       if (!PlayerProgress.dilationUnlocked()) {
         return { cur: new Decimal(tt), target: new Decimal(getTTStep(12900)), unit: "TT", mode: "linear" };
       }
+      if (getLongAchGoal()) return getLongAchGoal().spec;
       if (hasEnoughEPForReality()) return null;
       return { cur: player.records.thisReality.maxEP, target: Decimal.pow10(getEPStep()), unit: "EP", mode: "log" };
     } catch {
