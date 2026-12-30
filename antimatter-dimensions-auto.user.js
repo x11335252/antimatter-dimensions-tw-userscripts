@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Antimatter Dimensions 開荒自動化 (首次現實前)
 // @namespace    https://ivark.github.io/AntimatterDimensions/
-// @version      2.17.0
+// @version      2.17.1
 // @description  依攻略自動執行全流程 (10 AM → 首次現實 → 自動機協作+一鍵匯入Ninja/符文過濾器/古文字/黑洞 → Cel-1~Cel-6 全自動化 → Cel-7 佩勒 66 組研究樹 → 終局)
 // @author       x11335252
 // @homepageURL  https://github.com/x11335252/antimatter-dimensions-tw-userscripts
@@ -1634,7 +1634,7 @@
       if (STATE.activeAchTask === "") Autobuyer.galaxy.limitGalaxies = false;
     }
     if (Autobuyer.replicantiGalaxy.isUnlocked) {
-      Autobuyer.replicantiGalaxy.isActive = true;
+      Autobuyer.replicantiGalaxy.isActive = !isHoldingRGForR134();
     }
     if (Autobuyer.ipMult.isUnlocked) Autobuyer.ipMult.isActive = true;
     for (const ab of Autobuyer.replicantiUpgrade.zeroIndexed) {
@@ -1744,7 +1744,7 @@
         ReplicantiUpgrade.interval.purchase();
         ReplicantiUpgrade.galaxies.purchase();
       }
-      if (Replicanti.galaxies.canBuyMore) replicantiGalaxy(true);
+      if (Replicanti.galaxies.canBuyMore && !isHoldingRGForR134()) replicantiGalaxy(true);
     }
     while (!InfinityDimension(8).isUnlocked && InfinityDimensions.next().canUnlock) {
       InfinityDimensions.unlockNext();
@@ -1920,6 +1920,7 @@
       if (gameTickTask.name === "unlock") unlockECTick(gameTickTask.ecId);
       if (gameTickTask.name === "lastTT") lastTTTick();
       if (gameTickTask.name === "r108") nineReplicantiTick();
+      if (gameTickTask.name === "r131") bankInfinitiesTick();
       if (gameTickTask.name === "r143") risingEternityTick();
     });
   }
@@ -1991,6 +1992,26 @@
     InfinityDimensions.buyMax();
     if (t < 3) buyAndResetRepeatedly();
     maxAll();
+    if (DimBoost.canBeBought && DimBoost.requirement.isSatisfied) requestDimensionBoost(true);
+    if (Player.canCrunch && t >= 5.05) bigCrunchResetRequest(true);
+  }
+
+  // r131（20 億次保留無限）的一步：研究 191 讓每次永恆保留 5%。照攻略每 5.05 秒坍縮一次（滿 5 秒的次數有 250 倍），
+  // 刷到約 300 億次再永恆，膨脹外約 5 個半小時；膨脹裡維度提升少，要刷好幾天
+  function getBankedInfinitiesAfterEternity() {
+    return Currency.infinitiesBanked.value.plus(Currency.infinities.value.times(0.05));
+  }
+
+  function bankInfinitiesTick() {
+    if (Player.canEternity && getBankedInfinitiesAfterEternity().gt(2e9)) {
+      eternity(false, true);
+      return;
+    }
+    const t = Time.thisInfinityRealTime.totalSeconds;
+    InfinityDimensions.buyMax();
+    if (t < 3) buyAndResetRepeatedly();
+    maxAll();
+    if (Sacrifice.canSacrifice && Sacrifice.nextBoost.gte(2)) sacrificeReset();
     if (DimBoost.canBeBought && DimBoost.requirement.isSatisfied) requestDimensionBoost(true);
     if (Player.canCrunch && t >= 5.05) bigCrunchResetRequest(true);
   }
@@ -2660,6 +2681,15 @@
     return player.realities > 0 || (hasEnoughEPForReality() && Achievement(143).isUnlocked);
   }
 
+  // 每買一個複製子星系，複製子就除以 1.8e308；買到上限後就別再買，不然等 r134 時會一直倒退
+  function isHoldingRGForR134() {
+    return player.dilation.active && Replicanti.amount.exponent >= 9000 && isWaitingForR134();
+  }
+
+  function isWaitingForR134() {
+    return !Achievement(134).isUnlocked && player.realities === 0 && player.records.thisReality.maxEP.exponent >= 2650;
+  }
+
   function runDilationToReality() {
     configureEternityAutobuyers();
     buyEternityStuff();
@@ -2693,6 +2723,8 @@
 
     if (player.dilation.active) {
       setPhase("階段 9-10：時間膨脹中", `TP ${safeFormat(Currency.tachyonParticles.value)} | DT ${safeFormat(Currency.dilatedTime.value)}`);
+      // r138 要清空研究樹，拿到後還在膨脹裡，馬上補回來，不然會空著樹待 4 小時
+      if (player.timestudy.studies.length === 0) ensureStudyTree(DILATION_TREE);
       doSmartCrunchAndPush();
 
       // 膨脹中 30 分鐘看一次進度；照目前速度到不了 1.8e308 IP 就先退出，等 EP 成長 1e30 倍再試
@@ -2718,6 +2750,11 @@
         // 待到 DT 翻倍（最多 4 小時）再出去推 EP；買到 3 倍 TP 之類的大幅成長則先結算
         isDone = Currency.dilatedTime.value.gte(STATE.dilationMark.dt.times(2)) || elapsed > 14400 ||
           (isPastPeak && gainTP.gt(currentTP.times(0.2)));
+        // r134（1e18000 複製子）照攻略在膨脹裡等：同一次永恆約 9 小時，期間 DT、TT 照樣加倍
+        if (isWaitingForR134() && elapsed < 50000) {
+          isDone = false;
+          setPhase("階段 9-10：時間膨脹中", `等複製子到 1e18000 拿 r134（目前 1e${Replicanti.amount.exponent}）| DT ${safeFormat(Currency.dilatedTime.value)}`);
+        }
       }
       if (Player.canEternity && isDone) {
         if (gainTP.gt(0)) logMsg(`🌀 膨脹結束：TP ${safeFormat(currentTP)} → ${safeFormat(currentTP.plus(gainTP))}`);
@@ -2806,7 +2843,7 @@
 
   // 每個成就最多連續嘗試的秒數；時間到還沒拿到就先放棄，隔 10 倍時間再試，避免一直重來卡住主線
   const ACH_TRY_SECONDS = {
-    r34: 600, r36: 600, r71: 300, r101: 300, r108: 900, r111: 1800, r116: 120, r122: 300, r125: 600, r126: 900, r128: 900, r132: 1800, r133: 900, r138: 900, r143: 1800
+    r34: 600, r36: 600, r71: 300, r81: 120, r101: 300, r108: 900, r111: 1800, r116: 120, r122: 300, r125: 600, r126: 900, r128: 900, r131: 36000, r132: 1800, r133: 900, r138: 900, r143: 1800
   };
 
   function canTryAch(id) {
@@ -3184,6 +3221,28 @@
       for (const tier of [8, 6, 4, 2]) buyMaxDimension(tier);
       buyMaxTickSpeed();
       InfinityUpgrade.ipMult.buyMax();
+      return true;
+    }
+
+    // r81：15 秒內完成 IC5。重刷 IC 時會順便拿到；IC 時間早就刷滿的存檔不會再重刷，要單獨補
+    if (!Achievement(81).isUnlocked && PlayerProgress.eternityUnlocked() && ipExp >= 600 && InfinityChallenge(5).isUnlocked &&
+      !NormalChallenge.isRunning && !EternityChallenge.isRunning && !player.dilation.active && canTryAch("r81")) {
+      setAchTask("r81 (15 秒內完成 IC5)");
+      setGameTickTask("ic");
+      if (InfinityChallenge.isRunning && InfinityChallenge.current.id === 5) handleActiveIC();
+      else InfinityChallenge(5).start();
+      return true;
+    }
+
+    // r131：20 億次保留無限。現實研究要前 13 行成就全拿到，少了它會永遠進不了首次現實
+    if (!Achievement(131).isUnlocked && PlayerProgress.dilationUnlocked() && epExp >= 2650 && !EternityChallenge.isRunning && !player.dilation.active && canTryAch("r131")) {
+      setAchTask("r131 (保留 20 億次無限)");
+      configureEternityAutobuyers();
+      if (Autobuyer.bigCrunch.isUnlocked) Autobuyer.bigCrunch.isActive = false;
+      buyEternityStuff();
+      buyDilationStuff();
+      ensureStudyTree(DILATED_PUSH_TREE);
+      setGameTickTask("r131");
       return true;
     }
 
@@ -5981,7 +6040,8 @@
       }
 
       if (trySolveActiveAchievement()) {
-        setPhase("🏆 自動補解成就", STATE.activeAchTask);
+        const progress = STATE.activeAchTask.startsWith("r131 ") ? `：${safeFormat(getBankedInfinitiesAfterEternity())} / ${safeFormat(new Decimal(2e9))}，約 5～6 小時` : "";
+        setPhase("🏆 自動補解成就", `${STATE.activeAchTask}${progress}`);
         updatePanelUI();
         return;
       }
@@ -6009,7 +6069,7 @@
 
     panel.innerHTML = `
       <div id="ad-auto-hdr" style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:#0f172a;border-bottom:1px solid #334155;border-radius:10px 10px 0 0;cursor:move;">
-        <span style="font-weight:700;color:#38bdf8;">⚡ AD 全流程自動 v2.17</span>
+        <span style="font-weight:700;color:#38bdf8;">⚡ AD 全流程自動 v2.17.1</span>
         <button id="ad-auto-min" style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:14px;padding:0 4px;">─</button>
       </div>
       <div id="ad-auto-body" style="padding:10px;display:flex;flex-direction:column;gap:8px;">
