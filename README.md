@@ -9,7 +9,7 @@
 | 腳本 | 版本 | 功能說明 | 一鍵安裝 |
 | --- | --- | --- | --- |
 | **🌐 繁體中文翻譯腳本** | `v1.2.0` | 採用 Android 官方 `zh-rTW (v3.22.1)` 詞庫即時翻譯網頁版介面，左下角可一鍵切換中／英 | **[👉 點此安裝](https://raw.githubusercontent.com/x11335252/antimatter-dimensions-tw-userscripts/main/antimatter-dimensions-zh-tw.user.js)** |
-| **🤖 全流程自動化腳本** | `v2.17.0` | 10 AM → 首次現實開荒 → 現實後自動機協作（內建一鍵匯入 8 份 Ninja）／符文過濾器／Cel-1~Cel-6 全天神完整自動化 → Cel-7 佩勒全破（附下個目標即時均速與 ETA 預估） | **[👉 點此安裝](https://raw.githubusercontent.com/x11335252/antimatter-dimensions-tw-userscripts/main/antimatter-dimensions-auto.user.js)** |
+| **🤖 全流程自動化腳本** | `v2.17.1` | 10 AM → 首次現實開荒 → 現實後自動機協作（內建一鍵匯入 8 份 Ninja）／符文過濾器／Cel-1~Cel-6 全天神完整自動化 → Cel-7 佩勒全破（附下個目標即時均速與 ETA 預估） | **[👉 點此安裝](https://raw.githubusercontent.com/x11335252/antimatter-dimensions-tw-userscripts/main/antimatter-dimensions-auto.user.js)** |
 
 > 💡 **電腦版**：安裝 [Tampermonkey](https://www.tampermonkey.net/)（Chrome / Edge / Firefox 皆可）後，直接點擊上方「點此安裝」連結即可。  
 > 💡 **手機版（Android）**：手機 Chrome 不支援擴充功能，請使用 **Firefox for Android** 或 **Lemur Browser** 安裝 Tampermonkey 後再點擊安裝連結。
@@ -49,6 +49,7 @@
 - **階段 6（0 → 130 TT）**：研究樹依試算表步進（67~99 TT 走無限維度路，100 TT 起走時間維度路）；17 TT 以前改打長局，30 分鐘沒有新 TT 也會自動改成長推。
 - **階段 7~10**：**完整 69 步 EC / TT 推進表**，進挑戰前先留 EP 加成無限維度，挑戰推不動會退出並多累積 TT 再試；EC4 以 TS32 研究樹刷無限次數。
   - **時間膨脹**：膨脹中不大坍縮，靠 TS181 產 IP；TP 過了最佳成長率才結束。買到新的膨脹升級、或 EP 成長 1e50 倍才再進一次，其餘時間用全暗研究樹推 EP。拿到 `r137` 並買了 DU10 之後，改成大部分時間待在膨脹裡（DT、TT 加倍），DT 翻倍才出來推 EP，推到漲不動再回去。
+  - **前 13 行成就**：買「現實」研究要全部拿到，所以 `1e2650 EP` 起會補 `r134`（待在膨脹裡約 9 小時，等複製子到 1e18000）和 `r131`（膨脹外每 5 秒坍縮一次，約 5～6 小時保留 20 億次無限）。
   - **首次現實前**：到 1e4000 EP 買下「現實」研究後先不停，繼續推到 `1e4297 EP`（3 RM），再連續 10 次永恆、每次 EP 都多 `1.8e308` 倍拿 `r143`，兩件都做完才算完成。沒拿到會從頭再試，重新載入頁面也會接著做。
 - **自動補解成就**：支援常見開荒與中後期成就自動觸發，並於面板與 Console 即時記錄完成目標與新解鎖成就。
 
