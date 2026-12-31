@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Antimatter Dimensions 開荒自動化 (首次現實前)
 // @namespace    https://ivark.github.io/AntimatterDimensions/
-// @version      2.18.2
+// @version      2.19.0
 // @description  依攻略自動執行全流程 (10 AM → 首次現實 → 第 2~30 次現實 → 自動機協作+自動匯入Ninja/符文過濾器/古文字/黑洞 → Cel-1~Cel-6 全自動化 → Cel-7 佩勒 66 組研究樹 → 終局)
 // @author       x11335252
 // @homepageURL  https://github.com/x11335252/antimatter-dimensions-tw-userscripts
@@ -164,6 +164,7 @@
     lastEternitySig: "",
     lastC2BuyAt: 0,
     s3PeakIPmin: new Decimal(0),
+    s3PeakAt: 0,
     s3LastGal: 0,
     s3LastGalAt: 0,
     s3LastDB: 0,
@@ -440,7 +441,7 @@
       if (!ab.hasMaxedInterval && budget.gte(ab.cost)) {
         ab.upgradeInterval(false);
       }
-      if (typeof ab.upgradeBulk === "function" && !ab.hasMaxedBulk && ab.cost !== undefined && budget.gte(ab.cost)) {
+      if (typeof ab.upgradeBulk === "function" && ab.hasMaxedInterval && ab.canBeUpgraded && !ab.hasMaxedBulk && ab.cost !== undefined && budget.gte(ab.cost)) {
         ab.upgradeBulk();
       }
     }
@@ -547,8 +548,8 @@
       InfinityUpgrade.ipOffline.purchase();
     }
 
-    // Upgrade Big Crunch autobuyer interval when skipResetGalaxy & ipMult(4) are done
-    if (InfinityUpgrade.skipResetGalaxy.isBought && InfinityUpgrade.ipMult.purchaseCount >= 4) {
+    // Upgrade Big Crunch autobuyer interval when skipResetGalaxy & ipMult(4) are done (and C12 unlocked bigCrunch)
+    if (Autobuyer.bigCrunch.isUnlocked && InfinityUpgrade.skipResetGalaxy.isBought && InfinityUpgrade.ipMult.purchaseCount >= 4) {
       if (!Autobuyer.bigCrunch.hasMaxedInterval && Currency.infinityPoints.gte(Autobuyer.bigCrunch.cost)) {
         Autobuyer.bigCrunch.upgradeInterval(false);
       }
@@ -1138,23 +1139,27 @@
     }
     if (tInf < 0.8 || !Player.canCrunch) {
       STATE.s3PeakIPmin = new Decimal(0);
+      STATE.s3PeakAt = nowMs;
     } else if (!longPush) {
       const gained = gainedInfinityPoints();
       const curIPmin = tInf > 0 ? gained.dividedBy(tInf / 60) : new Decimal(0);
       if (curIPmin.gt(STATE.s3PeakIPmin)) {
         STATE.s3PeakIPmin = curIPmin;
+        STATE.s3PeakAt = nowMs;
       }
       const nextUpg = stage3Upgrades
         .filter(u => u && !u.isBought && !u.isCapped)
         .sort((a, b) => Decimal.cmp(a.cost, b.cost))[0];
       const nextGoal = nextUpg ? nextUpg.cost : 5e11;
-      // 這個階段一輪只有 1~3 秒，最後一個星系買完約 0.6 秒就過了峰值，多等都是浪費
-      const galSettled = (nowMs - STATE.s3LastGalAt) >= 600;
-      const dbSettled = (!allowManualDB && !hasBulkDB) || (nowMs - STATE.s3LastDBAt) >= 600;
-      const pastPeak = galSettled && dbSettled && STATE.s3PeakIPmin.gt(0) && curIPmin.lt(STATE.s3PeakIPmin.times(0.95));
+      // 批量維度提升冷卻 0.6s，需等 1.2s 穩定且過峰後再觀察 0.5s，避免第 9 顆星系出來前提前坍縮（實測可維持 5.38e8 IP/min）
+      const galSettled = (nowMs - STATE.s3LastGalAt) >= 1200;
+      const dbSettled = (!allowManualDB && !hasBulkDB) || (nowMs - STATE.s3LastDBAt) >= 1200;
+      const peakHeld = (nowMs - STATE.s3PeakAt) >= 500;
+      const pastPeak = galSettled && dbSettled && peakHeld && STATE.s3PeakIPmin.gt(0) && curIPmin.lt(STATE.s3PeakIPmin.times(0.95));
       const galaxyReady = Galaxy.canBeBought && Galaxy.requirement.isSatisfied;
       if (!galaxyReady && (gained.gte(nextGoal) || pastPeak)) {
         STATE.s3PeakIPmin = new Decimal(0);
+        STATE.s3PeakAt = nowMs;
         bigCrunchResetRequest(true);
         STATE.s3LastGal = player.galaxies;
         STATE.s3LastGalAt = nowMs;
@@ -1312,11 +1317,12 @@
     }
 
     if (ic.id === 4 || ic.id === 8) {
-      // IC4：只有最後買的維度產量正常，所以要 8→1 輪流「單買一個」把產量一路往下傳。
+      // IC4：只有最後買的維度產量正常，所以要 8→1 輪流「單買一個」把產量一路往下傳（攻略第四章：IC4 必須關掉自動獻祭）。
       // IC8：產量每毫秒衰減、買東西才會回滿，所以每個 tick 都要留得出東西買。
       // 兩者都不能把每組 10 個一次買完，否則買不動時反物質就停住。
       for (let i = 0; i < 8; i++) Autobuyer.antimatterDimension.zeroIndexed[i].isActive = false;
       Autobuyer.tickspeed.isActive = true;
+      if (Autobuyer.sacrifice.isUnlocked) Autobuyer.sacrifice.isActive = (ic.id === 8);
       if (Galaxy.canBeBought && Galaxy.requirement.isSatisfied) requestGalaxyReset(true);
       if (DimBoost.canBeBought && DimBoost.requirement.isSatisfied) requestDimensionBoost(true);
       if (ic.id === 8 && Sacrifice.canSacrifice && Sacrifice.nextBoost.gte(2)) sacrificeReset();
@@ -1334,6 +1340,7 @@
       }
       Autobuyer.antimatterDimension.zeroIndexed[7].isActive = true;
       Autobuyer.antimatterDimension.zeroIndexed[7].mode = AUTOBUYER_MODE.BUY_10;
+      if (Autobuyer.sacrifice.isUnlocked) Autobuyer.sacrifice.isActive = true;
       if (Galaxy.canBeBought && Galaxy.requirement.isSatisfied) requestGalaxyReset(true);
       if (DimBoost.canBeBought && DimBoost.requirement.isSatisfied) requestDimensionBoost(true);
       if (Sacrifice.canSacrifice && Sacrifice.nextBoost.gte(2)) sacrificeReset();
@@ -1344,6 +1351,7 @@
     }
 
     configureAllAutobuyersActive(true, AUTOBUYER_MODE.BUY_10);
+    if (Autobuyer.sacrifice.isUnlocked) Autobuyer.sacrifice.isActive = true;
     if (Galaxy.canBeBought && Galaxy.requirement.isSatisfied) requestGalaxyReset(true);
     if (DimBoost.canBeBought && DimBoost.requirement.isSatisfied) requestDimensionBoost(true);
     if (Sacrifice.canSacrifice && Sacrifice.nextBoost.gte(2)) sacrificeReset();
@@ -1443,9 +1451,13 @@
   }
 
   function runInfinityChallenges() {
-    // 先檢查複製子：IP 到 1e140 後不能先被 ID／IP 翻倍花掉；但已解鎖的 IC 要先打完，解鎖複製子後就不會再回來打
-    if (Currency.infinityPoints.gte(1e140)) {
-      if (!InfinityChallenge.isRunning && !getNextIC()) {
+    const isPelleDoomed = typeof Pelle !== "undefined" && Pelle.isDoomed;
+    const repUnlockCost = (isPelleDoomed && typeof PelleRifts !== "undefined" && PelleRifts.vacuum && PelleRifts.vacuum.milestones[1] && PelleRifts.vacuum.milestones[1].canBeApplied)
+      ? new Decimal(1e10)
+      : new Decimal(1e140);
+    // 先檢查複製子：IP 到解鎖門檻後不能先被 ID／IP 翻倍花掉；正常進度需先打完已解鎖 IC，佩勒真空 6% 後則直接解鎖複製子
+    if (Currency.infinityPoints.gte(repUnlockCost)) {
+      if (!InfinityChallenge.isRunning && (isPelleDoomed || !getNextIC())) {
         Replicanti.unlock();
         return;
       }
@@ -1503,7 +1515,7 @@
       }
     }
 
-    setPhase("階段 4：無限挑戰推進", `IP ${safeFormat(Currency.infinityPoints.value)} | 提升:0/${galGateS4} → 目標 1e140 IP`);
+    setPhase("階段 4：無限挑戰推進", `IP ${safeFormat(Currency.infinityPoints.value)} | 提升:0/${galGateS4} → 目標 ${safeFormat(repUnlockCost)} IP`);
 
     if (Galaxy.canBeBought && Galaxy.requirement.isSatisfied) requestGalaxyReset(true);
     if ((DimBoost.canUnlockNewDimension || player.galaxies >= galGateS4) && DimBoost.canBeBought && DimBoost.requirement.isSatisfied) {
@@ -1517,7 +1529,7 @@
       const gained = gainedInfinityPoints();
       const t = Time.thisInfinityRealTime.totalSeconds;
       const pastBest = isPastBestRate("crunch", gained, Currency.infinityPoints.value, t, 3);
-      if (gained.gte(1e140) || (pastBest && !isHoldingForUnlock(t, gained))) {
+      if (gained.gte(repUnlockCost) || (pastBest && !isHoldingForUnlock(t, gained))) {
         STATE.lastRunGalaxies = player.galaxies;
         bigCrunchResetRequest(true);
       }
@@ -1551,14 +1563,30 @@
     }
 
     configureAllAutobuyersActive(true, AUTOBUYER_MODE.BUY_10);
+    if (STATE.activeAchTask === "") {
+      if (Autobuyer.bigCrunch.isUnlocked) Autobuyer.bigCrunch.isActive = false;
+      if (Autobuyer.galaxy.isUnlocked) {
+        Autobuyer.galaxy.isActive = true;
+        Autobuyer.galaxy.limitGalaxies = false;
+      }
+      if (Autobuyer.dimboost.isUnlocked) {
+        Autobuyer.dimboost.isActive = true;
+        Autobuyer.dimboost.limitDimBoosts = false;
+        Autobuyer.dimboost.limitUntilGalaxies = false;
+      }
+    }
     while (!InfinityDimension(8).isUnlocked && InfinityDimensions.next().canUnlock) {
       InfinityDimensions.unlockNext();
     }
 
-    // Buy Replicanti upgrades, ipMult, IDs
-    ReplicantiUpgrade.chance.purchase();
-    ReplicantiUpgrade.interval.purchase();
-    ReplicantiUpgrade.galaxies.purchase();
+    // Buy ALL affordable Replicanti upgrades first so ipMult/IDs never starve Replicanti
+    for (let i = 0; i < 50; i++) {
+      let bought = false;
+      if (ReplicantiUpgrade.chance.canBeBought && ReplicantiUpgrade.chance.purchase()) bought = true;
+      if (ReplicantiUpgrade.interval.canBeBought && ReplicantiUpgrade.interval.purchase()) bought = true;
+      if (ReplicantiUpgrade.galaxies.canBeBought && ReplicantiUpgrade.galaxies.purchase()) bought = true;
+      if (!bought) break;
+    }
     InfinityUpgrade.ipMult.buyMax();
     InfinityDimensions.buyMax();
 
@@ -1809,6 +1837,12 @@
   function farmEternities(targetCount) {
     setPhase("刷永恆次數", `目前 ${safeFormat(Currency.eternities.value)} / 目標 ${targetCount}`);
     ensureStudyTree(ETERNITY_FARM_TREE);
+    // 開啟自動永恆（0 EP）以啟用離線刷永恆里程碑，並關閉會拖慢循環的維度提升／星系（有里程碑時無需買）
+    if (Autobuyer.eternity.isUnlocked) {
+      Autobuyer.eternity.mode = AUTO_ETERNITY_MODE.AMOUNT;
+      Autobuyer.eternity.amount = new Decimal(0);
+      Autobuyer.eternity.isActive = true;
+    }
     setGameTickTask("farm");
   }
 
@@ -1878,7 +1912,8 @@
     const round = STATE.icRegrindRound;
     const minTT = [0, 40, 45, 54, 67, 85, 125][round];
     const eu3 = EternityUpgrade.idMultICRecords;
-    if (minTT === undefined || !eu3.isBought || totalTT() < minTT) return false;
+    const needR112 = !Achievement(112).isUnlocked && hasEternity() && totalTT() >= 130;
+    if (!needR112 && (minTT === undefined || !eu3.isBought || totalTT() < minTT)) return false;
     if (InfinityChallenge.isRunning) {
       if (Date.now() - STATE.icRegrindStartedAt > 60000) {
         STATE.icRegrindTries[InfinityChallenge.current.id] = 3;
@@ -1890,11 +1925,16 @@
       return true;
     }
     if (Currency.infinityPoints.exponent < 600) return false;
-    const next = eu3.effectValue.gte(6e14) ? 0 : [1, 2, 3, 4, 5, 6, 7, 8].find(id =>
-      player.challenge.infinity.bestTimes[id - 1] > 66 && (STATE.icRegrindTries[id] || 0) < 3);
+    const doneEU3 = eu3.isBought && eu3.effectValue.gte(6e14);
+    const next = (doneEU3 && !needR112) ? 0 : [1, 2, 3, 4, 5, 6, 7, 8].find(id =>
+      player.challenge.infinity.bestTimes[id - 1] > (needR112 ? 90 : 66) && (STATE.icRegrindTries[id] || 0) < 3);
     if (!next) {
-      logMsg(`⚡ IC 時間已重刷，永恆升級 3 倍率 ${safeFormat(eu3.effectValue)}×`);
-      STATE.icRegrindRound++;
+      if (!needR112) {
+        logMsg(`⚡ IC 時間已重刷，永恆升級 3 倍率 ${safeFormat(eu3.effectValue)}×`);
+        STATE.icRegrindRound++;
+      } else {
+        STATE.icRegrindRound = Math.max(STATE.icRegrindRound, 7);
+      }
       STATE.icRegrindTries = {};
       return false;
     }
@@ -2084,6 +2124,11 @@
     const gained = gainedEternityPoints().clampMin(1).log10();
     if (count === 0) {
       // 第 1 次的 EP 越少越好：清空研究樹、什麼都不買，只靠 1 個第 1 維推到能永恆
+      if (player.timestudy.studies.length > 0) {
+        player.respec = true;
+        eternity(!Player.canEternity, true);
+        return;
+      }
       if (!Player.canEternity) {
         if (AntimatterDimension(1).amount.eq(0)) buyOneDimension(1);
         if (Player.canCrunch && gainedInfinityPoints().gte(Player.eternityGoal)) bigCrunchResetRequest(true);
@@ -2098,18 +2143,50 @@
       eternity(false, true);
       return;
     }
-    // EP 幾乎只看星系數量，所以一次只加幾個星系，離目標越近加得越少，免得一口氣衝過頭、後面幾次不夠高
-    const step = Math.max(1, Math.floor(missing / 8));
+    // 還沒啟動產量時先買 1 個第 1 維並等下一個 tick 結算，避免 gained=0 時算出過大的 step 一次衝過頭
+    if (AntimatterDimension(1).amount.eq(0)) {
+      buyOneDimension(1);
+      return;
+    }
+    if (!Player.canEternity) {
+      maxAll();
+      InfinityDimensions.buyMax();
+      InfinityUpgrade.ipMult.buyMax();
+      if (Player.canCrunch) bigCrunchResetRequest(true);
+      return;
+    }
+    // 先微調反物質星系、再逐顆加複製子星系，差距還大時同步逐個補買 DILATED_PUSH_TREE 的研究，徹底避免第 2 輪過衝或卡在沒 TS181
+    const step = Math.min(20, Math.max(1, Math.floor(missing / 25)));
     InfinityDimensions.buyMax();
+    InfinityUpgrade.ipMult.buyMax();
+    if (DimBoost.canBeBought && DimBoost.requirement.isSatisfied) requestDimensionBoost(true);
+    if (Sacrifice.canSacrifice && Sacrifice.nextBoost.gte(2)) sacrificeReset();
+    maxAll();
+    // 差距仍大時每 tick 補買 1 個研究（不含坍縮重置），平滑推升 EP 到目標
+    if (missing > 40) {
+      const ids = normalizeTreeString(DILATED_PUSH_TREE).split(",").map(Number);
+      for (const id of ids) {
+        const st = TimeStudy(id);
+        if (st && !st.isBought && st.canBeBought) {
+          st.purchase();
+          break;
+        }
+      }
+    }
+    if (Galaxy.canBeBought && Galaxy.requirement.isSatisfied) {
+      requestGalaxyReset(true, player.galaxies + step);
+    }
     ReplicantiUpgrade.chance.autobuyerTick();
     ReplicantiUpgrade.interval.autobuyerTick();
-    for (let i = 0; i < step && ReplicantiUpgrade.galaxies.canBeBought; i++) ReplicantiUpgrade.galaxies.purchase();
-    if (Replicanti.galaxies.canBuyMore) buyReplicantiGalaxy();
-    if (DimBoost.canBeBought && DimBoost.requirement.isSatisfied) requestDimensionBoost(true);
-    if (Galaxy.canBeBought && Galaxy.requirement.isSatisfied) requestGalaxyReset(true, player.galaxies + step);
-    if (Sacrifice.canSacrifice && Sacrifice.nextBoost.gte(2)) sacrificeReset();
-    InfinityUpgrade.ipMult.buyMax();
-    maxAll();
+    for (let i = 0; i < Math.min(5, step) && ReplicantiUpgrade.galaxies.canBeBought; i++) {
+      ReplicantiUpgrade.galaxies.purchase();
+    }
+    if (Replicanti.galaxies.canBuyMore) {
+      replicantiGalaxy(false); // 嚴禁批量全買 RG，每次只買 1 顆避免 EP 暴衝
+    }
+    if (!TimeStudy(181).isBought && Player.canCrunch && gainedInfinityPoints().gt(Currency.infinityPoints.value.times(1e30))) {
+      bigCrunchResetRequest(true);
+    }
   }
 
   // 推到永恆挑戰次要條件的一步：反物質和 IP 坍縮後會掉回去，所以每個 tick 先看買不買得起，再繼續推；不永恆
@@ -2388,6 +2465,11 @@
       return trimTree("11,21,22,31,32,33,41,42,51,61,62,73,83,93,103,111,123,133,143|0", budget);
     }
     if (![2, 3, 7, 8, 9, 10].includes(step.ecId) || budget < (step.ecId === 7 ? 52 : 100)) return ownTree;
+    // EC10 必須點出 TS181（最精簡路徑 + TS181 = 302 TT），在 858~871 TT 時須把 181 排在旁支前面，否則會把 181 裁掉而死鎖
+    if (step.ecId === 10) {
+      const ec10Base = TD_PUSH_BASE.replace("171,162,21,33,31,41,62,181", "171,181,162,21,33,31,41,62");
+      return trimTree(ec10Base, budget);
+    }
     // EC8 要點出 TS123，所以走放置路
     const base = step.ecId === 8 ? TD_PUSH_BASE.replace("121,131,141", "123,133,143") : TD_PUSH_BASE;
     return trimTree(base, budget);
@@ -2486,7 +2568,7 @@
   // 挑戰失敗時遊戲會跳出要按確認的視窗。遊戲和腳本其實都照常跑，但看起來像停住了，所以自動關掉；
   // 只關這種訊息視窗，使用者自己打開的視窗不動
   function closeChallengeFailedModal() {
-    if (ui.view.modal.current === Modal.message) Modal.hide();
+    if (ui.view.modal.current === Modal.message) Modal.message.hide();
   }
 
   function delayFailedEC(tt) {
@@ -2960,7 +3042,7 @@
 
   // 每個成就最多連續嘗試的秒數；時間到還沒拿到就先放棄，隔 10 倍時間再試，避免一直重來卡住主線
   const ACH_TRY_SECONDS = {
-    r34: 600, r36: 600, r71: 300, r81: 120, r101: 300, r108: 900, r111: 1800, r116: 120, r122: 300, r125: 600, r126: 900, r128: 900, r131: 36000, r132: 1800, r133: 900, r138: 900, r143: 1800
+    r23: 120, r34: 600, r36: 600, r71: 300, r81: 120, r101: 300, r108: 900, r111: 1800, r116: 120, r122: 300, r124: 180, r125: 600, r126: 900, r128: 900, r131: 36000, r132: 1800, r133: 900, r138: 900, r143: 1800
   };
 
   function canTryAch(id) {
@@ -2973,6 +3055,7 @@
     logMsg(`⏭ 成就 ${id} 試了 ${Math.round(limit / 60)} 分鐘還拿不到，先繼續主線`);
     setAchTask("");
     if (NormalChallenge.isRunning) NormalChallenge.current.exit();
+    if (Autobuyer.galaxy.isUnlocked) Autobuyer.galaxy.limitGalaxies = false;
     configureAllAutobuyersActive(true, AUTOBUYER_MODE.BUY_10);
     return false;
   }
@@ -3112,7 +3195,10 @@
       if (player.galaxies === 0 && Galaxy.canBeBought && Galaxy.requirement.isSatisfied) requestGalaxyReset(false);
       if (player.galaxies > 1 && Player.canCrunch) { bigCrunchResetRequest(true); return true; }
       maxAll();
-      if (Player.canCrunch && player.galaxies === 1) bigCrunchResetRequest(true);
+      if (Player.canCrunch && player.galaxies === 1) {
+        bigCrunchResetRequest(true);
+        if (Autobuyer.galaxy.isUnlocked) Autobuyer.galaxy.limitGalaxies = false;
+      }
       return true;
     }
 
@@ -3144,6 +3230,9 @@
       if (!NormalChallenge(2).isRunning) {
         if (Autobuyer.dimboost.isUnlocked) Autobuyer.dimboost.isActive = false;
         if (Autobuyer.galaxy.isUnlocked) Autobuyer.galaxy.isActive = false;
+        if (Autobuyer.tickspeed.isUnlocked) Autobuyer.tickspeed.isActive = false;
+        if (Autobuyer.sacrifice.isUnlocked) Autobuyer.sacrifice.isActive = false;
+        if (Autobuyer.bigCrunch.isUnlocked) Autobuyer.bigCrunch.isActive = false;
         for (let i = 0; i < 8; i++) Autobuyer.antimatterDimension.zeroIndexed[i].isActive = false;
         NormalChallenge(2).start();
         return true;
@@ -3267,8 +3356,28 @@
       return true;
     }
 
+    // r23 後備解法：若首次無限前漏掉「剛好 99 個第 8 維」，永恆後快速補拿以免卡首次現實
+    if (!Achievement(23).isUnlocked && hasEternity() && !EternityChallenge.isRunning && !player.dilation.active && canTryAch("r23")) {
+      setAchTask("r23 (第九維度是謊言：剛好 99 個第 8 維)");
+      Autobuyer.antimatterDimension.zeroIndexed[7].isActive = false;
+      if (Autobuyer.dimboost.isUnlocked) Autobuyer.dimboost.isActive = false;
+      if (Autobuyer.galaxy.isUnlocked) Autobuyer.galaxy.isActive = false;
+      if (Autobuyer.bigCrunch.isUnlocked) Autobuyer.bigCrunch.isActive = false;
+      if (Autobuyer.eternity.isUnlocked) Autobuyer.eternity.isActive = false;
+      const ad8 = AntimatterDimension(8).amount;
+      if (ad8.gt(99)) {
+        if (Player.canCrunch) bigCrunchResetRequest(true);
+        else eternity(true, true);
+        return true;
+      }
+      for (let t = 1; t <= 7; t++) buyMaxDimension(t);
+      buyMaxTickSpeed();
+      for (let i = 0; i < 10 && AntimatterDimension(8).amount.lt(99) && buyOneDimension(8); i++);
+      return true;
+    }
+
     // r122: Eternity without buying AD 2-8（攻略在 3542 TT 才拿得到）
-    if (!Achievement(122).isUnlocked && hasEternity() && tt >= 3500 && !EternityChallenge.isRunning && canTryAch("r122")) {
+    if (!Achievement(122).isUnlocked && hasEternity() && tt >= 3500 && !EternityChallenge.isRunning && !player.dilation.active && canTryAch("r122")) {
       setAchTask("r122 (不買第 2~8 維永恆)");
       // 同 r101：重新永恆前就要關掉
       for (let i = 1; i < 8; i++) Autobuyer.antimatterDimension.zeroIndexed[i].isActive = false;
@@ -3287,23 +3396,29 @@
       return true;
     }
 
-    // r126: 180x more Replicanti Galaxies than Antimatter Galaxies
+    // r126: 180x more Replicanti Galaxies than Antimatter Galaxies (遊戲要求 player.galaxies > 0 且 RG >= 180 * player.galaxies)
     // 複製子星系上限靠 IP 買，永恆就歸零，所以不能重新永恆：等這一輪上限到 180，坍縮一次讓反物質星系歸零，
-    // 之後不買反物質星系，把複製子星系買到滿
+    // 接著單買剛好 1 顆反物質星系，再把複製子星系買到滿
     if (!Achievement(126).isUnlocked && hasEternity() && Replicanti.galaxies.max >= 180 && !EternityChallenge.isRunning && !player.dilation.active && canTryAch("r126")) {
       setAchTask("r126 (流行音樂：RG ≥ 180×星系)");
       if (Autobuyer.galaxy.isUnlocked) Autobuyer.galaxy.isActive = false;
+      if (Autobuyer.bigCrunch.isUnlocked) Autobuyer.bigCrunch.isActive = false;
       maxAll();
       if (player.galaxies > 1) {
         if (Player.canCrunch) bigCrunchResetRequest(true);
-      } else if (Replicanti.galaxies.canBuyMore) {
-        buyReplicantiGalaxy();
+      } else {
+        if (player.galaxies === 0 && Galaxy.canBeBought && Galaxy.requirement.isSatisfied) {
+          requestGalaxyReset(false);
+        }
+        if (Replicanti.galaxies.canBuyMore) {
+          buyReplicantiGalaxy();
+        }
       }
       return true;
     }
 
     // r128: e22000 IP without Time Studies（攻略在 1e830 EP 才拿；1e495 EP 試 15 分鐘只到 e18000 IP）
-    if (!Achievement(128).isUnlocked && hasEternity() && epExp >= 830 && !EternityChallenge.isRunning && canTryAch("r128")) {
+    if (!Achievement(128).isUnlocked && hasEternity() && epExp >= 830 && !EternityChallenge.isRunning && !player.dilation.active && canTryAch("r128")) {
       setAchTask("r128 (無技能樹達 e22000 IP)");
       if (player.timestudy.studies.length > 0) {
         player.respec = true;
@@ -3311,6 +3426,26 @@
         return true;
       }
       doSmartCrunchAndPush();
+      return true;
+    }
+
+    // r124: 長久的關係（單次無限內連續 60 秒 ID1 每秒產量 > 當前無限力量）
+    // 關閉自動 ID／自動坍縮／自動永恆並重置無限力量，僅在產量接近無限力量時補買 1 個 ID1（每次 ×50 倍，可維持數百秒）
+    if (!Achievement(124).isUnlocked && PlayerProgress.dilationUnlocked() && epExp >= 2000 && !EternityChallenge.isRunning && !player.dilation.active && canTryAch("r124")) {
+      const isStarting = !STATE.activeAchTask.startsWith("r124 ");
+      setAchTask("r124 (長久的關係：ID1 產速 > 無限力量維持 60 秒)");
+      for (const ab of Autobuyer.infinityDimension.zeroIndexed) ab.isActive = false;
+      if (Autobuyer.bigCrunch.isUnlocked) Autobuyer.bigCrunch.isActive = false;
+      if (Autobuyer.eternity.isUnlocked) Autobuyer.eternity.isActive = false;
+      if (isStarting) {
+        if (Player.canCrunch) bigCrunchResetRequest(true);
+        else eternity(true, true);
+        return true;
+      }
+      const id1 = InfinityDimension(1);
+      if (id1.isUnlocked && (id1.bought === 0 || id1.productionPerSecond.lte(Currency.infinityPower.value.times(2)))) {
+        id1.buySingle();
+      }
       return true;
     }
 
@@ -3365,12 +3500,13 @@
     }
 
     // r132: 569 Antimatter Galaxies with 0 RG (post-Dilation)
-    if (!Achievement(132).isUnlocked && PlayerProgress.dilationUnlocked() && epExp >= 2400 && !EternityChallenge.isRunning && canTryAch("r132")) {
+    if (!Achievement(132).isUnlocked && PlayerProgress.dilationUnlocked() && epExp >= 2400 && !EternityChallenge.isRunning && !player.dilation.active && canTryAch("r132")) {
       setAchTask("r132 (0 RG 達 569 星系)");
-      // 前一個成就（r138）會把研究樹清空，先補回來才推得動
+      // 還原 r133 可能關掉的 ID／ipMult 自動購買器，並補回研究樹
+      configureEternityAutobuyers();
+      if (Autobuyer.replicantiGalaxy.isUnlocked) Autobuyer.replicantiGalaxy.isActive = false;
       ensureStudyTree(DILATED_PUSH_TREE);
       if (!player.requirementChecks.eternity.noRG) {
-        if (Autobuyer.replicantiGalaxy.isUnlocked) Autobuyer.replicantiGalaxy.isActive = false;
         eternity(true, true);
         return true;
       }
@@ -3379,7 +3515,7 @@
     }
 
     // r133: e200000 IP with no IDs and no ipMult (post-Dilation)
-    if (!Achievement(133).isUnlocked && PlayerProgress.dilationUnlocked() && epExp >= 2300 && !EternityChallenge.isRunning && canTryAch("r133")) {
+    if (!Achievement(133).isUnlocked && PlayerProgress.dilationUnlocked() && epExp >= 2300 && !EternityChallenge.isRunning && !player.dilation.active && canTryAch("r133")) {
       setAchTask("r133 (不買 ID 與 IP 倍率達 e200000 IP)");
       ensureStudyTree(DILATED_PUSH_TREE);
       const hasID = Array.from({ length: 8 }, (_, i) => InfinityDimension(i + 1).baseAmount).some(x => x > 0);
@@ -3414,15 +3550,11 @@
       return true;
     }
 
-    // r143：排在推到 1e4297 EP 之後，首次現實前的最後一步
+    // r143：排在推到 1e4297 EP 之後，首次現實前的最後一步（研究樹由 risingEternityTick 視需要逐個補點，避免第 2 輪過衝）
     if (!Achievement(143).isUnlocked && player.realities === 0 && TimeStudy.reality.isBought && hasEnoughEPForReality() &&
       !player.dilation.active && !EternityChallenge.isRunning && canTryAch("r143")) {
       setAchTask("r143 (連續 10 次永恆，每次 EP 都多 1.8e308 倍)");
       for (const ab of Autobuyers.all) if (ab.isUnlocked) ab.isActive = false;
-      // 第 1 次永恆完才點研究；永恆後研究會留著，不用每次重點
-      if (getRisingEternities().count > 0 && player.timestudy.studies.length < 40) {
-        TimeStudyTree.commitToGameState(new TimeStudyTree(DILATED_PUSH_TREE).purchasedStudies, true, false);
-      }
       setGameTickTask("r143");
       risingEternityTick();
       return true;
@@ -3620,6 +3752,9 @@
   }
 
   const isSolvingRU24 = () => player.realities >= 4 && !RealityUpgrade(9).isBought && getSingleGlyph(getOwnGlyphs()) !== undefined;
+  // RU54（0 古文字達 5,000 RM）：買齊第 4 行現實升級（RU41~45）後，空槽推到 5,000 RM 解鎖
+  const shouldSolveRU54 = () => !isRUReady(24) && [16, 17, 18, 19, 20].every(id => RealityUpgrade(id).isBought);
+  const isSolvingRU54 = () => shouldSolveRU54() && Glyphs.activeWithoutCompanion.length === 0;
 
   // 第四行 RU41～43 要在現實當下裝著 4 個符合條件的古文字
   const ROW4_GLYPH_CHECKS = {
@@ -3631,6 +3766,7 @@
   function getPlannedGlyphs() {
     const pool = getOwnGlyphs();
     const slots = Glyphs.activeSlotCount;
+    if (shouldSolveRU54()) return [];
     if (isSolvingRU24()) return [getSingleGlyph(pool)];
     if (!isRUReady(10)) {
       const powers = pool.filter(g => g.type === "power").sort((x, y) => getEarlyGlyphScore(y) - getEarlyGlyphScore(x));
@@ -3652,6 +3788,7 @@
 
   // 空的欄位才裝；要換掉已經裝的得重來這次現實，所以都等下次現實開始時一起換
   function equipPlannedGlyphs() {
+    if (shouldSolveRU54()) return;
     if (Glyphs.activeWithoutCompanion.length >= Glyphs.activeSlotCount) return;
     if (GlyphSelection.active) return;
     const planned = getPlannedGlyphs();
@@ -3691,6 +3828,12 @@
   function manageBlackHole() {
     const hole = BlackHole(1);
     if (!hole.isUnlocked) return;
+    // 解 RU53（遊戲時間 15 分鐘內現實）時先暫停黑洞，避免黑洞加速讓遊戲時間瞬間超過 15 分鐘
+    if (!isRUReady(23) && RealityUpgrade(19).isBought && !isSolvingRU54() && Time.thisReality.totalMinutes < 15) {
+      if (!BlackHoles.arePaused) BlackHoles.togglePause();
+      player.blackHoleAutoPauseMode = BLACK_HOLE_PAUSE_MODE.PAUSE_BEFORE_BH1;
+      return;
+    }
     const isLate = player.dilation.active && Achievement(137).isUnlocked && DilationUpgrade.ttGenerator.isBought;
     if (isLate && BlackHoles.arePaused) {
       BlackHoles.togglePause();
@@ -3703,6 +3846,7 @@
 
   // 還沒解完、這次現實就解得了的條件
   function getPendingCondition() {
+    if (isSolvingRU54() && MachineHandler.gainedRealityMachines.lt(5000)) return "RU54";
     if (isSolvingRU24()) return "RU24";
     if (isKeepingRU(13)) return "RU33";
     return getFarmingCondition();
@@ -3769,6 +3913,9 @@
     if (!isRealityAvailable() || GlyphSelection.active) return false;
     if (getPendingCondition() !== "") return false;
     const gained = MachineHandler.gainedRealityMachines;
+    // 正在解 RU54（空槽達 5,000 RM）或 RU53（15 分鐘遊戲時間內現實）：達標立即現實鎖定解鎖
+    if (isSolvingRU54() && gained.gte(5000)) return true;
+    if (!isRUReady(23) && RealityUpgrade(19).isBought && !isSolvingRU54() && Time.thisReality.totalMinutes < 15) return true;
     const isPastBest = isPastBestRM();
     if (player.realities < 5 && gained.gte(getTargetRM())) return true;
     // 平均每分鐘 RM 比最好的時候少很多，代表這次推不上去，不硬等到目標的七成
@@ -3923,13 +4070,13 @@
     for (let i = 1; i <= 2; i++) {
       const bh = BlackHole(i);
       if (!bh || !bh.isUnlocked) continue;
-      if (bh.intervalUpgrade.canBeBought && Currency.realityMachines.value.times(0.15).gte(bh.intervalUpgrade.cost)) {
+      if (!bh.isPermanent && bh.intervalUpgrade.isAffordable && Currency.realityMachines.value.times(0.15).gte(bh.intervalUpgrade.cost)) {
         bh.intervalUpgrade.purchase();
       }
-      if (bh.durationUpgrade.canBeBought && Currency.realityMachines.value.times(0.15).gte(bh.durationUpgrade.cost)) {
+      if (!bh.isPermanent && bh.durationUpgrade.isAffordable && Currency.realityMachines.value.times(0.15).gte(bh.durationUpgrade.cost)) {
         bh.durationUpgrade.purchase();
       }
-      if (bh.powerUpgrade.canBeBought && Currency.realityMachines.value.times(0.15).gte(bh.powerUpgrade.cost)) {
+      if (bh.powerUpgrade.isAffordable && Currency.realityMachines.value.times(0.15).gte(bh.powerUpgrade.cost)) {
         bh.powerUpgrade.purchase();
       }
     }
@@ -3957,30 +4104,44 @@
     }
 
     // Auto-equip empty slots with highest scoring inventory glyphs
-    // Protect special slot-limited challenges: Cel-6 Tier 9 (iU55: <= 1 non-companion glyph) and V1 Glyph Knight
+    // Protect special slot-limited challenges: Cel-6 Tier 9 (iU55: <= 1 non-companion), V1 Glyph Knight, and iU53 (cursed-only)
     const maxSlots = Glyphs.activeSlotCount || 3;
     const isCel6Tier9 = typeof Laitela !== "undefined" && Laitela.isRunning && Laitela.maxAllowedDimension === 0;
-    const activeNonComp = (Glyphs.active || []).filter(g => g && g.type !== "companion").length;
-    const allowedSlots = isCel6Tier9 ? 1 : maxSlots;
+    const isV1GlyphKnight = typeof V !== "undefined" && V.isRunning && detectNextVAchievementPreset() === "glyphKnight";
+    const isDoingIU53 = !isIUUnlocked(23) && (Glyphs.active || []).some(g => g && g.type === "cursed");
+    let allowedSlots = maxSlots;
+    if (isCel6Tier9) allowedSlots = 1;
+    else if (isV1GlyphKnight && typeof VRunUnlock !== "undefined") {
+      allowedSlots = Math.max(0, 5 - (VRunUnlock(0) ? VRunUnlock(0).completions : 0));
+    } else if (isDoingIU53) {
+      allowedSlots = 0;
+    }
+
     for (let slot = 0; slot < maxSlots; slot++) {
       if (Glyphs.active[slot]) continue;
-      if (isCel6Tier9 && ((Glyphs.active || []).filter(g => g && g.type !== "companion").length >= allowedSlots)) break;
+      if (((Glyphs.active || []).filter(g => g && g.type !== "companion").length >= allowedSlots)) break;
       const candidates = (Glyphs.inventory || []).filter(g => g && g.type !== "cursed" && (!isCel6Tier9 || g.type === "dilation"));
       if (!candidates.length) break;
       candidates.sort((a, b) => scoreGlyphForPreset(b, STATE.activeLoadout) - scoreGlyphForPreset(a, STATE.activeLoadout));
       try { Glyphs.equip(candidates[0], slot); } catch (_) {}
     }
 
-    // Keep at least 1 free inventory slot so Reality never blocks
+    // Keep at least 1 free inventory slot so Reality never blocks (deleteGlyphs=true respects Cel-5 REFINE_TO_CAP!)
     if (typeof GameCache !== "undefined" && GameCache.glyphInventorySpace && GameCache.glyphInventorySpace.value === 0) {
-      if (typeof AutoGlyphProcessor !== "undefined" && typeof Glyphs.autoClean === "function") {
-        try { Glyphs.autoClean(1, false); } catch (_) {}
+      if (typeof Glyphs.autoClean === "function") {
+        try { Glyphs.autoClean(1, true); } catch (_) {}
       }
-      if (GameCache.glyphInventorySpace.value === 0 && typeof GlyphSacrificeHandler !== "undefined") {
-        const unprotected = (Glyphs.inventory || []).filter(g => g && g.idx >= (Glyphs.protectedSlots || 0));
+      if (GameCache.glyphInventorySpace.value === 0) {
+        const unprotected = (Glyphs.inventory || []).filter(g => g && g.type !== "companion" && g.type !== "cursed" && g.idx >= (Glyphs.protectedSlots || 0));
         if (unprotected.length) {
           unprotected.sort((a, b) => scoreGlyphBasic(a) - scoreGlyphBasic(b));
-          try { GlyphSacrificeHandler.sacrificeGlyph(unprotected[0], true); } catch (_) {}
+          try {
+            if (typeof AutoGlyphProcessor !== "undefined" && typeof AutoGlyphProcessor.getRidOfGlyph === "function") {
+              AutoGlyphProcessor.getRidOfGlyph(unprotected[0]);
+            } else if (typeof GlyphSacrificeHandler !== "undefined") {
+              GlyphSacrificeHandler.sacrificeGlyph(unprotected[0], true);
+            }
+          } catch (_) {}
         }
       }
     }
@@ -4248,10 +4409,10 @@
   function maintainCelestials() {
     if (typeof Pelle !== "undefined" && Pelle.isDoomed) return;
 
-    // Cel-1 Teresa: Perk Shop & RM pouring (continue pouring as RM grows until iU52 maxes all sacrifices to 1e100)
+    // Cel-1 Teresa: Perk Shop & RM pouring (never buy uncapped musicGlyph / fillMusicGlyph!)
     if (typeof Teresa !== "undefined" && Teresa.isUnlocked) {
       if (typeof PerkShopUpgrade !== "undefined") {
-        for (const key of Object.keys(PerkShopUpgrade)) {
+        for (const key of ["glyphLevel", "rmMult", "bulkDilation", "autoSpeed"]) {
           const u = PerkShopUpgrade[key];
           if (u && u.canBeBought) u.purchase();
         }
@@ -4275,9 +4436,14 @@
       try { Tesseracts.buyTesseract(); } catch (_) {}
     }
 
-    // Cel-4 V: check for new V achievement completions
-    if (typeof V !== "undefined" && V.isUnlocked) {
-      try { V.checkForUnlocks(); } catch (_) {}
+    // Cel-4 V: auto-unlock celestial & check for new V achievement completions
+    if (typeof V !== "undefined") {
+      if (V.canUnlockCelestial && typeof VUnlocks !== "undefined" && VUnlocks.vAchievementUnlock && !VUnlocks.vAchievementUnlock.isUnlocked) {
+        try { V.unlockCelestial(); logMsg("⭐ 已自動解鎖天神：薇（V）！"); } catch (_) {}
+      }
+      if (typeof VUnlocks !== "undefined" && VUnlocks.vAchievementUnlock && VUnlocks.vAchievementUnlock.isUnlocked) {
+        try { V.checkForUnlocks(); } catch (_) {}
+      }
     }
 
     // Cel-5 Ra & Cel-6 Lai'tela full automation (v2.8)
@@ -4592,7 +4758,15 @@
       const comps = VRunUnlock(0) ? VRunUnlock(0).completions : 0;
       targetCount = Math.max(0, 5 - comps);
     }
-    const formation = (preset.formation || ["effarig", "time", "replication", "replication", "replication"]).slice(0, targetCount);
+    const effUnlocked = typeof TeresaUnlocks !== "undefined" && TeresaUnlocks.effarig && TeresaUnlocks.effarig.canBeApplied;
+    const realUnlocked = typeof AlchemyResource !== "undefined" && AlchemyResource.reality && AlchemyResource.reality.isUnlocked;
+    const formation = (preset.formation || ["effarig", "time", "replication", "replication", "replication"])
+      .slice(0, targetCount)
+      .map(t => {
+        if (t === "effarig" && !effUnlocked) return "power";
+        if (t === "reality" && !realUnlocked) return effUnlocked ? "effarig" : "replication";
+        return t;
+      });
 
     const pool = [];
     if (typeof Glyphs !== "undefined") {
@@ -4921,11 +5095,16 @@
       const u = GalaxyGeneratorUpgrades[k];
       if (u && u.canBeBought) u.purchase();
     }
-    // Only spend galaxies on upgrades 1~2 when we hold >= 2x their cost
+    // Only spend galaxies on upgrades 1~2 when we hold >= 2x their cost (always buy first additive immediately to bootstrap generation > 0/s!)
+    const totalGals = (typeof Currency !== "undefined" && Currency.galaxyGeneratorGalaxies)
+      ? Currency.galaxyGeneratorGalaxies.value
+      : GalaxyGenerator.galaxies;
     const galKeys = ["additive", "multiplicative"];
     for (const k of galKeys) {
       const u = GalaxyGeneratorUpgrades[k];
-      if (u && u.canBeBought && new Decimal(u.cost).times(2).lte(GalaxyGenerator.galaxies)) u.purchase();
+      if (!u || !u.canBeBought) continue;
+      const isBootstrap = k === "additive" && u.boughtAmount === 0;
+      if (isBootstrap || new Decimal(u.cost).times(2).lte(totalGals)) u.purchase();
     }
     // 星系數到上限時要抽乾對應的裂痕才會繼續生成
     if (GalaxyGenerator.isCapped && GalaxyGenerator.capRift && !GalaxyGenerator.sacrificeActive) {
@@ -5001,10 +5180,22 @@
     if (!PelleRifts.vacuum || !PelleRifts.vacuum.milestones[0] || !PelleRifts.vacuum.milestones[0].canBeApplied) return;
     const cur = Glyphs.active[0];
     if (cur && cur.type === wantedType) return;
-    // Never force-unequip mid-EC; only equip into empty slot safely
-    if (cur) return;
     const cands = (Glyphs.inventory || []).filter(g => g && g.type === wantedType);
     if (!cands.length) return;
+    // 若已裝備其他古文字且裂痕 3 已達 15%（解鎖古文字詞條），非挑戰期間透過末日洗槽切換目標古文字
+    if (cur) {
+      const chaos15 = PelleRifts.chaos && PelleRifts.chaos.percentage >= 0.15;
+      if (!chaos15 || EternityChallenge.isRunning || Date.now() - STATE.lastArmageddonAt < 15000) return;
+      if (typeof Pelle !== "undefined" && typeof Pelle.armageddon === "function") {
+        player.reality.respec = true;
+        STATE.lastArmageddonAt = Date.now();
+        try {
+          Pelle.armageddon(true);
+          logMsg(`🔥 佩勒切換古文字（${cur.type} → ${wantedType}），已執行末日卸除`);
+        } catch (_) {}
+      }
+      return;
+    }
     cands.sort((a, b) => (b.strength || 1) - (a.strength || 1) || (b.level || 1) - (a.level || 1));
     try {
       Glyphs.equip(cands[0], 0);
@@ -5016,15 +5207,25 @@
     return typeof Glyphs !== "undefined" && Glyphs.active[0] && Glyphs.active[0].type === "time";
   }
 
+  function getPellePushTree(tt) {
+    if (tt >= 11000) return trimTree(CEL7_DILATION_TREE, tt);
+    const pushes = CEL7_EC_PLAN.filter(s => s.type === "PUSH" && tt >= s.tt);
+    if (pushes.length > 0) return trimTree(pushes[pushes.length - 1].tree, tt);
+    return trimTree("11,21,22,32,42,51,61,73,83,93,103,111,123,133,143,151,161,162,171,181,191,211,212|0", tt);
+  }
+
   function getNextCel7ECStep() {
-    for (const step of CEL7_EC_PLAN) {
+    const tt = totalTT();
+    for (let idx = 0; idx < CEL7_EC_PLAN.length; idx++) {
+      const step = CEL7_EC_PLAN[idx];
       if (step.type === "EC") {
         if (EternityChallenge(step.ecId).completions < step.comp) return step;
       } else {
-        const idx = CEL7_EC_PLAN.indexOf(step);
         const nextEC = CEL7_EC_PLAN.slice(idx + 1).find(s => s.type === "EC");
         if (nextEC && EternityChallenge(nextEC.ecId).completions >= nextEC.comp) continue;
-        if (nextEC && totalTT() >= nextEC.tt) continue;
+        if (nextEC && tt >= nextEC.tt) continue;
+        const nextStep = CEL7_EC_PLAN[idx + 1];
+        if (nextStep && nextStep.type === "PUSH" && tt >= nextStep.tt) continue;
         return step;
       }
     }
@@ -5255,7 +5456,7 @@
       // Check TT threshold before entering next Cel-7 EC
       if (tt < step.tt) {
         setPhase("🔥 Cel-7 累積 TT", `目前 ${tt} / ${step.tt} TT（為了 ${step.label}，建議古文字 ${step.glyph}）`);
-        ensureStudyTree(CEL7_EARLY_TREES[0].tree);
+        ensureStudyTree(getPellePushTree(tt), false, true);
         doSmartCrunchAndPush();
         if (Player.canEternity && gainedEternityPoints().gte(Currency.eternityPoints.value.times(2))) {
           eternity(false, true);
@@ -5359,11 +5560,11 @@
   }
 
   function getDesiredCoopScript() {
-    if (typeof Teresa !== "undefined" && Teresa.isRunning && !STATE.waitingForGlyphs) {
+    if (typeof Teresa !== "undefined" && Teresa.isRunning) {
       const sc = findAutomatorScriptByKeywords(["cel1"]);
       if (sc) return { ...sc, reason: "Cel-1 特蕾莎首次現實" };
     }
-    if (typeof V !== "undefined" && V.isRunning && !STATE.waitingForGlyphs) {
+    if (typeof V !== "undefined" && V.isRunning) {
       const sc = findAutomatorScriptByKeywords(["cel4"]);
       if (sc) return { ...sc, reason: "Cel-4 V 挑戰" };
     }
@@ -5496,6 +5697,20 @@
     buyPerksSmart();
     buyRealityPurchases();
     equipPlannedGlyphs();
+    // 買完 RU44（古文字獻祭）後若倉庫已滿，自動清理最差的未保護古文字，避免 40/40 卡死現實
+    if (typeof GlyphSacrificeHandler !== "undefined" && GlyphSacrificeHandler.canSacrifice &&
+      typeof GameCache !== "undefined" && GameCache.glyphInventorySpace && GameCache.glyphInventorySpace.value === 0) {
+      if (typeof Glyphs.autoClean === "function") {
+        try { Glyphs.autoClean(1, true); } catch (_) {}
+      }
+      if (GameCache.glyphInventorySpace.value === 0) {
+        const unprotected = (Glyphs.inventory || []).filter(g => g && g.type !== "companion" && g.type !== "cursed" && g.idx >= (Glyphs.protectedSlots || 0));
+        if (unprotected.length) {
+          unprotected.sort((a, b) => getEarlyGlyphScore(a) - getEarlyGlyphScore(b));
+          try { GlyphSacrificeHandler.sacrificeGlyph(unprotected[0], true); } catch (_) {}
+        }
+      }
+    }
     manageBlackHole();
     manageAutoAchievements();
     if (isReadyForNextReality()) {
@@ -6673,7 +6888,7 @@
 
     panel.innerHTML = `
       <div id="ad-auto-hdr" style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:#0f172a;border-bottom:1px solid #334155;border-radius:10px 10px 0 0;cursor:move;">
-        <span style="font-weight:700;color:#38bdf8;">⚡ AD 全流程自動 v2.18</span>
+        <span style="font-weight:700;color:#38bdf8;">⚡ AD 全流程自動 v2.19</span>
         <button id="ad-auto-min" style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:14px;padding:0 4px;">─</button>
       </div>
       <div id="ad-auto-body" style="padding:10px;display:flex;flex-direction:column;gap:8px;">
