@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Antimatter Dimensions 開荒自動化 (首次現實前)
 // @namespace    https://ivark.github.io/AntimatterDimensions/
-// @version      2.18.1
+// @version      2.18.2
 // @description  依攻略自動執行全流程 (10 AM → 首次現實 → 第 2~30 次現實 → 自動機協作+自動匯入Ninja/符文過濾器/古文字/黑洞 → Cel-1~Cel-6 全自動化 → Cel-7 佩勒 66 組研究樹 → 終局)
 // @author       x11335252
 // @homepageURL  https://github.com/x11335252/antimatter-dimensions-tw-userscripts
@@ -50,6 +50,8 @@
   // 買到 DU6（依 DT 加成反物質維度）以前的膨脹：主動路的 TS141 衰減太快，改走 AD + TD + 放置路
   // 省下 192、225、228，TT 不到 12,900 時解鎖膨脹用
   const DILR_TREE = DILATION_TREE.split(",").filter(id => !["192", "225", "228"].includes(id)).join(",");
+  // 掛複製子拿 r134 用被動路線：研究 132 讓複製子快 1.5 倍，主動路沒有加成，放置路在 r138 前還會慢 10 倍
+  const toPassiveTree = tree => tree.replace("121,131,141", "122,132,142");
   const FIRST_DILATION_TREE = "11,21,22,31,32,33,41,42,51,61,62,73,83,93,103,111,123,133,143,151,161,162,171,181,191,192,193,201,71,81,91,101,211,212,213,214,222,223,225,228,232,233|0";
   const R116_TREE = "11,21,31,41,51,61,73,83,93,103,111,121,131,141,151,161,171|0";
   const R125_TREE = "11,21,22,31,32,41,42,51,61,73,83,93,103,111,123,133,143,151,161,162,171,181|0";
@@ -2690,7 +2692,7 @@
 
   // 還沒有 r137 和膨脹升級 10 之前，膨脹外大多在等 DT，推 EP 幾乎不動。照攻略 9.3 把這段空檔拿來拿成就：
   // 先推 EP，10 分鐘漲不到 1e20 倍就停下來刷。
-  // 還沒有 r134 時，同一次永恆裡掛複製子、每 5.05 秒坍縮一次，約 9 小時同時拿到 r134 和 r131，中途不永恆。
+  // 還沒有 r134 時，同一次永恆裡掛複製子、每 5.05 秒坍縮一次，約 6 小時拿到 r134，r131 也刷到差不多，中途不永恆。
   // 只差 r131 時，每刷 80 分鐘或買到膨脹升級就再推一次；進膨脹前的永恆會把刷到的 5% 存起來，不會白刷
   function shouldFarmWhileWaiting() {
     if (player.realities > 0) return false;
@@ -2716,9 +2718,29 @@
       !player.dilation.active && !EternityChallenge.isRunning;
   }
 
+  // 被動路線從頭掛約 6 小時，主動路約 9 小時：掛到 1e15800（約 2 小時 20 分）以前，改走被動路線重掛比較快；
+  // 超過就用原本的路線掛完，不要清掉進度。
+  // 換路線的永恆會把刷到的無限次數存 5%，不會白刷
+  const SWITCH_PATH_REPLICANTI_EXP = 15800;
+  // 換完路線 IP 從零開始，馬上每 5 秒坍縮會停在低 IP，維度提升少、每次坍縮的無限次數少四分之一。
+  // 先照平常買複製子星系、不坍縮推幾分鐘把 IP 拉高再刷；複製子剛開始長得很快，這幾分鐘很快補回來
+  const HOLD_PUSH_SECONDS = 120;
+  function isRaisingIPForHold() {
+    return isHoldingForR134() && TimeStudy(132).isBought && Time.thisEternityRealTime.totalSeconds < HOLD_PUSH_SECONDS;
+  }
+
   function startBankingInfinities() {
     if (Autobuyer.bigCrunch.isUnlocked) Autobuyer.bigCrunch.isActive = false;
-    ensureStudyTree(DILATED_PUSH_TREE, false, true);
+    if (isHoldingForR134() && (TimeStudy(132).isBought || Replicanti.amount.exponent < SWITCH_PATH_REPLICANTI_EXP)) {
+      ensureStudyTree(toPassiveTree(DILATED_PUSH_TREE));
+    } else {
+      ensureStudyTree(DILATED_PUSH_TREE, false, true);
+    }
+    if (isRaisingIPForHold()) {
+      setGameTickTask("");
+      doSmartCrunchAndPush();
+      return;
+    }
     setGameTickTask("r131");
   }
 
@@ -2739,7 +2761,7 @@
 
   // 每買一個複製子星系，複製子就除以 1.8e308；買到上限後就別再買，不然等 r134 時會一直倒退
   function isHoldingRGForR134() {
-    return isHoldingForR134() || (player.dilation.active && Replicanti.amount.exponent >= 9000 && isWaitingForR134());
+    return (isHoldingForR134() && !isRaisingIPForHold()) || (player.dilation.active && Replicanti.amount.exponent >= 9000 && isWaitingForR134());
   }
 
   function isWaitingForR134() {
@@ -2832,7 +2854,7 @@
         const maxStay = player.realities > 0 ? 3600 : 14400;
         isDone = Currency.dilatedTime.value.gte(STATE.dilationMark.dt.times(2)) || elapsed > maxStay ||
           (isPastPeak && gainTP.gt(currentTP.times(0.2)));
-        // r134（1e18000 複製子）照攻略在膨脹裡等：同一次永恆約 9 小時，期間 DT、TT 照樣加倍。
+        // r134（1e18000 複製子）照攻略在膨脹裡等：同一次永恆約 6 個半小時，期間 DT、TT 照樣加倍。
         // 攻略是 1e2650 EP 之後才等；買到膨脹升級 10 到那時之間 TP 幾乎不變，提早等再快約 5 小時
         if (isWaitingForR134() && elapsed < 50000) {
           isDone = false;
@@ -2861,7 +2883,8 @@
     const isStronger = Currency.tachyonParticles.eq(0) || mark.powerKey !== powerKey ||
       (isFarmingInDilation ? isEPPushStalled() : player.records.thisReality.maxEP.gte(mark.maxEP.times("1e50")));
     const canRetryDilation = player.records.thisReality.maxEP.gte(STATE.dilationRetryEP);
-    const dilationTree = DilationUpgrade.ndMultDT.isBought ? DILATION_TREE : FIRST_DILATION_TREE;
+    const laterDilationTree = isFarmingInDilation && isWaitingForR134() ? toPassiveTree(DILATION_TREE) : DILATION_TREE;
+    const dilationTree = DilationUpgrade.ndMultDT.isBought ? laterDilationTree : FIRST_DILATION_TREE;
     if (canRetryDilation && isStronger && !isHoldingForR134()) {
       STATE.dilationMark = { powerKey, maxEP: player.records.thisReality.maxEP, dt: Currency.dilatedTime.value };
       STATE.dilationWatch = { checkedAt: now, bestIP: 0 };
@@ -2878,7 +2901,7 @@
       const names = [isHoldingForR134() ? "r134" : "", Achievement(131).isUnlocked ? "" : "r131"].filter(Boolean).join("、");
       setPhase(`階段 10：等 DT，先刷 ${names}`, `${replicantiText}${bankText}DT ${safeFormat(Currency.dilatedTime.value)}`);
       startBankingInfinities();
-      if (isHoldingForR134()) Autobuyer.replicantiGalaxy.isActive = false;
+      if (isHoldingForR134()) Autobuyer.replicantiGalaxy.isActive = isRaisingIPForHold();
       return;
     }
 
