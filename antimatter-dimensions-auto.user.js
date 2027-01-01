@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Antimatter Dimensions 開荒自動化 (首次現實前)
 // @namespace    https://ivark.github.io/AntimatterDimensions/
-// @version      2.22.0
+// @version      2.23.0
 // @description  依攻略自動執行全流程 (10 AM → 首次現實 → 第 2~30 次現實 → 自動機協作+自動匯入Ninja/符文過濾器/古文字/黑洞 → Cel-1~Cel-6 全自動化 → Cel-7 佩勒 66 組研究樹 → 終局)
 // @author       x11335252
 // @homepageURL  https://github.com/x11335252/antimatter-dimensions-tw-userscripts
@@ -166,6 +166,7 @@
     ru54RetryAt: 0,
     teresaRetryAt: 0,
     teresaPeak: { am: 0, at: 0 },
+    levelFarm: { level: 0, at: 0, count: 0 },
     s3PeakIPmin: new Decimal(0),
     s3LastGal: 0,
     s3LastGalAt: 0,
@@ -224,7 +225,7 @@
     "ecWatch", "ecRetryTT", "epReserveAt", "epReserveFor",
     "dilationPhase", "dilationPhaseStart", "dilationWatch", "dilationMark", "dilationRetryEP", "epPushWatch", "bankWatch",
     "lastArmageddonAt", "activeLoadout", "realityRate", "isAutoAchieveHeld", "automatorWatch", "automatorSkipUntil", "dilrWaitAt", "ru54RetryAt",
-    "teresaRetryAt", "teresaPeak"
+    "teresaRetryAt", "teresaPeak", "levelFarm"
   ];
   // 記「從什麼時候開始」的欄位：停機期間不能算進去，否則一回來就被當成逾時或推不動
   const TIMER_FIELDS = [
@@ -311,11 +312,11 @@
     } catch (_) {}
   }
 
-  // 新的一次現實從頭來過，上一次留下的紀錄（門檻、冷卻、最佳成長率）都不適用；RU54、特蕾莎的現實第幾次再試要跨現實留著
+  // 新的一次現實從頭來過，上一次留下的紀錄（門檻、冷卻、最佳成長率）都不適用；RU54、特蕾莎的現實第幾次再試，刷等級的紀錄要跨現實留著
   function resetRunStateForNewReality() {
-    const { isAutoAchieveHeld, activeLoadout, automatorSkipUntil, ru54RetryAt, teresaRetryAt } = STATE;
+    const { isAutoAchieveHeld, activeLoadout, automatorSkipUntil, ru54RetryAt, teresaRetryAt, levelFarm } = STATE;
     applyRunState(initialRunState);
-    Object.assign(STATE, { isAutoAchieveHeld, activeLoadout, automatorSkipUntil, ru54RetryAt, teresaRetryAt });
+    Object.assign(STATE, { isAutoAchieveHeld, activeLoadout, automatorSkipUntil, ru54RetryAt, teresaRetryAt, levelFarm });
   }
 
   // 每個 tick 呼叫：第一次先還原；換了存檔就清掉舊狀態；睡眠或暫停很久就把計時往後移；遊戲存檔時一起存
@@ -3759,16 +3760,82 @@
     return base * Math.sqrt(g.level) * g.strength * EARLY_GLYPH_REPEAT[g.type] ** repeat;
   }
 
-  // 攻略 13.2：特蕾莎的現實裝時間 1 個、複製 3 個，再加 1 個最強的。膨脹古文字的自動產 TT 在裡面沒有作用，不挑
-  const TERESA_REPLICATION_WEIGHTS = { 1: 5, 2: 3, 3: 7, 4: 1 };
-  function pickTeresaGlyphs(pool) {
-    const replicationScore = g => getGlyphEffectNums(g).reduce((sum, num) => sum + TERESA_REPLICATION_WEIGHTS[num], 0) * Math.sqrt(g.level) * g.strength;
-    const times = pool.filter(g => g.type === "time").sort((x, y) => getEarlyGlyphScore(y) - getEarlyGlyphScore(x));
-    const replications = pool.filter(g => g.type === "replication").sort((x, y) => replicationScore(y) - replicationScore(x));
-    const set = [...times.slice(0, 1), ...replications.slice(0, 3)];
-    const rest = pool.filter(g => !set.includes(g) && g.type !== "dilation")
-      .sort((x, y) => getEarlyGlyphScore(y, set.filter(g => g.type === y.type).length) - getEarlyGlyphScore(x, set.filter(g => g.type === x.type).length));
-    return [...set, ...rest].slice(0, Glyphs.activeSlotCount);
+  // 攻略 13.2：1e9 RM 之後刷 RM 用的整組是 PPIIR → RRIIP 這幾種：無限至少 2 個、複製至少 1 個，其餘是力量、無限或複製。
+  // 分數是「裝了這個詞條，一次現實的 RM 變成幾倍」取 ln，用 1e14 RM 的存檔、300 級強度 2.5 逐個詞條模擬量出來的。
+  // 量不到差別的不計分；複製 4 號（古文字等級）不影響 RM
+  const RM_GLYPH_VALUES = {
+    power: { 2: 0.06, 3: 1.7 },
+    infinity: { 1: 0.49, 3: 1.24, 4: 0.02 },
+    replication: { 1: 1.21, 2: 0.32, 3: 0.37 },
+    time: { 1: 0.09, 3: 1.16, 4: 0.02 },
+    dilation: { 1: 0.2, 3: 1, 4: 0.05 }
+  };
+  function getRMGlyphScore(g) {
+    const values = RM_GLYPH_VALUES[g.type];
+    if (!values) return 0;
+    const scaled = Math.sqrt(g.level / 300) * g.strength / 2.5;
+    // 維度指數（P3、I3、T3）有固定的底，等級只占 0.2 次方，低等級的也很有用
+    const exponent = (1 + g.level ** 0.2 * g.strength ** 0.4) / 5.5;
+    return getGlyphEffectNums(g).reduce((sum, num) => sum + (values[num] || 0) * (num === 3 && ["power", "infinity", "time"].includes(g.type) ? exponent : scaled), 0);
+  }
+
+  // 先裝一定要的種類，其餘依分數補、每種有上限；湊不齊時用剩下分數最高的補，什麼種類都算
+  function pickByScore(pool, required, limits, score) {
+    const sorted = [...pool].sort((x, y) => score(y) - score(x));
+    const set = [];
+    for (const [type, count] of Object.entries(required)) set.push(...sorted.filter(g => g.type === type).slice(0, count));
+    const left = { ...limits };
+    for (const g of sorted) {
+      if (set.length >= Glyphs.activeSlotCount) break;
+      if (set.includes(g) || !left[g.type]) continue;
+      left[g.type]--;
+      set.push(g);
+    }
+    return [...set, ...sorted.filter(g => !set.includes(g))].slice(0, Glyphs.activeSlotCount);
+  }
+  const pickRMGlyphs = pool => pickByScore(pool, { infinity: 2, replication: 1 }, { power: 2, infinity: 1, replication: 1 }, getRMGlyphScore);
+
+  // 攻略 13.2：刷古文字等級用 RRRDD／RRRRD（R234、D123）。分數是同樣量出來的「新古文字等級變成幾倍」取 ln，
+  // 複製 4 號一個就讓等級從 157 變 271
+  const LEVEL_GLYPH_VALUES = {
+    replication: { 1: 0.03, 2: 0.06, 3: 0.06, 4: 0.55 },
+    dilation: { 1: 0.01, 3: 0.18 },
+    time: { 2: 0.06, 3: 0.02 },
+    power: { 3: 0.03 },
+    infinity: { 3: 0.02 }
+  };
+  const getLevelGlyphScore = g => getGlyphEffectNums(g).reduce((sum, num) => sum + ((LEVEL_GLYPH_VALUES[g.type] || {})[num] || 0), 0) *
+    Math.sqrt(g.level / 300) * g.strength;
+  const pickLevelGlyphs = pool => [...pool].sort((x, y) => getLevelGlyphScore(y) - getLevelGlyphScore(x)).slice(0, Glyphs.activeSlotCount);
+
+  // 刷 RM 的整組只會給很低等級的新古文字，一直用會換不到更好的。整組平均還不到 450 級（攻略的目標）時先刷等級，
+  // 刷到平均接近刷等級拿得到的等級就換回刷 RM，之後每 10 次現實再試一次看等級有沒有提高。
+  // 快到 1e14 RM 時，特蕾莎的現實要的複製還不夠也繼續刷；一輪最多 12 次，免得運氣不好一直沒 RM
+  const TARGET_GLYPH_LEVEL = 450;
+  const MAX_LEVEL_REALITIES = 12;
+  function isLevelReality(pool) {
+    const isForTeresa = !Teresa.runCompleted && player.reality.maxRM.gte(1e13) && !isTeresaSetReady(pool);
+    const set = pickRMGlyphs(pool);
+    const average = set.reduce((sum, g) => sum + g.level, 0) / set.length;
+    if (average >= TARGET_GLYPH_LEVEL && !isForTeresa) return false;
+    const { level, at, count } = STATE.levelFarm;
+    if (player.realities >= at + 10) return true;
+    return player.realities === at && count < MAX_LEVEL_REALITIES && (average < level * 0.85 || isForTeresa);
+  }
+
+  // 攻略 13.2：特蕾莎的現實裝時間 1 個、複製 3 個，再加 1 個最強的。裡面複製最重要：模擬整組差不多強時，
+  // 有 2 個強的複製約 15 分鐘就完成，只有 1 個要 4 小時以上；第 3 個複製太弱時改裝力量、無限反而快
+  const TERESA_REPLICATION_BONUS = 1.5;
+  const getTeresaGlyphScore = g => getRMGlyphScore(g) * (g.type === "replication" ? TERESA_REPLICATION_BONUS : 1);
+  const pickTeresaGlyphs = pool => pickByScore(pool, { time: 1, replication: 2 }, { replication: 1, power: 2, infinity: 1 }, getTeresaGlyphScore);
+
+  // 攻略說要 450 級左右；模擬平均 300 級以上、複製加起來有 3 分（大約兩個 400 級帶 1 號詞條的）才打得快
+  const TERESA_MIN_AVERAGE_LEVEL = 300;
+  const TERESA_MIN_REPLICATION_SCORE = 3;
+  function isTeresaSetReady(pool) {
+    const set = pickTeresaGlyphs(pool);
+    return set.reduce((sum, g) => sum + g.level, 0) >= TERESA_MIN_AVERAGE_LEVEL * Glyphs.activeSlotCount &&
+      set.filter(g => g.type === "replication").reduce((sum, g) => sum + getRMGlyphScore(g), 0) >= TERESA_MIN_REPLICATION_SCORE;
   }
 
   // 從擁有的古文字挑一組：每次挑加上去分數最高的
@@ -3827,6 +3894,7 @@
     const pool = getOwnGlyphs();
     const slots = Glyphs.activeSlotCount;
     if (Teresa.isRunning) return pickTeresaGlyphs(pool);
+    if (isAfter1e9RM()) return isLevelReality(pool) ? pickLevelGlyphs(pool) : pickRMGlyphs(pool);
     if (shouldSolveRU54()) return [];
     if (isSolvingRU24()) return [getSingleGlyph(pool)];
     if (!isRUReady(10)) {
@@ -3853,6 +3921,13 @@
     const pool = getOwnGlyphs();
     const byScore = (x, y) => getEarlyGlyphScore(y) - getEarlyGlyphScore(x);
     const kept = new Set([...getPlannedGlyphs(), ...pickGlyphSet(pool, 5)]);
+    // 1e9 RM 後刷 RM 和刷等級會輪流裝，兩組都要留；刷 RM 的每種再多留到 2 個，之後換配置才有得選
+    if (isAfter1e9RM()) {
+      [...pickRMGlyphs(pool), ...pickLevelGlyphs(pool)].forEach(g => kept.add(g));
+      for (const type of ["power", "infinity", "replication"]) {
+        pool.filter(g => g.type === type).sort((x, y) => getRMGlyphScore(y) - getRMGlyphScore(x)).slice(0, 2).forEach(g => kept.add(g));
+      }
+    }
     for (const type of SACRIFICE_TYPES) {
       const sameType = pool.filter(g => g.type === type).sort(byScore);
       sameType.slice(0, 2).forEach(g => kept.add(g));
@@ -3919,6 +3994,11 @@
       return Math.min(GlyphSacrificeHandler.glyphSacrificeGain(g), missing) / RU54_MIN_SACRIFICE;
     };
     const value = g => {
+      if (isAfter1e9RM()) {
+        const getSetValue = (pick, score) => pick([...own, g]).reduce((sum, x) => sum + score(x), 0);
+        return getSetValue(pickRMGlyphs, getRMGlyphScore) + 0.3 * getSetValue(pickLevelGlyphs, getLevelGlyphScore) +
+          (Teresa.runCompleted ? 0 : getSetValue(pickTeresaGlyphs, getTeresaGlyphScore)) + getRMGlyphScore(g) * 0.01 + getEarlyGlyphScore(g) * 1e-6;
+      }
       let score = getSetScore(pickGlyphSet([...own, g], count)) * (1 + SACRIFICE_CHOICE_WEIGHT * sacrificeNeed(g));
       if (isRU25Next && g.type === "power") score += 1e6;
       if (isRU24Next && g.level >= 3) score += hasGlyphEffect(g, "time", 4) ? 1e6 : (g.type === "power" ? 5e5 : 0);
@@ -4047,9 +4127,13 @@
     player.reality.respec = true; // 下一次現實重新配古文字
     const before = player.realities;
     const wasTeresa = Teresa.isRunning;
+    // 更新腳本或剛過 1e9 RM 的那一次裝的還不是刷等級的整組，不能算
+    const wasLevel = !wasTeresa && isAfter1e9RM() && isLevelReality(getOwnGlyphs()) && pickLevelGlyphs(getOwnGlyphs()).every(g => Glyphs.active.includes(g));
+    const level = gainedGlyphLevel().actualLevel;
     processManualReality(false, index);
     if (player.realities === before) return;
     logMsg(`🌌 完成第 ${player.realities} 次現實：+${safeFormat(gained)} RM，選了 ${label}`);
+    if (wasLevel) STATE.levelFarm = { level, at: player.realities, count: STATE.levelFarm.at === before ? STATE.levelFarm.count + 1 : 1 };
     if (wasTeresa) {
       closeChallengeFailedModal(); // 完成訊息已寫進紀錄，不留視窗擋畫面
       logMsg(`🔮 完成特蕾莎的現實：古文字獻祭 ${safeFormat(new Decimal(Teresa.runRewardMultiplier))} 倍`);
@@ -5851,7 +5935,8 @@
       if (GameCache.glyphInventorySpace.value === 0) {
         const unprotected = (Glyphs.inventory || []).filter(g => g && g.type !== "companion" && g.type !== "cursed" && g.idx >= (Glyphs.protectedSlots || 0));
         if (unprotected.length) {
-          unprotected.sort((a, b) => getEarlyGlyphScore(a) - getEarlyGlyphScore(b));
+          const kept = getKeptGlyphs();
+          unprotected.sort((a, b) => kept.has(a) - kept.has(b) || getEarlyGlyphScore(a) - getEarlyGlyphScore(b));
           try { GlyphSacrificeHandler.sacrificeGlyph(unprotected[0], true); } catch (_) {}
         }
       }
@@ -5877,8 +5962,6 @@
   const isBeforeEffarig = () => !Teresa.isUnlocked || isFirstTeresaRun() || (!TeresaUnlocks.effarig.isUnlocked && !isInCelestialReality());
 
   // ========== 特蕾莎的現實（攻略 13.2） ==========
-  // 攻略說要 450 級左右；模擬平均 300 級以上約 1.5～2 小時完成，40～230 級的 2 小時還打不完永恆挑戰
-  const TERESA_MIN_AVERAGE_LEVEL = 300;
   const TERESA_MAX_SECONDS = 6 * 3600;
   const TERESA_RETRY_REALITIES = 10;
   // 裡面要靠自動機的 Cel1 腳本推，沒開協作模式或沒有這份腳本就不進去，也不會把自己進場的人踢出來
@@ -5886,8 +5969,7 @@
   function shouldEnterTeresa() {
     if (!TeresaUnlocks.run.isUnlocked || Teresa.runCompleted || isInCelestialReality() || player.realities < STATE.teresaRetryAt) return false;
     if (!canRunCel1()) return false;
-    const levels = pickTeresaGlyphs(getOwnGlyphs()).map(g => g.level);
-    return levels.reduce((sum, level) => sum + level, 0) >= TERESA_MIN_AVERAGE_LEVEL * Glyphs.activeSlotCount;
+    return isTeresaSetReady(getOwnGlyphs());
   }
 
   // 剛現實完才進去：進場會重置這一次現實，這時沒有進度可以損失
@@ -6228,7 +6310,8 @@
     const nextPour = Teresa.isUnlocked ? TeresaUnlocks.all.filter(u => !u.isUnlocked).sort((x, y) => x.price - y.price)[0] : undefined;
     if (Teresa.isRunning) return `特蕾莎的現實：${isRealityAvailable() ? "推到反物質漲不動就完成" : "推到能現實"}`;
     const target = nextPour ? `特蕾莎：奉上 ${safeFormat(new Decimal(nextPour.price))} RM` : `${isPlanned ? "目標" : "至少"} ${getTargetRM()} RM`;
-    const head = `第 ${player.realities + 1} 次現實（${target}）`;
+    const farm = isAfter1e9RM() && isLevelReality(getOwnGlyphs()) ? "，這次先刷古文字等級" : "";
+    const head = `第 ${player.realities + 1} 次現實（${target}${farm}）`;
     if (STATE.coopScriptName !== "") return `${head}：自動機推進中`;
     if (isRealityAvailable()) return `${head}：推到漲不動就現實（目前可拿 ${safeFormat(MachineHandler.gainedRealityMachines)} RM）`;
     return `${head}：${getStageGoal()}`;
