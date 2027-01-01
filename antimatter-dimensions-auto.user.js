@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Antimatter Dimensions 開荒自動化 (首次現實前)
 // @namespace    https://ivark.github.io/AntimatterDimensions/
-// @version      2.19.0
+// @version      2.19.1
 // @description  依攻略自動執行全流程 (10 AM → 首次現實 → 第 2~30 次現實 → 自動機協作+自動匯入Ninja/符文過濾器/古文字/黑洞 → Cel-1~Cel-6 全自動化 → Cel-7 佩勒 66 組研究樹 → 終局)
 // @author       x11335252
 // @homepageURL  https://github.com/x11335252/antimatter-dimensions-tw-userscripts
@@ -163,8 +163,8 @@
     icFreeze: { am: 0, at: 0 },
     lastEternitySig: "",
     lastC2BuyAt: 0,
+    ru54RetryAt: 0,
     s3PeakIPmin: new Decimal(0),
-    s3PeakAt: 0,
     s3LastGal: 0,
     s3LastGalAt: 0,
     s3LastDB: 0,
@@ -221,7 +221,7 @@
     "amSamples", "rgValue", "earlyPushIP", "earlyPushAt", "ttPush", "fastEternity", "epRate", "epRuns", "ttHistory", "lastEPGain",
     "ecWatch", "ecRetryTT", "epReserveAt", "epReserveFor",
     "dilationPhase", "dilationPhaseStart", "dilationWatch", "dilationMark", "dilationRetryEP", "epPushWatch", "bankWatch",
-    "lastArmageddonAt", "activeLoadout", "realityRate", "isAutoAchieveHeld", "automatorWatch", "automatorSkipUntil", "dilrWaitAt"
+    "lastArmageddonAt", "activeLoadout", "realityRate", "isAutoAchieveHeld", "automatorWatch", "automatorSkipUntil", "dilrWaitAt", "ru54RetryAt"
   ];
   // 記「從什麼時候開始」的欄位：停機期間不能算進去，否則一回來就被當成逾時或推不動
   const TIMER_FIELDS = [
@@ -319,10 +319,10 @@
       applyRunState(initialRunState);
       logMsg("偵測到換了存檔，重新判斷進度");
     } else if (runMark && cur.realities > runMark.realities) {
-      // 新的一次現實從頭來過，上一次留下的紀錄（門檻、冷卻、最佳成長率）都不適用
-      const { isAutoAchieveHeld, activeLoadout, automatorSkipUntil } = STATE;
+      // 新的一次現實從頭來過，上一次留下的紀錄（門檻、冷卻、最佳成長率）都不適用；RU54 第幾次再試要跨現實留著
+      const { isAutoAchieveHeld, activeLoadout, automatorSkipUntil, ru54RetryAt } = STATE;
       applyRunState(initialRunState);
-      Object.assign(STATE, { isAutoAchieveHeld, activeLoadout, automatorSkipUntil });
+      Object.assign(STATE, { isAutoAchieveHeld, activeLoadout, automatorSkipUntil, ru54RetryAt });
     } else if (runMark && cur.at - runMark.at > 90000) {
       shiftTimers(cur.at - runMark.at);
     }
@@ -1139,27 +1139,22 @@
     }
     if (tInf < 0.8 || !Player.canCrunch) {
       STATE.s3PeakIPmin = new Decimal(0);
-      STATE.s3PeakAt = nowMs;
     } else if (!longPush) {
       const gained = gainedInfinityPoints();
       const curIPmin = tInf > 0 ? gained.dividedBy(tInf / 60) : new Decimal(0);
-      if (curIPmin.gt(STATE.s3PeakIPmin)) {
-        STATE.s3PeakIPmin = curIPmin;
-        STATE.s3PeakAt = nowMs;
-      }
+      if (curIPmin.gt(STATE.s3PeakIPmin)) STATE.s3PeakIPmin = curIPmin;
       const nextUpg = stage3Upgrades
         .filter(u => u && !u.isBought && !u.isCapped)
         .sort((a, b) => Decimal.cmp(a.cost, b.cost))[0];
       const nextGoal = nextUpg ? nextUpg.cost : 5e11;
-      // 批量維度提升冷卻 0.6s，需等 1.2s 穩定且過峰後再觀察 0.5s，避免第 9 顆星系出來前提前坍縮（實測可維持 5.38e8 IP/min）
-      const galSettled = (nowMs - STATE.s3LastGalAt) >= 1200;
-      const dbSettled = (!allowManualDB && !hasBulkDB) || (nowMs - STATE.s3LastDBAt) >= 1200;
-      const peakHeld = (nowMs - STATE.s3PeakAt) >= 500;
-      const pastPeak = galSettled && dbSettled && peakHeld && STATE.s3PeakIPmin.gt(0) && curIPmin.lt(STATE.s3PeakIPmin.times(0.95));
+      // 這個階段一輪只有 1~3 秒，最後一個星系買完約 0.6 秒就過了峰值，多等都是浪費
+      // （模擬買到 BIU13：等 0.6 秒要 34.7 分，等 1.2 秒再觀察 0.5 秒要 41.1 分）
+      const galSettled = (nowMs - STATE.s3LastGalAt) >= 600;
+      const dbSettled = (!allowManualDB && !hasBulkDB) || (nowMs - STATE.s3LastDBAt) >= 600;
+      const pastPeak = galSettled && dbSettled && STATE.s3PeakIPmin.gt(0) && curIPmin.lt(STATE.s3PeakIPmin.times(0.95));
       const galaxyReady = Galaxy.canBeBought && Galaxy.requirement.isSatisfied;
       if (!galaxyReady && (gained.gte(nextGoal) || pastPeak)) {
         STATE.s3PeakIPmin = new Decimal(0);
-        STATE.s3PeakAt = nowMs;
         bigCrunchResetRequest(true);
         STATE.s3LastGal = player.galaxies;
         STATE.s3LastGalAt = nowMs;
@@ -3752,9 +3747,27 @@
   }
 
   const isSolvingRU24 = () => player.realities >= 4 && !RealityUpgrade(9).isBought && getSingleGlyph(getOwnGlyphs()) !== undefined;
-  // RU54（0 古文字達 5,000 RM）：買齊第 4 行現實升級（RU41~45）後，空槽推到 5,000 RM 解鎖
-  const shouldSolveRU54 = () => !isRUReady(24) && [16, 17, 18, 19, 20].every(id => RealityUpgrade(id).isBought);
+  // RU54（0 古文字達 5,000 RM，約 1e8940 EP）：買齊第 4 行現實升級（RU41~45，含第二個黑洞）、五種獻祭各達 5e4 後才空槽推。
+  // 模擬第 49 次現實：獻祭是 0 時兩小時只到 1e4500 EP，各 5e4 時一個多小時就到 1e8800 EP
+  const RU54_MIN_SACRIFICE = 5e4;
+  const RU54_MAX_SECONDS = 3 * 3600;
+  const RU54_RETRY_REALITIES = 10;
+  const hasRU54Sacrifice = () => ["power", "infinity", "time", "replication", "dilation"]
+    .every(type => player.reality.glyphs.sac[type] >= RU54_MIN_SACRIFICE);
+  const shouldSolveRU54 = () => !isRUReady(24) && player.realities >= STATE.ru54RetryAt &&
+    [16, 17, 18, 19, 20].every(id => RealityUpgrade(id).isBought) && hasRU54Sacrifice();
   const isSolvingRU54 = () => shouldSolveRU54() && Glyphs.activeWithoutCompanion.length === 0;
+
+  // 空槽推太久還不到 5,000 RM 就先放棄：直接現實，下一次裝回古文字照常跑，多做幾次現實變強後再試，不會停在同一次現實。
+  // 不留在原地接著推：前面空推的時間會算進平均每分鐘 RM，模擬要再多等 2 小時以上才會現實，重來一次只要 20 分鐘左右
+  function giveUpRU54IfSlow() {
+    if (!isSolvingRU54() || Time.thisRealityRealTime.totalSeconds < RU54_MAX_SECONDS) return;
+    const gained = MachineHandler.gainedRealityMachines;
+    if (gained.gte(5000)) return;
+    STATE.ru54RetryAt = player.realities + RU54_RETRY_REALITIES;
+    logMsg(`⏭ RU54 空槽推了 ${RU54_MAX_SECONDS / 3600} 小時只有 ${safeFormat(gained)} RM，先照常現實，第 ${STATE.ru54RetryAt} 次再試`);
+  }
+  const hasGivenUpRU54 = () => STATE.ru54RetryAt === player.realities + RU54_RETRY_REALITIES;
 
   // 第四行 RU41～43 要在現實當下裝著 4 個符合條件的古文字
   const ROW4_GLYPH_CHECKS = {
@@ -3915,6 +3928,7 @@
     const gained = MachineHandler.gainedRealityMachines;
     // 正在解 RU54（空槽達 5,000 RM）或 RU53（15 分鐘遊戲時間內現實）：達標立即現實鎖定解鎖
     if (isSolvingRU54() && gained.gte(5000)) return true;
+    if (hasGivenUpRU54()) return true;
     if (!isRUReady(23) && RealityUpgrade(19).isBought && !isSolvingRU54() && Time.thisReality.totalMinutes < 15) return true;
     const isPastBest = isPastBestRM();
     if (player.realities < 5 && gained.gte(getTargetRM())) return true;
@@ -5185,7 +5199,15 @@
     // 若已裝備其他古文字且裂痕 3 已達 15%（解鎖古文字詞條），非挑戰期間透過末日洗槽切換目標古文字
     if (cur) {
       const chaos15 = PelleRifts.chaos && PelleRifts.chaos.percentage >= 0.15;
-      if (!chaos15 || EternityChallenge.isRunning || Date.now() - STATE.lastArmageddonAt < 15000) return;
+      if (!chaos15) return;
+      // 末日會清掉永恆挑戰完成次數與 TT，兩個保留升級都買了才能為了換古文字主動末日；
+      // 還沒買齊就只勾「重新配置」，等下次本來就要做的末日再順便換
+      const keepsProgress = PelleUpgrade.keepEternityChallenges.canBeApplied && PelleUpgrade.timeStudiesNoReset.canBeApplied;
+      if (!keepsProgress) {
+        player.reality.respec = true;
+        return;
+      }
+      if (EternityChallenge.isRunning || Date.now() - STATE.lastArmageddonAt < 15000) return;
       if (typeof Pelle !== "undefined" && typeof Pelle.armageddon === "function") {
         player.reality.respec = true;
         STATE.lastArmageddonAt = Date.now();
@@ -5696,6 +5718,7 @@
     }
     buyPerksSmart();
     buyRealityPurchases();
+    giveUpRU54IfSlow();
     equipPlannedGlyphs();
     // 買完 RU44（古文字獻祭）後若倉庫已滿，自動清理最差的未保護古文字，避免 40/40 卡死現實
     if (typeof GlyphSacrificeHandler !== "undefined" && GlyphSacrificeHandler.canSacrifice &&
