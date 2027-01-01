@@ -9,7 +9,7 @@
 | 腳本 | 版本 | 功能說明 | 一鍵安裝 |
 | --- | --- | --- | --- |
 | **🌐 繁體中文翻譯腳本** | `v1.2.0` | 採用 Android 官方 `zh-rTW (v3.22.1)` 詞庫即時翻譯網頁版介面，左下角可一鍵切換中／英 | **[👉 點此安裝](https://raw.githubusercontent.com/x11335252/antimatter-dimensions-tw-userscripts/main/antimatter-dimensions-zh-tw.user.js)** |
-| **🤖 全流程自動化腳本** | `v2.21.0` | 10 AM → 首次現實開荒 → 第 2~30 次現實 → 現實後自動機協作（內建一鍵匯入 8 份 Ninja）／符文過濾器／Cel-1~Cel-6 全天神完整自動化 → Cel-7 佩勒全破（附下個目標即時均速與 ETA 預估） | **[👉 點此安裝](https://raw.githubusercontent.com/x11335252/antimatter-dimensions-tw-userscripts/main/antimatter-dimensions-auto.user.js)** |
+| **🤖 全流程自動化腳本** | `v2.22.0` | 10 AM → 首次現實開荒 → 第 2~30 次現實 → 現實後自動機協作（內建一鍵匯入 8 份 Ninja）／符文過濾器／Cel-1~Cel-6 全天神完整自動化 → Cel-7 佩勒全破（附下個目標即時均速與 ETA 預估） | **[👉 點此安裝](https://raw.githubusercontent.com/x11335252/antimatter-dimensions-tw-userscripts/main/antimatter-dimensions-auto.user.js)** |
 
 > 💡 **電腦版**：安裝 [Tampermonkey](https://www.tampermonkey.net/)（Chrome / Edge / Firefox 皆可）後，直接點擊上方「點此安裝」連結即可。  
 > 💡 **手機版（Android）**：手機 Chrome 不支援擴充功能，請使用 **Firefox for Android** 或 **Lemur Browser** 安裝 Tampermonkey 後再點擊安裝連結。
@@ -66,6 +66,7 @@
 
 ### 3. 解鎖特蕾莎後的自動化
 - **一直現實下去**：解鎖特蕾莎到解鎖鹿頸長（奉上 `1e24` RM）之間，走法和第 30 次現實後一樣，另外加上奉上 RM 和黑洞 2 的升級；拿過 1e9 RM 後改用 `Ninja e9 to e60`、黑洞不再暫停。解鎖鹿頸長後主線交給自動機，推到漲不動時由本腳本按現實（天神現實裡不會按；開了遊戲的現實自動購買器就交給它）。
+- **特蕾莎的現實**：奉上 `1e14` RM 後，湊得到平均 300 級以上的古文字（時間 1 個、複製 3 個、再加 1 個最強的），就在剛現實完時自動進去打第一次，裡面交給 `Ninja Cel1`。推到反物質 10 分鐘漲不動就完成，之後回到一般現實，並開始獻祭多餘的古文字（獻祭倍率這時大漲）。6 小時還推不到能現實就先離開，再現實 10 次後重試。完成過就不再自動進去，要重打刷新紀錄請自己進場。
 - **🤝 自動機協作模式（預設開啟）**：
   - 解鎖遊戲內建自動機後，自動交給 Ninja 腳本跑主線並依進度自動切換（進 Cel-6 萊特拉現實自動切 `Ninja Cel6`），本腳本專注處理 Perks、RU/iU、黑洞、符文、天神與 Cel-4 常數（`SE7EN / MATTER / YOUNG`）。
   - **📥 內建「一鍵匯入 Ninja 自動機腳本與常數」按鈕**：解鎖自動機後在面板按一下即可自動寫入 8 份 Ninja 腳本與 8 組常數（自動去重）；想手動複製匯入碼也可參考 **[AUTOMATOR.md](./AUTOMATOR.md)**。
@@ -83,7 +84,7 @@
   - 奇點凝聚自動調階 + **嚴格保護 `iU42`**（待自動凝聚 ≥20 奇點時絕不手動點擊凝聚）。
   - `iU51` 解鎖後自動恢復連續體；第 9 層衝 `iU55` 時嚴格限制僅裝備 1 個 D 古文字並自動進入時間膨脹。
   - 奇點（`IIIII → YDDII → YEDDI → EDDDD`）與萊特拉各層（`YEDDD / YDDDD / 單D`）依進度自動配裝。
-- **Cel-1 特蕾莎自動奉上 RM**（維持在持有量的 1/10，夠一次到 `1e18` 時直接奉上；至 `iU52` 滿獻祭）、**Cel-3 無名氏解謎自動化** ＆ **Cel-7 佩勒完整 66 步研究樹與裂痕控管**。
+- **Cel-1 特蕾莎自動奉上 RM**（維持在持有量的 1/10，持有量的一半補得滿 `1e14` 或夠一次到 `1e18` 時直接奉上；至 `iU52` 滿獻祭）、**Cel-3 無名氏解謎自動化** ＆ **Cel-7 佩勒完整 66 步研究樹與裂痕控管**。
 
 ---
 

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Antimatter Dimensions 開荒自動化 (首次現實前)
 // @namespace    https://ivark.github.io/AntimatterDimensions/
-// @version      2.21.0
+// @version      2.22.0
 // @description  依攻略自動執行全流程 (10 AM → 首次現實 → 第 2~30 次現實 → 自動機協作+自動匯入Ninja/符文過濾器/古文字/黑洞 → Cel-1~Cel-6 全自動化 → Cel-7 佩勒 66 組研究樹 → 終局)
 // @author       x11335252
 // @homepageURL  https://github.com/x11335252/antimatter-dimensions-tw-userscripts
@@ -164,6 +164,8 @@
     lastEternitySig: "",
     lastC2BuyAt: 0,
     ru54RetryAt: 0,
+    teresaRetryAt: 0,
+    teresaPeak: { am: 0, at: 0 },
     s3PeakIPmin: new Decimal(0),
     s3LastGal: 0,
     s3LastGalAt: 0,
@@ -221,13 +223,14 @@
     "amSamples", "rgValue", "earlyPushIP", "earlyPushAt", "ttPush", "fastEternity", "epRate", "epRuns", "ttHistory", "lastEPGain",
     "ecWatch", "ecRetryTT", "epReserveAt", "epReserveFor",
     "dilationPhase", "dilationPhaseStart", "dilationWatch", "dilationMark", "dilationRetryEP", "epPushWatch", "bankWatch",
-    "lastArmageddonAt", "activeLoadout", "realityRate", "isAutoAchieveHeld", "automatorWatch", "automatorSkipUntil", "dilrWaitAt", "ru54RetryAt"
+    "lastArmageddonAt", "activeLoadout", "realityRate", "isAutoAchieveHeld", "automatorWatch", "automatorSkipUntil", "dilrWaitAt", "ru54RetryAt",
+    "teresaRetryAt", "teresaPeak"
   ];
   // 記「從什麼時候開始」的欄位：停機期間不能算進去，否則一回來就被當成逾時或推不動
   const TIMER_FIELDS = [
     ["ncRegrindStartAt"], ["icRegrindStartedAt"], ["achTaskStartedAt"], ["earlyPushAt"], ["epReserveAt"],
     ["dilationPhaseStart"], ["icWatch", "checkedAt"], ["icFreeze", "at"], ["ecWatch", "checkedAt"],
-    ["dilationWatch", "checkedAt"], ["epPushWatch", "at"], ["bankWatch", "at"], ["automatorWatch", "at"], ["dilrWaitAt"], ["ttPush", "failedAt"]
+    ["dilationWatch", "checkedAt"], ["epPushWatch", "at"], ["bankWatch", "at"], ["automatorWatch", "at"], ["teresaPeak", "at"], ["dilrWaitAt"], ["ttPush", "failedAt"]
   ];
 
   // JSON 存不了 Decimal、Set 與 Infinity，改用帶標記的物件
@@ -308,6 +311,13 @@
     } catch (_) {}
   }
 
+  // 新的一次現實從頭來過，上一次留下的紀錄（門檻、冷卻、最佳成長率）都不適用；RU54、特蕾莎的現實第幾次再試要跨現實留著
+  function resetRunStateForNewReality() {
+    const { isAutoAchieveHeld, activeLoadout, automatorSkipUntil, ru54RetryAt, teresaRetryAt } = STATE;
+    applyRunState(initialRunState);
+    Object.assign(STATE, { isAutoAchieveHeld, activeLoadout, automatorSkipUntil, ru54RetryAt, teresaRetryAt });
+  }
+
   // 每個 tick 呼叫：第一次先還原；換了存檔就清掉舊狀態；睡眠或暫停很久就把計時往後移；遊戲存檔時一起存
   function syncRunState() {
     if (!initialRunState) {
@@ -319,10 +329,7 @@
       applyRunState(initialRunState);
       logMsg("偵測到換了存檔，重新判斷進度");
     } else if (runMark && cur.realities > runMark.realities) {
-      // 新的一次現實從頭來過，上一次留下的紀錄（門檻、冷卻、最佳成長率）都不適用；RU54 第幾次再試要跨現實留著
-      const { isAutoAchieveHeld, activeLoadout, automatorSkipUntil, ru54RetryAt } = STATE;
-      applyRunState(initialRunState);
-      Object.assign(STATE, { isAutoAchieveHeld, activeLoadout, automatorSkipUntil, ru54RetryAt });
+      resetRunStateForNewReality();
     } else if (runMark && cur.at - runMark.at > 90000) {
       shiftTimers(cur.at - runMark.at);
     }
@@ -3752,6 +3759,18 @@
     return base * Math.sqrt(g.level) * g.strength * EARLY_GLYPH_REPEAT[g.type] ** repeat;
   }
 
+  // 攻略 13.2：特蕾莎的現實裝時間 1 個、複製 3 個，再加 1 個最強的。膨脹古文字的自動產 TT 在裡面沒有作用，不挑
+  const TERESA_REPLICATION_WEIGHTS = { 1: 5, 2: 3, 3: 7, 4: 1 };
+  function pickTeresaGlyphs(pool) {
+    const replicationScore = g => getGlyphEffectNums(g).reduce((sum, num) => sum + TERESA_REPLICATION_WEIGHTS[num], 0) * Math.sqrt(g.level) * g.strength;
+    const times = pool.filter(g => g.type === "time").sort((x, y) => getEarlyGlyphScore(y) - getEarlyGlyphScore(x));
+    const replications = pool.filter(g => g.type === "replication").sort((x, y) => replicationScore(y) - replicationScore(x));
+    const set = [...times.slice(0, 1), ...replications.slice(0, 3)];
+    const rest = pool.filter(g => !set.includes(g) && g.type !== "dilation")
+      .sort((x, y) => getEarlyGlyphScore(y, set.filter(g => g.type === y.type).length) - getEarlyGlyphScore(x, set.filter(g => g.type === x.type).length));
+    return [...set, ...rest].slice(0, Glyphs.activeSlotCount);
+  }
+
   // 從擁有的古文字挑一組：每次挑加上去分數最高的
   function pickGlyphSet(pool, count) {
     const left = [...pool];
@@ -3807,6 +3826,7 @@
   function getPlannedGlyphs() {
     const pool = getOwnGlyphs();
     const slots = Glyphs.activeSlotCount;
+    if (Teresa.isRunning) return pickTeresaGlyphs(pool);
     if (shouldSolveRU54()) return [];
     if (isSolvingRU24()) return [getSingleGlyph(pool)];
     if (!isRUReady(10)) {
@@ -3849,9 +3869,10 @@
   }
 
   // 買了 RU44 後馬上獻祭用不到的古文字，不等倉庫滿：攻略第 30 次現實後要五種各 4e3～5e4，RU54 才推得動。
-  // 只在解鎖特蕾莎前做，那之前沒有鹿頸長、現實古文字，也還沒有煉金
+  // 解鎖特蕾莎後先停，等第一次特蕾莎的現實完成、獻祭倍率大漲後再繼續（攻略 13.2）。
+  // 只在解鎖鹿頸長前做，那之前沒有鹿頸長、現實古文字，也還沒有煉金
   function sacrificeSpareGlyphs() {
-    if (!GlyphSacrificeHandler.canSacrifice || GlyphSelection.active || Teresa.isUnlocked) return;
+    if (!GlyphSacrificeHandler.canSacrifice || GlyphSelection.active || (Teresa.isUnlocked && !Teresa.runCompleted)) return;
     const candidates = Glyphs.inventory.filter(g => g && g.idx >= Glyphs.protectedSlots && SACRIFICE_TYPES.includes(g.type) &&
       g.color === undefined && g.symbol === undefined && g.cosmetic === undefined);
     if (candidates.length === 0) return;
@@ -4004,6 +4025,7 @@
   }
 
   function isReadyForNextReality() {
+    if (Teresa.isRunning) return isTeresaRunDone();
     if (!isRealityAvailable() || GlyphSelection.active) return false;
     if (getPendingCondition() !== "") return false;
     const gained = MachineHandler.gainedRealityMachines;
@@ -4024,8 +4046,15 @@
     const { index, label } = player.realities > 0 ? chooseRealityGlyph() : { index: 0, label: "力量古文字" };
     player.reality.respec = true; // 下一次現實重新配古文字
     const before = player.realities;
+    const wasTeresa = Teresa.isRunning;
     processManualReality(false, index);
-    if (player.realities > before) logMsg(`🌌 完成第 ${player.realities} 次現實：+${safeFormat(gained)} RM，選了 ${label}`);
+    if (player.realities === before) return;
+    logMsg(`🌌 完成第 ${player.realities} 次現實：+${safeFormat(gained)} RM，選了 ${label}`);
+    if (wasTeresa) {
+      closeChallengeFailedModal(); // 完成訊息已寫進紀錄，不留視窗擋畫面
+      logMsg(`🔮 完成特蕾莎的現實：古文字獻祭 ${safeFormat(new Decimal(Teresa.runRewardMultiplier))} 倍`);
+    }
+    enterTeresaReality();
   }
 
   // 解 RU23 期間關掉遊戲的自動補成就，解完就打開；使用者自己關的不動
@@ -4047,7 +4076,8 @@
   function getEarlyAutomatorScript() {
     // 攻略 12.2 ②：解鎖古文字獻祭（RU44）後換第二份；13.2：約 1e9 RM 後換第三份
     const sacNames = RealityUpgrade(19).isBought ? ["glyphsac", "glyph sac"] : ["preecr", "pre ecr"];
-    const names = isAfter1e9RM() ? ["e9toe60", "e9 to e60"] : sacNames;
+    const mainNames = isAfter1e9RM() ? ["e9toe60", "e9 to e60"] : sacNames;
+    const names = Teresa.isRunning ? ["cel1"] : mainNames;
     const found = findAutomatorScriptByKeywords(names);
     if (found || hasTriedAutomatorImport) return found;
     hasTriedAutomatorImport = true;
@@ -4092,7 +4122,8 @@
     STATE.coopScriptName = "";
     if (!STATE.automatorCoop || !Player.automatorUnlocked) return false;
     const isSkipped = player.realities < STATE.automatorSkipUntil && player.realities >= STATE.automatorSkipUntil - 2;
-    const isTooEarly = Currency.tachyonParticles.eq(0) || isSkipped;
+    // 特蕾莎的現實裡 IP、EP 都打 0.55 次方，本腳本的永恆挑戰門檻不適用（模擬卡在 EC7×2），從頭就交給 Cel1
+    const isTooEarly = !Teresa.isRunning && (Currency.tachyonParticles.eq(0) || isSkipped);
     if (isTooEarly || (!AutomatorBackend.isRunning && (EternityChallenge.isRunning || player.dilation.active))) {
       if (AutomatorBackend.isRunning) AutomatorBackend.stop();
       return false;
@@ -4115,7 +4146,7 @@
     const ecs = EternityChallenges.all.reduce((sum, ec) => sum + ec.completions, 0);
     const watch = STATE.automatorWatch;
     if (watch.at === 0 || ep < watch.ep || ep - watch.ep >= 50 || ecs !== watch.ecs) STATE.automatorWatch = { ep, ecs, at: Date.now() };
-    if (Date.now() - STATE.automatorWatch.at > 1200000) {
+    if (Date.now() - STATE.automatorWatch.at > 1200000 && !Teresa.isRunning) {
       STATE.automatorSkipUntil = player.realities + 2;
       STATE.automatorWatch = { ep: 0, ecs: 0, at: 0 };
       AutomatorBackend.stop();
@@ -4489,12 +4520,19 @@
     }
   }
 
+  // 1e14（特蕾莎的現實）：RM 會一直拿去買黑洞升級，照 1/10 要等很久，持有量的一半以內補得滿就先補滿
+  function getTeresaPourTarget(poured, rm) {
+    if (poured < 1e18 && poured + rm >= 1e18) return 1e18;
+    if (poured < 1e14 && poured + rm / 2 >= 1e14) return 1e14;
+    return Math.min(rm / 10, Teresa.pouredAmountCap);
+  }
+
   // 倒入量維持在持有 RM 的 1/10；持有量足以一次倒到 1e18（自動 EP 里程碑）時就直接倒到 1e18
   function pourTeresaRM() {
     for (let i = 0; i < 500; i++) {
       const rm = Currency.realityMachines.value.toNumber();
       const poured = Teresa.pouredAmount;
-      const target = poured < 1e18 && poured + rm >= 1e18 ? 1e18 : Math.min(rm / 10, Teresa.pouredAmountCap);
+      const target = getTeresaPourTarget(poured, rm);
       if (poured >= target) return;
       // 遊戲以「按住的秒數」加速；每次歸零，讓一步大約只倒已倒量的 1%~25%
       Teresa.timePoured = 0;
@@ -5801,6 +5839,7 @@
     buyPerksSmart();
     buyRealityPurchases();
     giveUpRU54IfSlow();
+    giveUpTeresaIfSlow();
     equipPlannedGlyphs();
     sacrificeSpareGlyphs();
     // 買完 RU44（古文字獻祭）後若倉庫已滿，自動清理最差的未保護古文字，避免 40/40 卡死現實
@@ -5833,7 +5872,49 @@
     runMainProgression();
   }
 
-  const isBeforeEffarig = () => !Teresa.isUnlocked || (!TeresaUnlocks.effarig.isUnlocked && !isInCelestialReality());
+  // 第一次特蕾莎的現實也走同一套，只是從頭就交給自動機
+  const isFirstTeresaRun = () => Teresa.isRunning && !Teresa.runCompleted;
+  const isBeforeEffarig = () => !Teresa.isUnlocked || isFirstTeresaRun() || (!TeresaUnlocks.effarig.isUnlocked && !isInCelestialReality());
+
+  // ========== 特蕾莎的現實（攻略 13.2） ==========
+  // 攻略說要 450 級左右；模擬平均 300 級以上約 1.5～2 小時完成，40～230 級的 2 小時還打不完永恆挑戰
+  const TERESA_MIN_AVERAGE_LEVEL = 300;
+  const TERESA_MAX_SECONDS = 6 * 3600;
+  const TERESA_RETRY_REALITIES = 10;
+  // 裡面要靠自動機的 Cel1 腳本推，沒開協作模式或沒有這份腳本就不進去，也不會把自己進場的人踢出來
+  const canRunCel1 = () => STATE.automatorCoop && Player.automatorUnlocked && findAutomatorScriptByKeywords(["cel1"]) !== null;
+  function shouldEnterTeresa() {
+    if (!TeresaUnlocks.run.isUnlocked || Teresa.runCompleted || isInCelestialReality() || player.realities < STATE.teresaRetryAt) return false;
+    if (!canRunCel1()) return false;
+    const levels = pickTeresaGlyphs(getOwnGlyphs()).map(g => g.level);
+    return levels.reduce((sum, level) => sum + level, 0) >= TERESA_MIN_AVERAGE_LEVEL * Glyphs.activeSlotCount;
+  }
+
+  // 剛現實完才進去：進場會重置這一次現實，這時沒有進度可以損失
+  function enterTeresaReality() {
+    if (!shouldEnterTeresa()) return;
+    beginProcessReality(getRealityProps(true));
+    Teresa.initializeRun();
+    logMsg("🔮 進入特蕾莎的現實");
+  }
+
+  // 古文字不夠強時會一直推不到現實，先離開刷幾次再試
+  function giveUpTeresaIfSlow() {
+    if (!isFirstTeresaRun() || !canRunCel1() || isRealityAvailable() || Time.thisRealityRealTime.totalSeconds < TERESA_MAX_SECONDS) return;
+    beginProcessReality(getRealityProps(true));
+    STATE.teresaRetryAt = player.realities + TERESA_RETRY_REALITIES;
+    resetRunStateForNewReality();
+    logMsg(`⏭ 特蕾莎的現實推了 ${TERESA_MAX_SECONDS / 3600} 小時還不能現實，先離開，第 ${STATE.teresaRetryAt} 次現實後再試`);
+  }
+
+  // 獎勵看離開當下的反物質，要等漲不動、又剛好在最高點附近才離開
+  function isTeresaRunDone() {
+    if (!isRealityAvailable() || GlyphSelection.active) return false;
+    const am = Currency.antimatter.value.clampMin(1).log10();
+    if (am > STATE.teresaPeak.am * 1.02) STATE.teresaPeak = { am, at: Date.now() };
+    return Date.now() - STATE.teresaPeak.at > 600000 && am >= STATE.teresaPeak.am * 0.99;
+  }
+
 
   // 自動機的主線腳本沒有現實指令，也沒開現實自動購買器時，推到漲不動由這裡按
   function realityDuringCoop() {
@@ -5848,6 +5929,7 @@
     const gained = MachineHandler.gainedRealityMachines;
     processManualReality(false);
     logMsg(`🌌 完成第 ${player.realities} 次現實：+${safeFormat(gained)} RM`);
+    enterTeresaReality();
   }
 
   function runPostReality() {
@@ -6144,6 +6226,7 @@
   function getEarlyRealityGoal() {
     const isPlanned = player.realities < REALITY_TARGET_RM.length;
     const nextPour = Teresa.isUnlocked ? TeresaUnlocks.all.filter(u => !u.isUnlocked).sort((x, y) => x.price - y.price)[0] : undefined;
+    if (Teresa.isRunning) return `特蕾莎的現實：${isRealityAvailable() ? "推到反物質漲不動就完成" : "推到能現實"}`;
     const target = nextPour ? `特蕾莎：奉上 ${safeFormat(new Decimal(nextPour.price))} RM` : `${isPlanned ? "目標" : "至少"} ${getTargetRM()} RM`;
     const head = `第 ${player.realities + 1} 次現實（${target}）`;
     if (STATE.coopScriptName !== "") return `${head}：自動機推進中`;
