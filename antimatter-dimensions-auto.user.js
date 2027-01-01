@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Antimatter Dimensions 開荒自動化 (首次現實前)
 // @namespace    https://ivark.github.io/AntimatterDimensions/
-// @version      2.19.1
+// @version      2.20.0
 // @description  依攻略自動執行全流程 (10 AM → 首次現實 → 第 2~30 次現實 → 自動機協作+自動匯入Ninja/符文過濾器/古文字/黑洞 → Cel-1~Cel-6 全自動化 → Cel-7 佩勒 66 組研究樹 → 終局)
 // @author       x11335252
 // @homepageURL  https://github.com/x11335252/antimatter-dimensions-tw-userscripts
@@ -1767,6 +1767,23 @@
     TimeTheorems.buyMax(true);
   }
 
+  // 現實後 TT 可能先夠了（膨脹古文字的 2 號詞條會生 TT，黑洞啟動時更快），這時腳本以為只剩存 EP，
+  // 5 倍 EP 和時間維度就一直沒買，推進力停在很早的時候：模擬第 65 次現實在 EC6×5 停 90 分鐘以上，
+  // 不獻祭的舊版第 75 次現實也多花 7 小時。所以存 EP 時，不到手上 1% 的便宜項目照買
+  const CHEAP_EP_SHARE = 0.01;
+  function spendSpareEternityPoints() {
+    const isCheap = cost => Currency.eternityPoints.value.times(CHEAP_EP_SHARE).gte(cost);
+    for (let i = 0; i < 100 && !isKeepingRU(15) && isCheap(EternityUpgrade.epMult.cost); i++) EternityUpgrade.epMult.purchase();
+    for (const eu of EternityUpgrade.all) {
+      if (eu !== EternityUpgrade.epMult && !eu.isBought && eu.canBeBought && isCheap(eu.cost)) eu.purchase();
+    }
+    const maxTier = isKeepingRU(13) ? 4 : 8;
+    for (let tier = 1; tier <= maxTier; tier++) {
+      for (let i = 0; i < 100 && isCheap(TimeDimension(tier).cost) && buySingleTimeDimension(tier); i++);
+    }
+    for (let i = 0; i < 100 && isCheap(TimeTheoremPurchaseType.ep.cost) && TimeTheoremPurchaseType.ep.purchase(false); i++);
+  }
+
   function buyTheoremsWithoutEP() {
     if (TimeDimension(1).bought === 0) return;
     TimeTheoremPurchaseType.am.purchase(true);
@@ -2483,8 +2500,14 @@
   // EC10 的次要條件就是 EP，至少要存到那麼多；EC6×5 照攻略要先買永恆升級 5（1e40 EP）
   const isEU5Needed = step => step.ecId === 6 && step.comp === 5 && !EternityUpgrade.tdMultTheorems.isBought;
   const isECReserveRequired = step => step.ecId === 10 || isEU5Needed(step);
+  // 現實後進這些挑戰至少要有的 EP 指數（比模擬第 31～72 次現實平常進場時的少約 1e9 倍）。TT 先夠時，下一個 EP 換 TT 的
+  // 價格還很低，照它存會太少：模擬第 65 次現實 3e32 EP 進 EC8×3 要停 1 小時，多存一點幾秒就過。最多多等 5 分鐘
+  const EC_MIN_EP_EXPONENTS = {
+    "EC6×4": 35, "EC8×2": 38, "EC6×5": 40, "EC8×3": 47, "EC9×1": 54, "EC9×2": 65, "EC8×4": 67, "EC9×3": 75, "EC9×4": 84, "EC8×5": 84
+  };
   function getECReserveEP(step) {
-    const cost = TimeTheoremPurchaseType.ep.cost;
+    const exponent = player.realities > 0 ? EC_MIN_EP_EXPONENTS[step.label] || 0 : 0;
+    const cost = TimeTheoremPurchaseType.ep.cost.clampMin(Decimal.pow10(exponent));
     if (isEU5Needed(step)) return Decimal.max(cost, EternityUpgrade.tdMultTheorems.cost);
     return step.ecId === 10 ? Decimal.max(cost, TimeStudy.eternityChallenge(10).requirementTotal) : cost;
   }
@@ -2585,6 +2608,7 @@
     const spendEP = !EternityChallenge.isRunning && tt < needTT;
     configureEternityAutobuyers(spendEP);
     buyEternityStuff(spendEP);
+    if (player.realities > 0 && !spendEP && !EternityChallenge.isRunning) spendSpareEternityPoints();
     if (!EternityChallenge.isRunning) {
       const hasFailed = delayFailedEC(tt);
       STATE.ecWatch.key = "";
@@ -2691,7 +2715,8 @@
     if (STATE.epReserveFor !== step.label && !canCatchUpECs()) {
       if (STATE.epReserveAt === 0) STATE.epReserveAt = Date.now();
       const reserve = getECReserveEP(step);
-      if (Currency.eternityPoints.lt(reserve) && (isECReserveRequired(step) || Date.now() - STATE.epReserveAt < 1800000)) {
+      const maxWait = player.realities > 0 && Currency.eternityPoints.gte(TimeTheoremPurchaseType.ep.cost) ? 300000 : 1800000;
+      if (Currency.eternityPoints.lt(reserve) && (isECReserveRequired(step) || Date.now() - STATE.epReserveAt < maxWait)) {
         setPhase("階段 8：進挑戰前先存 EP", `${step.label}：EP ${safeFormat(Currency.eternityPoints.value)} / ${safeFormat(reserve)}`);
         ensureStudyTree(getLateFarmTree(), false, true);
         setGameTickTask("push", getLateFarmTree());
@@ -3749,11 +3774,11 @@
   const isSolvingRU24 = () => player.realities >= 4 && !RealityUpgrade(9).isBought && getSingleGlyph(getOwnGlyphs()) !== undefined;
   // RU54（0 古文字達 5,000 RM，約 1e8940 EP）：買齊第 4 行現實升級（RU41~45，含第二個黑洞）、五種獻祭各達 5e4 後才空槽推。
   // 模擬第 49 次現實：獻祭是 0 時兩小時只到 1e4500 EP，各 5e4 時一個多小時就到 1e8800 EP
+  const SACRIFICE_TYPES = ["power", "infinity", "time", "replication", "dilation"];
   const RU54_MIN_SACRIFICE = 5e4;
   const RU54_MAX_SECONDS = 3 * 3600;
   const RU54_RETRY_REALITIES = 10;
-  const hasRU54Sacrifice = () => ["power", "infinity", "time", "replication", "dilation"]
-    .every(type => player.reality.glyphs.sac[type] >= RU54_MIN_SACRIFICE);
+  const hasRU54Sacrifice = () => SACRIFICE_TYPES.every(type => player.reality.glyphs.sac[type] >= RU54_MIN_SACRIFICE);
   const shouldSolveRU54 = () => !isRUReady(24) && player.realities >= STATE.ru54RetryAt &&
     [16, 17, 18, 19, 20].every(id => RealityUpgrade(id).isBought) && hasRU54Sacrifice();
   const isSolvingRU54 = () => shouldSolveRU54() && Glyphs.activeWithoutCompanion.length === 0;
@@ -3799,6 +3824,43 @@
     return [...picked, ...pickGlyphSet(pool.filter(g => !picked.includes(g)), slots - picked.length)];
   }
 
+  // 獻祭拿不回來，這些都留著：下一次要裝的整組（含 RU54 解完後的第 5 格）、每種最好的 2 個、每種詞條最好的 1 個、
+  // RU41～43 還沒解時符合條件的 4 個。裝備中、保護列、自訂外觀與特殊種類在 sacrificeSpareGlyphs 就先排除
+  function getKeptGlyphs() {
+    const pool = getOwnGlyphs();
+    const byScore = (x, y) => getEarlyGlyphScore(y) - getEarlyGlyphScore(x);
+    const kept = new Set([...getPlannedGlyphs(), ...pickGlyphSet(pool, 5)]);
+    for (const type of SACRIFICE_TYPES) {
+      const sameType = pool.filter(g => g.type === type).sort(byScore);
+      sameType.slice(0, 2).forEach(g => kept.add(g));
+      for (const num of [1, 2, 3, 4]) {
+        const best = sameType.filter(g => getGlyphEffectNums(g).includes(num)).sort((x, y) => y.level * y.strength - x.level * x.strength)[0];
+        if (best) kept.add(best);
+      }
+    }
+    const checks = Object.keys(ROW4_GLYPH_CHECKS).map(Number).filter(id => !isRUReady(id));
+    for (const ids of [checks, ...checks.map(id => [id])]) {
+      if (ids.length > 0) pickGlyphSet(pool.filter(g => ids.every(id => ROW4_GLYPH_CHECKS[id](g))), 4).forEach(g => kept.add(g));
+    }
+    return kept;
+  }
+
+  // 買了 RU44 後馬上獻祭用不到的古文字，不等倉庫滿：攻略第 30 次現實後要五種各 4e3～5e4，RU54 才推得動。
+  // 只在解鎖特蕾莎前做，那之前沒有鹿頸長、現實古文字，也還沒有煉金
+  function sacrificeSpareGlyphs() {
+    if (!GlyphSacrificeHandler.canSacrifice || GlyphSelection.active || Ra.isUnlocked) return;
+    const candidates = Glyphs.inventory.filter(g => g && g.idx >= Glyphs.protectedSlots && SACRIFICE_TYPES.includes(g.type) &&
+      g.color === undefined && g.symbol === undefined && g.cosmetic === undefined);
+    if (candidates.length === 0) return;
+    const kept = getKeptGlyphs();
+    const spare = candidates.filter(g => !kept.has(g));
+    if (spare.length === 0) return;
+    const names = spare.map(g => `${getGlyphCode(g)}（${g.level} 級）`);
+    for (const glyph of spare) GlyphSacrificeHandler.sacrificeGlyph(glyph, true);
+    const sac = player.reality.glyphs.sac;
+    logMsg(`🔥 獻祭 ${spare.length} 個多餘古文字：${names.slice(0, 5).join("、")}${names.length > 5 ? "…" : ""}，五種最少的累積 ${safeFormat(new Decimal(Math.min(...SACRIFICE_TYPES.map(t => sac[t]))))}`);
+  }
+
   // 空的欄位才裝；要換掉已經裝的得重來這次現實，所以都等下次現實開始時一起換
   function equipPlannedGlyphs() {
     if (shouldSolveRU54()) return;
@@ -3817,6 +3879,8 @@
     }
   }
 
+  const SACRIFICE_CHOICE_WEIGHT = 0.1;
+
   // 現實時 4 選 1：先補下一次要解條件的古文字，其餘挑能讓整組最強的
   function chooseRealityGlyph() {
     const choices = GlyphSelection.upcomingGlyphs;
@@ -3824,8 +3888,14 @@
     const count = Math.max(4, Glyphs.activeSlotCount);
     const isRU25Next = !isRUReady(10) && own.filter(g => g.type === "power").length < 2;
     const isRU24Next = !isRUReady(9) && player.realities >= 3 && !own.some(g => g.level >= 3 && (hasGlyphEffect(g, "time", 4) || g.type === "power"));
+    // 獻祭還不到 RU54 要的量時，對整組差不多的就選缺最多的種類，之後拿來獻祭
+    const sacrificeNeed = g => {
+      if (!GlyphSacrificeHandler.canSacrifice || !SACRIFICE_TYPES.includes(g.type)) return 0;
+      const missing = Math.max(0, RU54_MIN_SACRIFICE - player.reality.glyphs.sac[g.type]);
+      return Math.min(GlyphSacrificeHandler.glyphSacrificeGain(g), missing) / RU54_MIN_SACRIFICE;
+    };
     const value = g => {
-      let score = getSetScore(pickGlyphSet([...own, g], count));
+      let score = getSetScore(pickGlyphSet([...own, g], count)) * (1 + SACRIFICE_CHOICE_WEIGHT * sacrificeNeed(g));
       if (isRU25Next && g.type === "power") score += 1e6;
       if (isRU24Next && g.level >= 3) score += hasGlyphEffect(g, "time", 4) ? 1e6 : (g.type === "power" ? 5e5 : 0);
       if (!isRUReady(11) && player.realities >= 5 && hasGlyphEffect(g, "infinity", 4) && !own.some(x => hasGlyphEffect(x, "infinity", 4))) score += 1e5;
@@ -5720,6 +5790,7 @@
     buyRealityPurchases();
     giveUpRU54IfSlow();
     equipPlannedGlyphs();
+    sacrificeSpareGlyphs();
     // 買完 RU44（古文字獻祭）後若倉庫已滿，自動清理最差的未保護古文字，避免 40/40 卡死現實
     if (typeof GlyphSacrificeHandler !== "undefined" && GlyphSacrificeHandler.canSacrifice &&
       typeof GameCache !== "undefined" && GameCache.glyphInventorySpace && GameCache.glyphInventorySpace.value === 0) {

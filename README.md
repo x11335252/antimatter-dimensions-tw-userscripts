@@ -9,7 +9,7 @@
 | 腳本 | 版本 | 功能說明 | 一鍵安裝 |
 | --- | --- | --- | --- |
 | **🌐 繁體中文翻譯腳本** | `v1.2.0` | 採用 Android 官方 `zh-rTW (v3.22.1)` 詞庫即時翻譯網頁版介面，左下角可一鍵切換中／英 | **[👉 點此安裝](https://raw.githubusercontent.com/x11335252/antimatter-dimensions-tw-userscripts/main/antimatter-dimensions-zh-tw.user.js)** |
-| **🤖 全流程自動化腳本** | `v2.19.1` | 10 AM → 首次現實開荒 → 第 2~30 次現實 → 現實後自動機協作（內建一鍵匯入 8 份 Ninja）／符文過濾器／Cel-1~Cel-6 全天神完整自動化 → Cel-7 佩勒全破（附下個目標即時均速與 ETA 預估） | **[👉 點此安裝](https://raw.githubusercontent.com/x11335252/antimatter-dimensions-tw-userscripts/main/antimatter-dimensions-auto.user.js)** |
+| **🤖 全流程自動化腳本** | `v2.20.0` | 10 AM → 首次現實開荒 → 第 2~30 次現實 → 現實後自動機協作（內建一鍵匯入 8 份 Ninja）／符文過濾器／Cel-1~Cel-6 全天神完整自動化 → Cel-7 佩勒全破（附下個目標即時均速與 ETA 預估） | **[👉 點此安裝](https://raw.githubusercontent.com/x11335252/antimatter-dimensions-tw-userscripts/main/antimatter-dimensions-auto.user.js)** |
 
 > 💡 **電腦版**：安裝 [Tampermonkey](https://www.tampermonkey.net/)（Chrome / Edge / Firefox 皆可）後，直接點擊上方「點此安裝」連結即可。  
 > 💡 **手機版（Android）**：手機 Chrome 不支援擴充功能，請使用 **Firefox for Android** 或 **Lemur Browser** 安裝 Tampermonkey 後再點擊安裝連結。
@@ -60,6 +60,7 @@
 - **技能樹**：依 `START → EU1 → EU2 → DAU → DILR → EC5R → PASS → …` 的順序點。
 - **永恆挑戰**：照攻略先跳過 EC1×2～5、EC4×4～5（有 `DILR` 後還有 EC11×4～5 和 EC12）早點進膨脹，TT 夠多之後再回頭補打 EC4 以外的。
 - **古文字**：現實時從 4 個裡挑下一次要解條件的，或讓整組最強的，下次現實開始時整組重配。湊得到時會裝 4 個符合條件的，順便解 `RU41`～`RU43`。
+- **古文字獻祭**：買了 `RU44` 後到解鎖特蕾莎前，多餘的馬上獻祭，不等倉庫滿。會留著下一次要裝的整組、每種最好的 2 個、每種詞條最好的 1 個，以及裝備中、放在保護列、自訂過外觀的；想留其他的，先拖進保護列。
 - **黑洞**：啟動前先自動暫停，留到膨脹後期再放。
 - **自動機**：解鎖後自動匯入缺的腳本與常數（同名的不動）。膨脹前由本腳本推，拿到迅子後交給 `Ninja PreECR`，解鎖 `RU44` 後換 `Ninja GlyphSac`；本腳本負責買東西和按現實。自動機 20 分鐘沒有進展，這次和下一次現實就由本腳本推，之後再讓自動機試。取消勾選「自動機協作模式」就全程由本腳本推。
 
