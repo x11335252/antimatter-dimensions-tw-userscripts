@@ -3758,7 +3758,8 @@
     [16, 17, 18, 19, 20].every(id => RealityUpgrade(id).isBought) && hasRU54Sacrifice();
   const isSolvingRU54 = () => shouldSolveRU54() && Glyphs.activeWithoutCompanion.length === 0;
 
-  // 空槽推太久還不到 5,000 RM 就先放棄：這次把古文字裝回去照常現實，多做幾次現實變強後再試，不會停在同一次現實
+  // 空槽推太久還不到 5,000 RM 就先放棄：直接現實，下一次裝回古文字照常跑，多做幾次現實變強後再試，不會停在同一次現實。
+  // 不留在原地接著推：前面空推的時間會算進平均每分鐘 RM，模擬要再多等 2 小時以上才會現實，重來一次只要 20 分鐘左右
   function giveUpRU54IfSlow() {
     if (!isSolvingRU54() || Time.thisRealityRealTime.totalSeconds < RU54_MAX_SECONDS) return;
     const gained = MachineHandler.gainedRealityMachines;
@@ -3766,6 +3767,7 @@
     STATE.ru54RetryAt = player.realities + RU54_RETRY_REALITIES;
     logMsg(`⏭ RU54 空槽推了 ${RU54_MAX_SECONDS / 3600} 小時只有 ${safeFormat(gained)} RM，先照常現實，第 ${STATE.ru54RetryAt} 次再試`);
   }
+  const hasGivenUpRU54 = () => STATE.ru54RetryAt === player.realities + RU54_RETRY_REALITIES;
 
   // 第四行 RU41～43 要在現實當下裝著 4 個符合條件的古文字
   const ROW4_GLYPH_CHECKS = {
@@ -3926,6 +3928,7 @@
     const gained = MachineHandler.gainedRealityMachines;
     // 正在解 RU54（空槽達 5,000 RM）或 RU53（15 分鐘遊戲時間內現實）：達標立即現實鎖定解鎖
     if (isSolvingRU54() && gained.gte(5000)) return true;
+    if (hasGivenUpRU54()) return true;
     if (!isRUReady(23) && RealityUpgrade(19).isBought && !isSolvingRU54() && Time.thisReality.totalMinutes < 15) return true;
     const isPastBest = isPastBestRM();
     if (player.realities < 5 && gained.gte(getTargetRM())) return true;
