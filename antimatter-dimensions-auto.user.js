@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Antimatter Dimensions 開荒自動化 (首次現實前)
 // @namespace    https://ivark.github.io/AntimatterDimensions/
-// @version      2.20.0
+// @version      2.21.0
 // @description  依攻略自動執行全流程 (10 AM → 首次現實 → 第 2~30 次現實 → 自動機協作+自動匯入Ninja/符文過濾器/古文字/黑洞 → Cel-1~Cel-6 全自動化 → Cel-7 佩勒 66 組研究樹 → 終局)
 // @author       x11335252
 // @homepageURL  https://github.com/x11335252/antimatter-dimensions-tw-userscripts
@@ -3714,9 +3714,12 @@
     const options = [];
     for (const id of [16, 17, 18, 19, 20, 21, 22, 23, 24, 25]) options.push([ru(id), 0.5]);
     for (const id of [2, 4, 1, 3, 5]) options.push([ru(id, Infinity), 1]);
-    for (const [key, label] of holes) {
-      const upgrade = BlackHole(1)[key];
-      options.push([{ name: `黑洞${label}`, cost: new Decimal(upgrade.cost), buy: () => upgrade.purchase() }, holeWeight]);
+    for (const id of Teresa.isUnlocked ? [1, 2] : [1]) {
+      if (BlackHole(id).isPermanent) continue;
+      for (const [key, label] of holes) {
+        const upgrade = BlackHole(id)[key];
+        options.push([{ name: `黑洞${id === 2 ? " 2 " : ""}${label}`, cost: new Decimal(upgrade.cost), buy: () => upgrade.purchase() }, holeWeight]);
+      }
     }
     return options.filter(x => x[0]).sort((x, y) => x[0].cost.times(x[1]).compare(y[0].cost.times(y[1])))[0][0];
   }
@@ -3848,7 +3851,7 @@
   // 買了 RU44 後馬上獻祭用不到的古文字，不等倉庫滿：攻略第 30 次現實後要五種各 4e3～5e4，RU54 才推得動。
   // 只在解鎖特蕾莎前做，那之前沒有鹿頸長、現實古文字，也還沒有煉金
   function sacrificeSpareGlyphs() {
-    if (!GlyphSacrificeHandler.canSacrifice || GlyphSelection.active || Ra.isUnlocked) return;
+    if (!GlyphSacrificeHandler.canSacrifice || GlyphSelection.active || Teresa.isUnlocked) return;
     const candidates = Glyphs.inventory.filter(g => g && g.idx >= Glyphs.protectedSlots && SACRIFICE_TYPES.includes(g.type) &&
       g.color === undefined && g.symbol === undefined && g.cosmetic === undefined);
     if (candidates.length === 0) return;
@@ -3906,6 +3909,8 @@
     return { index: best.index, label: `${getGlyphCode(best.g)}（${best.g.level} 級）` };
   }
 
+  const isAfter1e9RM = () => Teresa.isUnlocked && player.reality.maxRM.gte(1e9);
+
   // 攻略 11.6：黑洞冷卻完、啟動前 5 秒自動暫停，留到膨脹後期刷 DT 再放。
   // 後期指已有 r137（膨脹中 DT 加倍）和自動產 TT；在膨脹裡放掉，效果最大
   function manageBlackHole() {
@@ -3915,6 +3920,12 @@
     if (!isRUReady(23) && RealityUpgrade(19).isBought && !isSolvingRU54() && Time.thisReality.totalMinutes < 15) {
       if (!BlackHoles.arePaused) BlackHoles.togglePause();
       player.blackHoleAutoPauseMode = BLACK_HOLE_PAUSE_MODE.PAUSE_BEFORE_BH1;
+      return;
+    }
+    // 攻略 13.2：約 1e9 RM 後啟動占比夠高，不再暫停，讓它一直循環。模擬每次現實從 14 分鐘縮到 11 分鐘
+    if (isAfter1e9RM()) {
+      if (BlackHoles.arePaused) BlackHoles.togglePause();
+      player.blackHoleAutoPauseMode = BLACK_HOLE_PAUSE_MODE.NO_PAUSE;
       return;
     }
     const isLate = player.dilation.active && Achievement(137).isUnlocked && DilationUpgrade.ttGenerator.isBought;
@@ -4034,8 +4045,9 @@
   // 解鎖後自動匯入缺的腳本與常數；同名的不動，使用者改過的內容照用。每次載入只試一次
   let hasTriedAutomatorImport = false;
   function getEarlyAutomatorScript() {
-    // 攻略 12.2 ②：解鎖古文字獻祭（RU44）後換第二份
-    const names = RealityUpgrade(19).isBought ? ["glyphsac", "glyph sac"] : ["preecr", "pre ecr"];
+    // 攻略 12.2 ②：解鎖古文字獻祭（RU44）後換第二份；13.2：約 1e9 RM 後換第三份
+    const sacNames = RealityUpgrade(19).isBought ? ["glyphsac", "glyph sac"] : ["preecr", "pre ecr"];
+    const names = isAfter1e9RM() ? ["e9toe60", "e9 to e60"] : sacNames;
     const found = findAutomatorScriptByKeywords(names);
     if (found || hasTriedAutomatorImport) return found;
     hasTriedAutomatorImport = true;
@@ -5821,6 +5833,23 @@
     runMainProgression();
   }
 
+  const isBeforeEffarig = () => !Teresa.isUnlocked || (!TeresaUnlocks.effarig.isUnlocked && !isInCelestialReality());
+
+  // 自動機的主線腳本沒有現實指令，也沒開現實自動購買器時，推到漲不動由這裡按
+  function realityDuringCoop() {
+    if (isInCelestialReality() || GlyphSelection.active || !isRealityAvailable()) return;
+    if (Autobuyer.reality.isUnlocked && Autobuyer.reality.isActive) return;
+    if (!isPastBestRM()) return;
+    if (!EffarigUnlock.glyphFilter.isUnlocked) {
+      performReality();
+      return;
+    }
+    // 有古文字過濾器後交給它挑，不合格的直接獻祭
+    const gained = MachineHandler.gainedRealityMachines;
+    processManualReality(false);
+    logMsg(`🌌 完成第 ${player.realities} 次現實：+${safeFormat(gained)} RM`);
+  }
+
   function runPostReality() {
     // Pelle (Cel-7 Doomed Reality) takes over its own loop
     if (typeof Pelle !== "undefined" && Pelle.isDoomed) {
@@ -5828,14 +5857,17 @@
       return;
     }
 
-    // 解鎖特蕾莎（買齊現實升級）前，照攻略第十一章的計畫跑
-    if (!Teresa.isUnlocked) {
+    // 解鎖特蕾莎（買齊現實升級）前，照攻略第十一章的計畫跑。解鎖後到鹿頸長前走法一樣，只多了奉上 RM：
+    // 自動機的主線腳本不會按現實，全交給它的話會一直停在同一次現實
+    if (isBeforeEffarig()) {
+      if (Teresa.isUnlocked) maintainCelestials();
       runEarlyReality();
       return;
     }
 
     // v2.5: Hand main loop over to player's Ninja Automator when unlocked & enabled
     if (runAutomatorCoopTick()) {
+      realityDuringCoop();
       return;
     }
 
@@ -6111,7 +6143,9 @@
   // 第 2～30 次現實：前面加上這次的目標 RM，後面接原本各階段的小目標
   function getEarlyRealityGoal() {
     const isPlanned = player.realities < REALITY_TARGET_RM.length;
-    const head = `第 ${player.realities + 1} 次現實（${isPlanned ? "目標" : "至少"} ${getTargetRM()} RM）`;
+    const nextPour = Teresa.isUnlocked ? TeresaUnlocks.all.filter(u => !u.isUnlocked).sort((x, y) => x.price - y.price)[0] : undefined;
+    const target = nextPour ? `特蕾莎：奉上 ${safeFormat(new Decimal(nextPour.price))} RM` : `${isPlanned ? "目標" : "至少"} ${getTargetRM()} RM`;
+    const head = `第 ${player.realities + 1} 次現實（${target}）`;
     if (STATE.coopScriptName !== "") return `${head}：自動機推進中`;
     if (isRealityAvailable()) return `${head}：推到漲不動就現實（目前可拿 ${safeFormat(MachineHandler.gainedRealityMachines)} RM）`;
     return `${head}：${getStageGoal()}`;
@@ -6174,7 +6208,7 @@
           const prefix = Ra.isRunning ? "☀️ 太陽神記憶現實中" : "☀️ Cel-5 太陽神";
           return `${prefix}｜T${tL} E${eL} N${nL} V${vL}｜追憶：${remName}（iM ${safeFormat(Currency.imaginaryMachines.value)}）`;
         }
-        if (!Teresa.isUnlocked && player.realities > 0) return getEarlyRealityGoal();
+        if (isBeforeEffarig() && player.realities > 0) return getEarlyRealityGoal();
         if (isRealityAvailable()) return `🌌 可執行現實！（第 ${player.realities + 1} 次，RM ${safeFormat(Currency.realityMachines.value)}）`;
         return `🌌 現實 #${player.realities + 1} 推進中（RM ${safeFormat(Currency.realityMachines.value)} | iM ${safeFormat(Currency.imaginaryMachines.value)}）`;
       }
@@ -6446,7 +6480,7 @@
           return { cur: Currency.eternityPoints.value, target: new Decimal("1e4000"), unit: "EP", mode: "log" };
         }
         // 第 2～30 次現實和首次現實前走同樣的階段，照同樣的小目標估時間；自動機推進時沒有明確的小目標，不估
-        if (Teresa.isUnlocked || STATE.coopScriptName !== "" || isRealityAvailable()) return null;
+        if (!isBeforeEffarig() || STATE.coopScriptName !== "" || isRealityAvailable()) return null;
       }
       if (isReadyForReality()) return null;
       if (STATE.activeAchTask) return null;

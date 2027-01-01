@@ -9,7 +9,7 @@
 | 腳本 | 版本 | 功能說明 | 一鍵安裝 |
 | --- | --- | --- | --- |
 | **🌐 繁體中文翻譯腳本** | `v1.2.0` | 採用 Android 官方 `zh-rTW (v3.22.1)` 詞庫即時翻譯網頁版介面，左下角可一鍵切換中／英 | **[👉 點此安裝](https://raw.githubusercontent.com/x11335252/antimatter-dimensions-tw-userscripts/main/antimatter-dimensions-zh-tw.user.js)** |
-| **🤖 全流程自動化腳本** | `v2.20.0` | 10 AM → 首次現實開荒 → 第 2~30 次現實 → 現實後自動機協作（內建一鍵匯入 8 份 Ninja）／符文過濾器／Cel-1~Cel-6 全天神完整自動化 → Cel-7 佩勒全破（附下個目標即時均速與 ETA 預估） | **[👉 點此安裝](https://raw.githubusercontent.com/x11335252/antimatter-dimensions-tw-userscripts/main/antimatter-dimensions-auto.user.js)** |
+| **🤖 全流程自動化腳本** | `v2.21.0` | 10 AM → 首次現實開荒 → 第 2~30 次現實 → 現實後自動機協作（內建一鍵匯入 8 份 Ninja）／符文過濾器／Cel-1~Cel-6 全天神完整自動化 → Cel-7 佩勒全破（附下個目標即時均速與 ETA 預估） | **[👉 點此安裝](https://raw.githubusercontent.com/x11335252/antimatter-dimensions-tw-userscripts/main/antimatter-dimensions-auto.user.js)** |
 
 > 💡 **電腦版**：安裝 [Tampermonkey](https://www.tampermonkey.net/)（Chrome / Edge / Firefox 皆可）後，直接點擊上方「點此安裝」連結即可。  
 > 💡 **手機版（Android）**：手機 Chrome 不支援擴充功能，請使用 **Firefox for Android** 或 **Lemur Browser** 安裝 Tampermonkey 後再點擊安裝連結。
@@ -65,6 +65,7 @@
 - **自動機**：解鎖後自動匯入缺的腳本與常數（同名的不動）。膨脹前由本腳本推，拿到迅子後交給 `Ninja PreECR`，解鎖 `RU44` 後換 `Ninja GlyphSac`；本腳本負責買東西和按現實。自動機 20 分鐘沒有進展，這次和下一次現實就由本腳本推，之後再讓自動機試。取消勾選「自動機協作模式」就全程由本腳本推。
 
 ### 3. 解鎖特蕾莎後的自動化
+- **一直現實下去**：解鎖特蕾莎到解鎖鹿頸長（奉上 `1e24` RM）之間，走法和第 30 次現實後一樣，另外加上奉上 RM 和黑洞 2 的升級；拿過 1e9 RM 後改用 `Ninja e9 to e60`、黑洞不再暫停。解鎖鹿頸長後主線交給自動機，推到漲不動時由本腳本按現實（天神現實裡不會按；開了遊戲的現實自動購買器就交給它）。
 - **🤝 自動機協作模式（預設開啟）**：
   - 解鎖遊戲內建自動機後，自動交給 Ninja 腳本跑主線並依進度自動切換（進 Cel-6 萊特拉現實自動切 `Ninja Cel6`），本腳本專注處理 Perks、RU/iU、黑洞、符文、天神與 Cel-4 常數（`SE7EN / MATTER / YOUNG`）。
   - **📥 內建「一鍵匯入 Ninja 自動機腳本與常數」按鈕**：解鎖自動機後在面板按一下即可自動寫入 8 份 Ninja 腳本與 8 組常數（自動去重）；想手動複製匯入碼也可參考 **[AUTOMATOR.md](./AUTOMATOR.md)**。
