@@ -319,10 +319,10 @@
       applyRunState(initialRunState);
       logMsg("偵測到換了存檔，重新判斷進度");
     } else if (runMark && cur.realities > runMark.realities) {
-      // 新的一次現實從頭來過，上一次留下的紀錄（門檻、冷卻、最佳成長率）都不適用
-      const { isAutoAchieveHeld, activeLoadout, automatorSkipUntil } = STATE;
+      // 新的一次現實從頭來過，上一次留下的紀錄（門檻、冷卻、最佳成長率）都不適用；RU54 第幾次再試要跨現實留著
+      const { isAutoAchieveHeld, activeLoadout, automatorSkipUntil, ru54RetryAt } = STATE;
       applyRunState(initialRunState);
-      Object.assign(STATE, { isAutoAchieveHeld, activeLoadout, automatorSkipUntil });
+      Object.assign(STATE, { isAutoAchieveHeld, activeLoadout, automatorSkipUntil, ru54RetryAt });
     } else if (runMark && cur.at - runMark.at > 90000) {
       shiftTimers(cur.at - runMark.at);
     }
