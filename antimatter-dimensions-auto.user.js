@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Antimatter Dimensions 開荒自動化 (首次現實前)
 // @namespace    https://ivark.github.io/AntimatterDimensions/
-// @version      2.24.0
+// @version      2.25.0
 // @description  依攻略自動執行全流程 (10 AM → 首次現實 → 第 2~30 次現實 → 自動機協作+自動匯入Ninja/符文過濾器/古文字/黑洞 → Cel-1~Cel-6 全自動化 → Cel-7 佩勒 66 組研究樹 → 終局)
 // @author       x11335252
 // @homepageURL  https://github.com/x11335252/antimatter-dimensions-tw-userscripts
@@ -1022,17 +1022,20 @@
     }
     InfinityDimensions.buyMax();
 
-    // Reserve IP when pushing to unlock ID1 (needs 1e8 IP to buy) or ID2 (needs 1e9 IP to buy)
-    // so ipMult (1e8) / BIU43 never drain IP and interrupt the long push!
+    // Reserve IP when pushing to unlock ID1 (needs 1e8 IP) or ID2 (pushID2 stays active while IP >= 1e10)
+    // so ipMult (1e8 / 1e10) / BIU43 never drain IP and abort the long push mid-way!
     const preIpVal = Currency.infinityPoints.value;
     const reserveIP = (!InfinityDimension(1).isUnlocked && preIpVal.gte(1e8))
       ? new Decimal(1e8)
       : ((InfinityDimension(1).isUnlocked && !InfinityDimension(2).isUnlocked && preIpVal.gte(1e10))
-        ? new Decimal(1e9)
+        ? new Decimal(1e10)
         : new Decimal(0));
     const canSpendAfterReserve = (cost) => Currency.infinityPoints.value.minus(cost).gte(reserveIP);
 
-    if (InfinityUpgrade.ipMult.canBeBought && canSpendAfterReserve(InfinityUpgrade.ipMult.cost)) {
+    // 1e7 IP 時先買 BIU23（最慢挑戰倍率 3030× + 啟動重刷挑戰）再買同價的 2× IP
+    const waitBIU23ForIpMult = !BreakInfinityUpgrade.slowestChallengeMult.isBought &&
+      Decimal.gte(InfinityUpgrade.ipMult.cost, BreakInfinityUpgrade.slowestChallengeMult.cost);
+    if (!waitBIU23ForIpMult && InfinityUpgrade.ipMult.canBeBought && canSpendAfterReserve(InfinityUpgrade.ipMult.cost)) {
       InfinityUpgrade.ipMult.purchase(1);
     }
 
@@ -1049,7 +1052,12 @@
       BreakInfinityUpgrade.galaxyBoost           // BIU33: 5e11
     ];
     for (let pass = 0; pass < 4; pass++) {
-      const affordable = stage3Upgrades.filter(u => u && !u.isBought && !u.isCapped && u.canBeBought && canSpendAfterReserve(u.cost));
+      const affordable = stage3Upgrades.filter(u => {
+        if (!u || u.isBought || u.isCapped || !u.canBeBought || !canSpendAfterReserve(u.cost)) return false;
+        // 買 BIU32（5B 批量維度提升）前不要先花 3.125B 買 BIU41，以免拖慢約 1.5 小時
+        if (u === BreakInfinityUpgrade.tickspeedCostMult && !BreakInfinityUpgrade.autobuyMaxDimboosts.isBought && Decimal.gt(u.cost, 2e9)) return false;
+        return true;
+      });
       if (!affordable.length) break;
       affordable.sort((a, b) => {
         const cmp = Decimal.cmp(a.cost, b.cost);
@@ -1460,7 +1468,7 @@
   }
 
   function getNextIC() {
-    const ip = Currency.infinityPoints.value;
+    const ip = Decimal.max(Currency.infinityPoints.value, player.records.thisEternity.maxIP);
     for (let id = 1; id <= 8; id++) {
       const ic = InfinityChallenge(id);
       if (ic.isUnlocked && !ic.isCompleted && ip.gte(getICMinIP(id))) return ic;
@@ -1494,10 +1502,11 @@
     if (InfinityChallenge.isRunning) {
       const ic = InfinityChallenge.current;
       if (!Player.canCrunch && isICStalled(ic)) {
-        // 目前實力還過不了：先回去推 IP，成長 1000 倍後再挑戰
-        STATE.icRetryIP[ic.id] = Currency.infinityPoints.value.times(1e3);
+        // 目前實力還過不了：以本輪最高 IP 的 10 倍作為重試門檻（避免買完 2× IP 把手頭 IP 花掉後永遠達不到門檻）
+        const peakIP = Decimal.max(Currency.infinityPoints.value, player.records.thisEternity.maxIP);
+        STATE.icRetryIP[ic.id] = peakIP.times(10);
         STATE.icWatch = { id: 0, checkedAt: 0, bestAM: 0 };
-        logMsg(`⏭ IC${ic.id} 推不動，先退出，IP 達 ${safeFormat(STATE.icRetryIP[ic.id])} 再挑戰`);
+        logMsg(`⏭ IC${ic.id} 推不動，先退出，本輪最高 IP 達 ${safeFormat(STATE.icRetryIP[ic.id])} 再挑戰`);
         ic.exit();
         return;
       }
@@ -1741,8 +1750,11 @@
     return goals.reduce((x, y) => (y.cost.lt(x.cost) ? y : x));
   }
 
-  // 54 TT 點得出研究 122（EP 35 倍）、130 TT 就能進 EC1，都比 5 倍 EP 還值得，快到時 EP 與長推都先給 TT
-  const isNearKeyTT = () => (totalTT() >= 49 && totalTT() < 54) || totalTT() >= 125;
+  // 54 TT 點得出研究 122（EP 35 倍）、78/82 TT 開 TS151/161/162、100 TT 開 TS171、130 TT 進 EC1，都比 5 倍 EP 還值得，快到時 EP 與長推都先給 TT
+  const isNearKeyTT = () => {
+    const tt = totalTT();
+    return (tt >= 49 && tt < 54) || (tt >= 74 && tt < 86) || (tt >= 95 && tt < 100) || tt >= 125;
+  };
   const getTTShare = () => (isNearKeyTT() ? 0.5 : EP_SHARE_TT);
 
   function spendEarlyEternityPoints() {
@@ -1780,10 +1792,22 @@
     buyEPMult();
     buyEternityUpgrades();
     const savingForMult = getLateSavingItem() !== undefined;
-    for (const ab of Autobuyer.timeDimension.zeroIndexed) if (savingForMult) ab.isActive = false;
+    const nextStep = !allECsDone() ? getNextECStep() : null;
+    const needTTForEC = nextStep && totalTT() < Math.max(nextStep.tt, STATE.ecRetryTT[nextStep.label] || 0);
+    for (const ab of Autobuyer.timeDimension.zeroIndexed) if (savingForMult || needTTForEC) ab.isActive = false;
     if (savingForMult && Autobuyer.timeTheorem.isUnlocked) Autobuyer.timeTheorem.isActive = false;
     if (savingForMult) {
       buyTheoremsWithoutEP();
+      return;
+    }
+    if (needTTForEC) {
+      // 正在補下一個 EC 所需 TT 時：先買滿 TT，只順手買低於下顆 TT 單價 25% 的便宜時間維度，避免時間維度一直搶錢
+      TimeTheorems.buyMax(true);
+      const tdCap = TimeTheoremPurchaseType.ep.cost.times(0.25);
+      const maxTier = isKeepingRU(13) ? 4 : 8;
+      for (let tier = 1; tier <= maxTier; tier++) {
+        while (TimeDimension(tier).cost.lte(tdCap) && buySingleTimeDimension(tier));
+      }
       return;
     }
     maxAllTimeDimensions();
@@ -1945,10 +1969,11 @@
   // 每個 IC 每輪最多試 3 次，變強後再補一輪，直到上限
   function regrindICTimes() {
     const round = STATE.icRegrindRound;
-    const minTT = [0, 40, 45, 54, 67, 85, 125][round];
+    const minTT = [0, 40, 45, 54, 67, 85, 125, 130, 140, 180][round];
     const eu3 = EternityUpgrade.idMultICRecords;
+    const doneEU3 = eu3.isBought && eu3.effectValue.gte(6e14);
     const needR112 = !Achievement(112).isUnlocked && hasEternity() && totalTT() >= 130;
-    if (!needR112 && (minTT === undefined || !eu3.isBought || totalTT() < minTT)) return false;
+    if (minTT === undefined || !eu3.isBought || totalTT() < minTT || (doneEU3 && !needR112)) return false;
     if (InfinityChallenge.isRunning) {
       if (Date.now() - STATE.icRegrindStartedAt > 60000) {
         STATE.icRegrindTries[InfinityChallenge.current.id] = 3;
@@ -1960,16 +1985,12 @@
       return true;
     }
     if (Currency.infinityPoints.exponent < 600) return false;
-    const doneEU3 = eu3.isBought && eu3.effectValue.gte(6e14);
-    const next = (doneEU3 && !needR112) ? 0 : [1, 2, 3, 4, 5, 6, 7, 8].find(id =>
-      player.challenge.infinity.bestTimes[id - 1] > (needR112 ? 90 : 66) && (STATE.icRegrindTries[id] || 0) < 3);
+    const targetMs = needR112 ? 90 : 66;
+    const next = [1, 2, 3, 4, 5, 6, 7, 8].find(id =>
+      player.challenge.infinity.bestTimes[id - 1] > targetMs && (STATE.icRegrindTries[id] || 0) < 3);
     if (!next) {
-      if (!needR112) {
-        logMsg(`⚡ IC 時間已重刷，永恆升級 3 倍率 ${safeFormat(eu3.effectValue)}×`);
-        STATE.icRegrindRound++;
-      } else {
-        STATE.icRegrindRound = Math.max(STATE.icRegrindRound, 7);
-      }
+      logMsg(`⚡ IC 時間已重刷，永恆升級 3 倍率 ${safeFormat(eu3.effectValue)}×`);
+      STATE.icRegrindRound++;
       STATE.icRegrindTries = {};
       return false;
     }
@@ -2006,7 +2027,8 @@
     if (isGameTickHooked) return;
     isGameTickHooked = true;
     EventHub.logic.on(GAME_EVENT.GAME_TICK_AFTER, () => {
-      if (!STATE.running || Date.now() - gameTickTask.at > 1000) return;
+      // 放寬至 60 秒，避免 Chrome 背景分頁把 setTimeout 降頻至 ≥1000ms 時切斷所有 GAME_TICK_AFTER 任務
+      if (!STATE.running || Date.now() - gameTickTask.at > 60000) return;
       if (gameTickTask.name === "ic" && InfinityChallenge.isRunning) rushActiveIC();
       if (player.challenge.infinity.current || player.challenge.eternity.current) return;
       if (gameTickTask.name === "push") fastPushTick();
@@ -2522,7 +2544,8 @@
   // 進挑戰前要留的 EP：約等於下一個用 EP 買的 TT 價格（130 TT 時約 3e17，和試算表一致）
   // EC10 的次要條件就是 EP，至少要存到那麼多；EC6×5 照攻略要先買永恆升級 5（1e40 EP）
   const isEU5Needed = step => step.ecId === 6 && step.comp === 5 && !EternityUpgrade.tdMultTheorems.isBought;
-  const isECReserveRequired = step => step.ecId === 10 || isEU5Needed(step);
+  const isEC10EPShort = step => step.ecId === 10 && Currency.eternityPoints.lt(TimeStudy.eternityChallenge(10).requirementTotal);
+  const isECReserveRequired = step => isEC10EPShort(step) || isEU5Needed(step);
   // 現實後進這些挑戰至少要有的 EP 指數（比模擬第 31～72 次現實平常進場時的少約 1e9 倍）。TT 先夠時，下一個 EP 換 TT 的
   // 價格還很低，照它存會太少：模擬第 65 次現實 3e32 EP 進 EC8×3 要停 1 小時，多存一點幾秒就過。最多多等 5 分鐘
   const EC_MIN_EP_EXPONENTS = {
@@ -2532,7 +2555,8 @@
     const exponent = player.realities > 0 ? EC_MIN_EP_EXPONENTS[step.label] || 0 : 0;
     const cost = TimeTheoremPurchaseType.ep.cost.clampMin(Decimal.pow10(exponent));
     if (isEU5Needed(step)) return Decimal.max(cost, EternityUpgrade.tdMultTheorems.cost);
-    return step.ecId === 10 ? Decimal.max(cost, TimeStudy.eternityChallenge(10).requirementTotal) : cost;
+    if (step.ecId === 10) return TimeStudy.eternityChallenge(10).requirementTotal;
+    return cost;
   }
 
   // EC8 每次完成要買的複製子星系上限（攻略：×3、×4 買 4 個，其他不買）
@@ -2636,6 +2660,8 @@
       const hasFailed = delayFailedEC(tt);
       STATE.ecWatch.key = "";
       if (hasFailed) return; // 需要的 TT 變多了，下一輪重新決定要做什麼
+      // 130 TT 後仍要補刷 IC 時間以拉滿永恆升級 3（6.4e14×）並拿 r112，避免 EC1×2 因 EU3 不足卡在 e1998 IP
+      if (regrindICTimes()) return;
     }
 
     if (EternityChallenge.isRunning && !Player.canEternity && isECStalled(EternityChallenge.current)) {
@@ -2686,8 +2712,8 @@
         Autobuyer.eternity.mode = AUTO_ETERNITY_MODE.AMOUNT;
         Autobuyer.eternity.amount = new Decimal(0);
       }
-      // EC10×1 靠無限次數加成：照攻略每 5.05 秒坍縮一次（滿 5 秒次數 250 倍），刷到 1.5 億次再推 IP
-      if (curEC.id === 10 && curEC.completions === 0 && !Player.canEternity && Currency.infinities.lt(1.5e8)) {
+      // EC10×1 靠無限次數加成：照攻略每 5.05 秒坍縮一次（滿 5 秒次數 250 倍），刷到 1.85 億次再推 IP（1.5 億次只到 e2985，會慢 4 倍多拖 30 分鐘）
+      if (curEC.id === 10 && curEC.completions === 0 && !Player.canEternity && Currency.infinities.lt(1.85e8)) {
         // 每次拿到的次數看維度提升，買星系會把提升歸零，所以坍縮前 2 秒只買提升，免得剛歸零就坍縮
         const t = Time.thisInfinityRealTime.totalSeconds;
         if (t < 3) buyAndResetRepeatedly();
@@ -3011,6 +3037,11 @@
     const laterDilationTree = isFarmingInDilation && isWaitingForR134() ? toPassiveTree(DILATION_TREE) : DILATION_TREE;
     const dilationTree = DilationUpgrade.ndMultDT.isBought ? laterDilationTree : FIRST_DILATION_TREE;
     if (canRetryDilation && isStronger && !isHoldingForR134()) {
+      // 重進膨脹前先把已推高但未結算的 EP 落袋並買升級，避免 600 秒超時直接進膨脹導致 maxEP 停滯不前
+      if (Player.canEternity && gainedEternityPoints().gt(player.records.thisReality.maxEP)) {
+        eternity(false, true);
+        buyEternityStuff();
+      }
       STATE.dilationMark = { powerKey, maxEP: player.records.thisReality.maxEP, dt: Currency.dilatedTime.value };
       STATE.dilationWatch = { checkedAt: now, bestIP: 0 };
       ensureStudyTree(dilationTree);
@@ -3035,10 +3066,12 @@
     doSmartCrunchAndPush();
 
     // 不能固定每 25 秒永恆：IP 還沒推回原本高度就重來，EP 會永遠不動。攻略：每漲 1e20 倍就永恆；漲不到才看成長率
+    // 第 2 次現實起 isEPPushStalled() 是 600 秒，必須早於 600 秒開始依成長率結算（120s 起算，約 200s 就能結算），否則永遠輪不到它就先被切回膨脹
     const isUnlockingRU = Player.canEternity && getPendingCondition() !== "" && gainedEternityPoints().exponent >= 4000;
+    const rateEternityWait = player.realities > 0 ? 120 : 600;
     if (isUnlockingRU || (Player.canEternity && gainedEternityPoints().gte(player.records.thisReality.maxEP.times(1e20)))) {
       eternity(false, true);
-    } else if (Time.thisEternityRealTime.totalSeconds > 600) {
+    } else if (Time.thisEternityRealTime.totalSeconds > rateEternityWait) {
       eternityAtBestRate();
     }
   }
@@ -4159,8 +4192,8 @@
     if (seconds < best.at) STATE.realityRate = { rate: 0, at: 0 };
     const rate = gained / Math.max(seconds, 1);
     if (rate > STATE.realityRate.rate) STATE.realityRate = { rate, at: seconds };
-    // 前十次漲得平緩，一到頂就現實最省時間
-    if (player.realities < 10) return seconds > STATE.realityRate.at * 1.03 + 60;
+    // 前十次漲得平緩，一到頂就現實最省時間（上限多等 30 分鐘，避免超長存檔重載後又乾等數小時）
+    if (player.realities < 10) return seconds > STATE.realityRate.at + Math.min(STATE.realityRate.at * 0.03 + 60, 1800);
     // 之後 EP 是一段一段跳著漲的（膨脹和推 EP 輪流），剛停一下不代表到頂：要再過 10 分鐘、平均少一成五才算
     return seconds > STATE.realityRate.at + 600 && rate < STATE.realityRate.rate * 0.85;
   }
@@ -4178,7 +4211,15 @@
     const isPastBest = isPastBestRM();
     if (player.realities < 5 && gained.gte(getTargetRM())) return true;
     // 平均每分鐘 RM 比最好的時候少很多，代表這次推不上去，不硬等到目標的七成
-    const rate = gained.toNumber() / Math.max(Time.thisRealityRealTime.totalSeconds, 1);
+    const seconds = Time.thisRealityRealTime.totalSeconds;
+    const rate = gained.toNumber() / Math.max(seconds, 1);
+    // 前 10 次現實若古文字運氣極差（例如第 3 次僅 5～8 RM 到頂、遠低於 getMinRM(true)=12），
+    // 平均 RM 速率跌破峰值一半且已過 2 小時（或已耗時滿 24 小時且 1 小時沒創新高）時直接結算，避免永久死鎖
+    const isEarlyStalled = player.realities > 0 && player.realities < 10 && isPastBest && gained.gte(1) && (
+      (seconds > STATE.realityRate.at + 7200 && rate < STATE.realityRate.rate * 0.5) ||
+      (Time.thisRealityRealTime.totalHours >= 24 && seconds > STATE.realityRate.at + 3600)
+    );
+    if (isEarlyStalled) return true;
     return isPastBest && gained.gte(getMinRM(rate < STATE.realityRate.rate * (player.realities < 10 ? 0.93 : 0.7)));
   }
 
