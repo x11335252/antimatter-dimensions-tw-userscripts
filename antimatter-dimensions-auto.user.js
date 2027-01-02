@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Antimatter Dimensions 開荒自動化 (首次現實前)
 // @namespace    https://ivark.github.io/AntimatterDimensions/
-// @version      2.25.0
+// @version      2.26.0
 // @description  依攻略自動執行全流程 (10 AM → 首次現實 → 第 2~30 次現實 → 自動機協作+自動匯入Ninja/符文過濾器/古文字/黑洞 → Cel-1~Cel-6 全自動化 → Cel-7 佩勒 66 組研究樹 → 終局)
 // @author       x11335252
 // @homepageURL  https://github.com/x11335252/antimatter-dimensions-tw-userscripts
@@ -48,8 +48,8 @@
   // 買到 DU6 以後的膨脹：AD + TD + 主動路，DU8 之後再補第三條路徑
   const DILATION_TREE = "11,21,22,31,32,33,41,42,51,61,62,73,83,93,103,111,121,131,141,151,161,162,171,181,191,192,193,201,71,81,91,101,211,212,213,214,222,223,225,228,232,233,72,82,92,102|0";
   // 買到 DU6（依 DT 加成反物質維度）以前的膨脹：主動路的 TS141 衰減太快，改走 AD + TD + 放置路
-  // 省下 192、225、228，TT 不到 12,900 時解鎖膨脹用
-  const DILR_TREE = DILATION_TREE.split(",").filter(id => !["192", "225", "228"].includes(id)).join(",");
+  // 有 DILR 時的最省 TT 解鎖路徑（11..181→191→211→222→231，僅需 2,220 TT + 5,000 TT = 7,220 TT），避免在 7,250~10,400 TT 卡死數十小時
+  const DILR_TREE = "11,22,32,42,51,61,73,83,93,103,111,121,131,141,151,161,171,181,191,211,222,231|0";
   // 掛複製子拿 r134 用被動路線：研究 132 讓複製子快 1.5 倍，主動路沒有加成，放置路在 r138 前還會慢 10 倍
   const toPassiveTree = tree => tree.replace("121,131,141", "122,132,142");
   const FIRST_DILATION_TREE = "11,21,22,31,32,33,41,42,51,61,62,73,83,93,103,111,123,133,143,151,161,162,171,181,191,192,193,201,71,81,91,101,211,212,213,214,222,223,225,228,232,233|0";
@@ -122,10 +122,12 @@
     achCooldownUntil: {},
     autoRealityMinRM: 1,
     realityRate: { rate: 0, at: 0 },
+    realityEPWatch: { at: 0, epExp: 0 },
     isAutoAchieveHeld: false,
     automatorWatch: { ep: 0, ecs: 0, at: 0 },
     automatorSkipUntil: 0,
     dilrWaitAt: 0,
+    dilrStuckAt: 0,
     lastGlyphEquipAt: 0,
     pelleRiftIdx: 0,
     lastArmageddonAt: 0,
@@ -164,6 +166,8 @@
     lastEternitySig: "",
     lastC2BuyAt: 0,
     ru54RetryAt: 0,
+    ru33GiveUpAt: -1,
+    ru33Watch: { at: 0, epExp: 0 },
     teresaRetryAt: 0,
     teresaPeak: { am: 0, at: 0 },
     levelFarm: { level: 0, at: 0, count: 0 },
@@ -231,7 +235,7 @@
     "amSamples", "rgValue", "earlyPushIP", "earlyPushAt", "ttPush", "fastEternity", "epRate", "epRuns", "ttHistory", "lastEPGain",
     "ecWatch", "ecRetryTT", "epReserveAt", "epReserveFor",
     "dilationPhase", "dilationPhaseStart", "dilationWatch", "dilationMark", "dilationRetryEP", "epPushWatch", "bankWatch",
-    "lastArmageddonAt", "activeLoadout", "realityRate", "isAutoAchieveHeld", "automatorWatch", "automatorSkipUntil", "dilrWaitAt", "ru54RetryAt",
+    "lastArmageddonAt", "activeLoadout", "realityRate", "realityEPWatch", "isAutoAchieveHeld", "automatorWatch", "automatorSkipUntil", "dilrWaitAt", "dilrStuckAt", "ru54RetryAt", "ru33GiveUpAt", "ru33Watch",
     "teresaRetryAt", "teresaPeak", "levelFarm",
     "r154Attempting", "r154RetryAt", "effarigMode", "ppFarmRetryAt", "rsFarmRetryAt", "effarigRetryAt", "effarigWeightsApplied"
   ];
@@ -239,7 +243,7 @@
   const TIMER_FIELDS = [
     ["ncRegrindStartAt"], ["icRegrindStartedAt"], ["achTaskStartedAt"], ["earlyPushAt"], ["epReserveAt"],
     ["dilationPhaseStart"], ["icWatch", "checkedAt"], ["icFreeze", "at"], ["ecWatch", "checkedAt"],
-    ["dilationWatch", "checkedAt"], ["epPushWatch", "at"], ["bankWatch", "at"], ["automatorWatch", "at"], ["teresaPeak", "at"], ["dilrWaitAt"], ["ttPush", "failedAt"]
+    ["dilationWatch", "checkedAt"], ["epPushWatch", "at"], ["bankWatch", "at"], ["automatorWatch", "at"], ["teresaPeak", "at"], ["dilrWaitAt"], ["dilrStuckAt"], ["ttPush", "failedAt"]
   ];
 
   // JSON 存不了 Decimal、Set 與 Infinity，改用帶標記的物件
@@ -268,6 +272,7 @@
   }
 
   function applyRunState(data) {
+    if (!data || typeof data !== "object") return;
     for (const key of RESUME_FIELDS) {
       const value = unpackValue(data[key]);
       // 型別不符（資料毀損或舊版沒有這欄）就沿用預設
@@ -2952,6 +2957,9 @@
       setPhase("階段 9：解鎖時間膨脹", `TT ${totalTT()} / 12,900`);
       const isEarly = totalTT() < 12900;
       if (isEarly && !canUnlockDilationEarly()) {
+        if (Perk.bypassECDilation.canBeApplied && totalTT() < DILR_TT && STATE.dilrStuckAt === 0) {
+          STATE.dilrStuckAt = Date.now();
+        }
         ensureStudyTree(getLateFarmTree(), false, true);
         setGameTickTask(totalTT() >= 12800 ? "lastTT" : "push", getLateFarmTree());
         return;
@@ -2962,10 +2970,27 @@
       }
       return;
     }
+    STATE.dilrWaitAt = 0;
+    STATE.dilrStuckAt = 0;
 
     // Buy TimeStudy.reality as soon as possible
     if (TimeStudy.reality.canBeBought) {
       TimeStudy.reality.purchase();
+    }
+
+    // RU33（不買 TD5～8 衝 1e4000 EP）防死鎖：若古文字尚不足、在 1e2000~1e4000 EP 區間連續 4 小時漲不到 e30，
+    // 本次現實先放棄 RU33 並解放 TD5～8 順利結算 RM，下次現實變強後會自動重試
+    if (isKeepingRU(13)) {
+      const rSec = Time.thisRealityRealTime.totalSeconds;
+      const maxEPExp = player.records.thisReality.maxEP.clampMin(1).log10();
+      if (maxEPExp >= 2000 && maxEPExp < 4000) {
+        if (rSec < STATE.ru33Watch.at || STATE.ru33Watch.at === 0 || maxEPExp >= STATE.ru33Watch.epExp + 30) {
+          STATE.ru33Watch = { at: rSec, epExp: maxEPExp };
+        } else if (rSec - STATE.ru33Watch.at >= 14400) {
+          STATE.ru33GiveUpAt = player.realities;
+          logMsg(`⏭ RU33 不買 TD5～8 停滯在 1e${Math.floor(maxEPExp)} EP，本次先解放 TD5～8，下次現實再試`);
+        }
+      }
     }
 
     const now = Date.now();
@@ -3067,7 +3092,10 @@
 
     // 不能固定每 25 秒永恆：IP 還沒推回原本高度就重來，EP 會永遠不動。攻略：每漲 1e20 倍就永恆；漲不到才看成長率
     // 第 2 次現實起 isEPPushStalled() 是 600 秒，必須早於 600 秒開始依成長率結算（120s 起算，約 200s 就能結算），否則永遠輪不到它就先被切回膨脹
-    const isUnlockingRU = Player.canEternity && getPendingCondition() !== "" && gainedEternityPoints().exponent >= 4000;
+    // 只有 RU24 / RU33 需在剛跨過 1e4000 EP 時立刻結算鎖定解鎖；RU54 目標是 5,000 RM（約 1e8940 EP），不可在 e4000 就一直重設永恆
+    const pendingRU = getPendingCondition();
+    const isUnlockingRU = Player.canEternity && (pendingRU === "RU24" || pendingRU === "RU33") &&
+      Currency.eternityPoints.exponent < 4000 && gainedEternityPoints().exponent >= 4000;
     const rateEternityWait = player.realities > 0 ? 120 : 600;
     if (isUnlockingRU || (Player.canEternity && gainedEternityPoints().gte(player.records.thisReality.maxEP.times(1e20)))) {
       eternity(false, true);
@@ -3685,8 +3713,9 @@
         return isFirstEternity && Glyphs.activeWithoutCompanion.filter(g => g.type === "power").length >= 2;
       case 12: // RU32：1e70 EP 前不打 EC1，有技能 EC1R 才不擋住研究 181
         return Perk.bypassEC1Lock.canBeApplied && EternityChallenge(1).completions === 0;
-      case 13: // RU33：1e4000 EP 前不買第 5～8 時間維度。只裝一個古文字推 RU24 時太慢，不一起做
-        return player.realities >= 5 && isRUReady(9) && [5, 6, 7, 8].every(tier => TimeDimension(tier).amount.eq(0));
+      case 13: // RU33：1e4000 EP 前不買第 5～8 時間維度。必須已買下 RU24（拿到第 4 個古文字槽）才推得動，若該輪卡死則本次先放棄
+        return player.realities >= 5 && RealityUpgrade(9).isBought && STATE.ru33GiveUpAt !== player.realities &&
+          [5, 6, 7, 8].every(tier => TimeDimension(tier).amount.eq(0));
       case 15: // RU35：1e10 EP 前不買 5 倍 EP，要有加 EP 的時間古文字
         return player.realities >= 5 && player.epmultUpgrades === 0 && isGlyphActive("time", 4);
       default:
@@ -3705,11 +3734,16 @@
   // 攻略 11.1：有力量古文字與 RU12 後，EC1 打 1 次、EC4 打 3 次就夠；有 DILR 後不用 EC12，EC11 打 3 次。
   // 那是為了早點進膨脹。膨脹會自動產 TT 之後，回頭補打跳過的只要幾分鐘，獎勵卻很大：
   // 實測第 6 次現實停在 1e6144 EP，補完 EC11、EC12 馬上到 1e6629。EC4 要先刷很久的無限次數，不補
+  const needsPreDilationECs = () => (
+    (!PlayerProgress.dilationUnlocked() && STATE.dilrStuckAt > 0 && Date.now() - STATE.dilrStuckAt > 600000) ||
+    (PlayerProgress.dilationUnlocked() && Currency.tachyonParticles.eq(0) && player.records.thisReality.maxEP.lt(STATE.dilationRetryEP))
+  );
+
   function isECStepNeeded(step) {
     if (player.realities === 0) return true;
     if (step.ecId === 4) return step.comp <= 3;
     if (step.ecId === 1 && isKeepingRU(12)) return false;
-    if (canCatchUpECs()) return true;
+    if (canCatchUpECs() || needsPreDilationECs()) return true;
     if (step.ecId === 1) return step.comp <= 1;
     if (!Perk.bypassECDilation.canBeApplied) return true;
     return step.ecId !== 12 && (step.ecId !== 11 || step.comp <= 3);
@@ -3717,10 +3751,14 @@
 
   const canCatchUpECs = () => !player.dilation.active && DilationUpgrade.ttGenerator.isBought && totalTT() >= 1e5;
 
-  // 有 DILR 就不用滿 12,900 TT：點得到研究 231～234 其中一個、再留 5,000 就能解鎖膨脹。
-  // 能直接推到 12,900 最好；10 分鐘推不到就先解鎖，靠膨脹帶動 EP。實測第 6 次現實會停在 11,100 TT 左右，每半小時只多 4 TT
+  // 有 DILR 時至少留 5,400 TT 給首次膨脹研究樹（5,000 + 5,400 = 10,400 TT），免得買完膨脹只剩 ~2,900 TT 過不了首次膨脹又卡死在 dilationRetryEP；
+  // 若跳過 EC11×4/5 與 EC12 後 10 分鐘仍衝不到 10,400 TT，會由 needsPreDilationECs() 自動回頭補打 EC11/12 突破瓶頸
   const DILR_TT = 10400;
   function canUnlockDilationEarly() {
+    if (totalTT() < 5000) {
+      STATE.dilrWaitAt = 0;
+      STATE.dilrStuckAt = 0;
+    }
     if (!Perk.bypassECDilation.canBeApplied || totalTT() < DILR_TT) return false;
     if (STATE.dilrWaitAt === 0) STATE.dilrWaitAt = Date.now();
     return Date.now() - STATE.dilrWaitAt > 600000;
@@ -3771,9 +3809,10 @@
     for (const id of [16, 17, 18, 19, 20, 21, 22, 23, 24, 25]) options.push([ru(id), 0.5]);
     for (const id of [2, 4, 1, 3, 5]) options.push([ru(id, Infinity), 1]);
     for (const id of Teresa.isUnlocked ? [1, 2] : [1]) {
-      if (BlackHole(id).isPermanent) continue;
+      const hole = BlackHole(id);
       for (const [key, label] of holes) {
-        const upgrade = BlackHole(id)[key];
+        if (hole.isPermanent && key !== "powerUpgrade") continue;
+        const upgrade = hole[key];
         options.push([{ name: `黑洞${id === 2 ? " 2 " : ""}${label}`, cost: new Decimal(upgrade.cost), buy: () => upgrade.purchase() }, holeWeight]);
       }
     }
@@ -3865,10 +3904,13 @@
     const isForTeresa = !Teresa.runCompleted && player.reality.maxRM.gte(1e13) && !isTeresaSetReady(pool);
     const set = pickRMGlyphs(pool);
     const average = set.reduce((sum, g) => sum + g.level, 0) / set.length;
-    if (average >= TARGET_GLYPH_LEVEL && !isForTeresa) return false;
+    // 特蕾莎完成前目標約 450 級；完成後到解鎖鹿頸長（1e24 RM）期間不可在 450 級封頂，
+    // 每 10 次現實試一次刷等級，若可刷等級比現有刷 RM 組平均高 15% 以上就持續升級（單輪最多 6 次）
+    if (!Teresa.runCompleted && average >= TARGET_GLYPH_LEVEL && !isForTeresa) return false;
+    const maxCount = Teresa.runCompleted ? 6 : MAX_LEVEL_REALITIES;
     const { level, at, count } = STATE.levelFarm;
     if (player.realities >= at + 10) return true;
-    return player.realities === at && count < MAX_LEVEL_REALITIES && (average < level * 0.85 || isForTeresa);
+    return player.realities === at && count < maxCount && (average < level * 0.85 || isForTeresa);
   }
 
   // 攻略 13.2：特蕾莎的現實裝時間 1 個、複製 3 個，再加 1 個最強的。裡面複製最重要：模擬整組差不多強時，
@@ -3908,7 +3950,7 @@
     return pool.filter(g => g.level >= 3 && isGood(g)).sort((x, y) => rank(y) - rank(x))[0];
   }
 
-  const isSolvingRU24 = () => player.realities >= 4 && !RealityUpgrade(9).isBought && getSingleGlyph(getOwnGlyphs()) !== undefined;
+  const isSolvingRU24 = () => player.realities >= 4 && !isRUReady(9) && getSingleGlyph(getOwnGlyphs()) !== undefined;
   // RU54（0 古文字達 5,000 RM，約 1e8940 EP）：買齊第 4 行現實升級（RU41~45，含第二個黑洞）、五種獻祭各達 5e4 後才空槽推。
   // 模擬第 49 次現實：獻祭是 0 時兩小時只到 1e4500 EP，各 5e4 時一個多小時就到 1e8800 EP
   const SACRIFICE_TYPES = ["power", "infinity", "time", "replication", "dilation"];
@@ -4007,15 +4049,34 @@
       const byRarity = (x, y) => (y.strength || 1) - (x.strength || 1) || (y.level || 1) - (x.level || 1);
       pool.filter(g => g.type === "dilation" && hasGlyphEffect(g, "dilation", 2)).sort(byRarity).slice(0, 2).forEach(g => kept.add(g));
       pool.filter(g => g.type === "replication" && hasGlyphEffect(g, "replication", 1) && hasGlyphEffect(g, "replication", 3)).sort(byRarity).slice(0, 4).forEach(g => kept.add(g));
+      pool.filter(g => g.type === "replication" && hasGlyphEffect(g, "replication", 1) && (g.level || 0) >= 1500).sort(byRarity).slice(0, 2).forEach(g => kept.add(g));
       pool.filter(g => g.type === "power" && hasGlyphEffect(g, "power", 1) && hasGlyphEffect(g, "power", 3)).sort(byRarity).slice(0, 5).forEach(g => kept.add(g));
+      pool.filter(g => g.type === "power" && hasGlyphEffect(g, "power", 1) && hasGlyphEffect(g, "power", 3) && (g.level || 0) >= 1500).sort(byRarity).slice(0, 2).forEach(g => kept.add(g));
       pool.filter(g => g.type === "infinity" && hasGlyphEffect(g, "infinity", 2) && hasGlyphEffect(g, "infinity", 4)).sort(byRarity).slice(0, 2).forEach(g => kept.add(g));
+      pool.filter(g => g.type === "infinity" && hasGlyphEffect(g, "infinity", 2) && hasGlyphEffect(g, "infinity", 4) && (g.level || 0) >= 1500).sort(byRarity).slice(0, 2).forEach(g => kept.add(g));
       for (const type of SACRIFICE_TYPES) {
         const mostFx = pool.filter(g => g.type === type).sort((x, y) => getGlyphEffectNums(y).length - getGlyphEffectNums(x).length || byRarity(x, y))[0];
         if (mostFx) kept.add(mostFx);
       }
     }
+    const needSacForRU54 = GlyphSacrificeHandler.canSacrifice && !isRUReady(24) && !Teresa.isUnlocked;
+    const maxSac = GlyphSacrificeHandler.canSacrifice ? Math.max(...SACRIFICE_TYPES.map(t => player.reality.glyphs.sac[t] || 0)) : 0;
     for (const type of SACRIFICE_TYPES) {
       const sameType = pool.filter(g => g.type === type).sort(byScore);
+      const isLaggingSac = Teresa.runCompleted && maxSac >= 1e9 && (player.reality.glyphs.sac[type] || 0) < maxSac * 1e-4;
+      if ((needSacForRU54 && player.reality.glyphs.sac[type] < RU54_MIN_SACRIFICE) || isLaggingSac) {
+        // 正在湊 RU54 獻祭（五種各 5e4）或特蕾莎後某類獻祭嚴重落後（例如膨脹停在 1e5 而其他已 1e19）：
+        // 除了已在裝備／最佳配置清單的古文字與未解 RU31/RU34 所需的 I4/T2，不額外囤積該類多餘古文字
+        if (type === "infinity" && !isRUReady(11)) {
+          const i4 = sameType.find(g => hasGlyphEffect(g, "infinity", 4));
+          if (i4) kept.add(i4);
+        }
+        if (type === "time" && !isRUReady(14)) {
+          const t2 = sameType.find(g => hasGlyphEffect(g, "time", 2));
+          if (t2) kept.add(t2);
+        }
+        continue;
+      }
       sameType.slice(0, 2).forEach(g => kept.add(g));
       for (const num of [1, 2, 3, 4]) {
         const best = sameType.filter(g => getGlyphEffectNums(g).includes(num)).sort((x, y) => y.level * y.strength - x.level * x.strength)[0];
@@ -4064,7 +4125,7 @@
     }
   }
 
-  const SACRIFICE_CHOICE_WEIGHT = 0.1;
+  const SACRIFICE_CHOICE_WEIGHT = 0.6;
 
   // 現實時 4 選 1：先補下一次要解條件的古文字，其餘挑能讓整組最強的
   function chooseRealityGlyph() {
@@ -4074,17 +4135,23 @@
     const isRU25Next = !isRUReady(10) && own.filter(g => g.type === "power").length < 2;
     const isRU24Next = !isRUReady(9) && player.realities >= 3 && !own.some(g => g.level >= 3 && (hasGlyphEffect(g, "time", 4) || g.type === "power"));
     const needR154Power = !Achievement(154).isUnlocked && player.reality.maxRM.gte(1e15) && !isR154SetReady(own);
-    // 獻祭還不到 RU54 要的量時，對整組差不多的就選缺最多的種類，之後拿來獻祭
+    const maxSac = GlyphSacrificeHandler.canSacrifice ? Math.max(...SACRIFICE_TYPES.map(t => player.reality.glyphs.sac[t] || 0)) : 0;
+    // 獻祭還不到 RU54 要的量時，優先選缺最多的種類拿來獻祭（避免無限獻祭長期為 0 卡住 RU54）
     const sacrificeNeed = g => {
       if (!GlyphSacrificeHandler.canSacrifice || !SACRIFICE_TYPES.includes(g.type)) return 0;
       const missing = Math.max(0, RU54_MIN_SACRIFICE - player.reality.glyphs.sac[g.type]);
-      return Math.min(GlyphSacrificeHandler.glyphSacrificeGain(g), missing) / RU54_MIN_SACRIFICE;
+      if (missing <= 0) return 0;
+      const deficitRatio = missing / RU54_MIN_SACRIFICE;
+      const gainRatio = Math.min(GlyphSacrificeHandler.glyphSacrificeGain(g), missing) / RU54_MIN_SACRIFICE;
+      return deficitRatio * 0.7 + gainRatio * 0.3;
     };
     const value = g => {
       if (isAfter1e9RM()) {
         const getSetValue = (pick, score) => pick([...own, g]).reduce((sum, x) => sum + score(x), 0);
         const r154Bonus = needR154Power && isR154PowerGlyph(g) ? 1e5 + getR154PowerScore(g) : 0;
-        return r154Bonus + getSetValue(pickRMGlyphs, getRMGlyphScore) + 0.3 * getSetValue(pickLevelGlyphs, getLevelGlyphScore) +
+        const sacCatchup = Teresa.runCompleted && GlyphSacrificeHandler.canSacrifice && SACRIFICE_TYPES.includes(g.type) &&
+          maxSac >= 1e9 && (player.reality.glyphs.sac[g.type] || 0) < maxSac * 1e-4 ? 5e4 : 0;
+        return r154Bonus + sacCatchup + getSetValue(pickRMGlyphs, getRMGlyphScore) + 0.3 * getSetValue(pickLevelGlyphs, getLevelGlyphScore) +
           (Teresa.runCompleted ? 0 : getSetValue(pickTeresaGlyphs, getTeresaGlyphScore)) + getRMGlyphScore(g) * 0.01 + getEarlyGlyphScore(g) * 1e-6;
       }
       let score = getSetScore(pickGlyphSet([...own, g], count)) * (1 + SACRIFICE_CHOICE_WEIGHT * sacrificeNeed(g));
@@ -4136,7 +4203,7 @@
   // 還沒解完、這次現實就解得了的條件
   function getPendingCondition() {
     if (isSolvingRU54() && MachineHandler.gainedRealityMachines.lt(5000)) return "RU54";
-    if (isSolvingRU24()) return "RU24";
+    if (isSolvingRU24() && player.requirementChecks.reality.maxGlyphs <= 1) return "RU24";
     if (isKeepingRU(13)) return "RU33";
     return getFarmingCondition();
   }
@@ -4213,11 +4280,19 @@
     // 平均每分鐘 RM 比最好的時候少很多，代表這次推不上去，不硬等到目標的七成
     const seconds = Time.thisRealityRealTime.totalSeconds;
     const rate = gained.toNumber() / Math.max(seconds, 1);
+    // 追蹤 1e4000 EP 之後的 EP 推高速度：存下一個膨脹升級（如 1e23 DT）常需 4～6 小時，
+    // 所以連續 12 小時仍漲不到 e30 EP 才算真正到頂，避免在存 DT 期間提前以極低 RM 結算
+    const epExp = player.records.thisReality.maxEP.clampMin(1).log10();
+    const epWatch = STATE.realityEPWatch;
+    if (seconds < epWatch.at || epWatch.at === 0 || epExp >= epWatch.epExp + 30) {
+      STATE.realityEPWatch = { at: seconds, epExp };
+    }
+    const isEPFlatlined = seconds - STATE.realityEPWatch.at >= 43200; // 12 小時漲不到 e30 EP
     // 前 10 次現實若古文字運氣極差（例如第 3 次僅 5～8 RM 到頂、遠低於 getMinRM(true)=12），
-    // 平均 RM 速率跌破峰值一半且已過 2 小時（或已耗時滿 24 小時且 1 小時沒創新高）時直接結算，避免永久死鎖
+    // 在 EP 確實停滯滿 12 小時（或 RM 速率跌破峰值 40% 且過 8 小時）時直接結算，避免永久死鎖
     const isEarlyStalled = player.realities > 0 && player.realities < 10 && isPastBest && gained.gte(1) && (
-      (seconds > STATE.realityRate.at + 7200 && rate < STATE.realityRate.rate * 0.5) ||
-      (Time.thisRealityRealTime.totalHours >= 24 && seconds > STATE.realityRate.at + 3600)
+      (isEPFlatlined && seconds > STATE.realityRate.at + 43200) ||
+      (seconds > STATE.realityRate.at + 28800 && rate < STATE.realityRate.rate * 0.4)
     );
     if (isEarlyStalled) return true;
     return isPastBest && gained.gte(getMinRM(rate < STATE.realityRate.rate * (player.realities < 10 ? 0.93 : 0.7)));
@@ -4370,11 +4445,12 @@
 
   // ========== Post-Reality Module (v2.0: Reality -> Cel-1~7 -> End) ==========
   function buyRealityAndImaginaryUpgrades() {
+    const rmSpendRatio = (typeof TeresaUnlocks !== "undefined" && TeresaUnlocks.effarig && TeresaUnlocks.effarig.isUnlocked) ? 0.5 : 0.2;
     if (typeof RealityUpgrades !== "undefined") {
       for (const ru of RealityUpgrades.all) {
         if (!ru) continue;
         if (ru.isRebuyable) {
-          if (ru.canBeBought && Currency.realityMachines.value.times(0.2).gte(ru.cost)) {
+          if (ru.canBeBought && Currency.realityMachines.value.times(rmSpendRatio).gte(ru.cost)) {
             ru.purchase();
           }
         } else if (!ru.isBought && ru.canBeBought) {
@@ -4400,19 +4476,20 @@
 
   function maintainBlackHoles() {
     if (typeof BlackHoles === "undefined" || (typeof Pelle !== "undefined" && Pelle.isDoomed)) return;
+    const bhSpendRatio = (typeof TeresaUnlocks !== "undefined" && TeresaUnlocks.effarig && TeresaUnlocks.effarig.isUnlocked) ? 0.5 : 0.15;
     if (!BlackHole(1).isUnlocked && Currency.realityMachines.gte(100)) {
       try { BlackHoles.unlock(); logMsg("🕳 已解鎖黑洞！"); } catch (_) {}
     }
     for (let i = 1; i <= 2; i++) {
       const bh = BlackHole(i);
       if (!bh || !bh.isUnlocked) continue;
-      if (!bh.isPermanent && bh.intervalUpgrade.isAffordable && Currency.realityMachines.value.times(0.15).gte(bh.intervalUpgrade.cost)) {
+      if (!bh.isPermanent && bh.intervalUpgrade.isAffordable && Currency.realityMachines.value.times(bhSpendRatio).gte(bh.intervalUpgrade.cost)) {
         bh.intervalUpgrade.purchase();
       }
-      if (!bh.isPermanent && bh.durationUpgrade.isAffordable && Currency.realityMachines.value.times(0.15).gte(bh.durationUpgrade.cost)) {
+      if (!bh.isPermanent && bh.durationUpgrade.isAffordable && Currency.realityMachines.value.times(bhSpendRatio).gte(bh.durationUpgrade.cost)) {
         bh.durationUpgrade.purchase();
       }
-      if (bh.powerUpgrade.isAffordable && Currency.realityMachines.value.times(0.15).gte(bh.powerUpgrade.cost)) {
+      if (bh.powerUpgrade.isAffordable && Currency.realityMachines.value.times(bhSpendRatio).gte(bh.powerUpgrade.cost)) {
         bh.powerUpgrade.purchase();
       }
     }
@@ -4427,16 +4504,18 @@
     return lvl * str * (1 + fxCount * 0.25) * typeBonus;
   }
 
-  function maintainGlyphs() {
+  function maintainGlyphs(skipFilterSync = false) {
     if (typeof Glyphs === "undefined" || (typeof Pelle !== "undefined" && Pelle.isDoomed)) return;
     const now = Date.now();
     if (now - STATE.lastGlyphEquipAt < 1500) return;
     STATE.lastGlyphEquipAt = now;
 
     // v2.6: keep AutoGlyphProcessor filter synced to current preset & missing glyphs
-    const gate = syncAutoGlyphFilter(STATE.activeLoadout);
-    if (gate) {
-      STATE.waitingForGlyphs = !gate.allMatched;
+    if (!skipFilterSync) {
+      const gate = syncAutoGlyphFilter(STATE.activeLoadout);
+      if (gate) {
+        STATE.waitingForGlyphs = !gate.allMatched;
+      }
     }
 
     // Auto-equip empty slots with highest scoring inventory glyphs
@@ -4462,23 +4541,33 @@
       try { Glyphs.equip(candidates[0], slot); } catch (_) {}
     }
 
-    // Keep at least 1 free inventory slot so Reality never blocks (deleteGlyphs=true respects Cel-5 REFINE_TO_CAP!)
-    if (typeof GameCache !== "undefined" && GameCache.glyphInventorySpace && GameCache.glyphInventorySpace.value === 0) {
-      if (typeof Glyphs.autoClean === "function") {
-        try { Glyphs.autoClean(1, true); } catch (_) {}
-      }
-      if (GameCache.glyphInventorySpace.value === 0) {
-        const unprotected = (Glyphs.inventory || []).filter(g => g && g.type !== "companion" && g.type !== "cursed" && g.idx >= (Glyphs.protectedSlots || 0));
-        if (unprotected.length) {
-          unprotected.sort((a, b) => scoreGlyphBasic(a) - scoreGlyphBasic(b));
-          try {
-            if (typeof AutoGlyphProcessor !== "undefined" && typeof AutoGlyphProcessor.getRidOfGlyph === "function") {
-              AutoGlyphProcessor.getRidOfGlyph(unprotected[0]);
-            } else if (typeof GlyphSacrificeHandler !== "undefined") {
-              GlyphSacrificeHandler.sacrificeGlyph(unprotected[0], true);
-            }
-          } catch (_) {}
+    // 維持至少 activeSlotCount + 1 格空倉庫，確保 5 槽 respec 卸除與新現實古文字永遠有空間不會殘留卡死
+    ensureGlyphInventorySpace(Math.max(2, maxSlots + 1));
+  }
+
+  function ensureGlyphInventorySpace(minFree = 6) {
+    if (typeof Glyphs === "undefined" || typeof GameCache === "undefined" || !GameCache.glyphInventorySpace) return;
+    if (GameCache.glyphInventorySpace.value >= minFree) return;
+    if (typeof Glyphs.autoClean === "function") {
+      try { Glyphs.autoClean(minFree, true); } catch (_) {}
+    }
+    if (GameCache.glyphInventorySpace.value >= minFree) return;
+    const kept = (typeof getKeptGlyphs === "function") ? getKeptGlyphs() : new Set();
+    for (let guard = 0; guard < 15 && GameCache.glyphInventorySpace.value < minFree; guard++) {
+      const unprotected = (Glyphs.inventory || []).filter(g => g && g.type !== "companion" && g.type !== "cursed" && g.idx >= (Glyphs.protectedSlots || 0));
+      if (!unprotected.length) break;
+      unprotected.sort((a, b) => (kept.has(a) ? 1 : 0) - (kept.has(b) ? 1 : 0) || scoreGlyphBasic(a) - scoreGlyphBasic(b));
+      const target = unprotected[0];
+      try {
+        if (typeof AutoGlyphProcessor !== "undefined" && typeof AutoGlyphProcessor.getRidOfGlyph === "function") {
+          AutoGlyphProcessor.getRidOfGlyph(target);
+        } else if (typeof GlyphSacrificeHandler !== "undefined") {
+          GlyphSacrificeHandler.sacrificeGlyph(target, true);
+        } else {
+          break;
         }
+      } catch (_) {
+        break;
       }
     }
   }
@@ -4890,7 +4979,7 @@
     rmPreE: {
       label: "刷 RM 鹿頸長前 (RRIIP)",
       formation: ["replication", "replication", "infinity", "infinity", "power"],
-      wanted: { replication: [1, 2, 3], infinity: [1, 3, 4], power: [2, 3, 4], time: [1, 2, 3] },
+      wanted: { replication: [1, 2, 3], infinity: [1, 3], power: [3, 1, 2, 4], time: [1, 2, 3] },
       forbidden: { replication: [4] }
     },
     r154: {
@@ -4922,7 +5011,7 @@
     effarig2: {
       label: "鹿頸長第 2~3 層 (DRRIP)",
       formation: ["dilation", "replication", "replication", "infinity", "power"],
-      wanted: { dilation: [2, 1, 3], replication: [1, 3, 2], infinity: [2, 4, 3, 1], power: [1, 3, 2, 4] },
+      wanted: { dilation: [2], replication: [1], infinity: [2, 4], power: [1, 3] },
       forbidden: {},
       rarityPriority: true,
       levelCap: 1500
@@ -5147,6 +5236,15 @@
     if (effKey === "relicShards") {
       return Math.pow(10, nums.length) * (1 + (g.strength || 1)) * (1 + Math.log10(Math.max(10, g.level || 1)));
     }
+    // 鹿頸長前刷 RM（RRIIP）：改用實測 RM 倍率公式計分，避免 364 級 3 詞條力量蓋過 1579 級核心 P13
+    if (effKey === "rmPreE") {
+      const hasForb = forb.some(f => nums.includes(f));
+      return Math.max(1e-6, getRMGlyphScore(g)) * (hasForb ? 0.05 : 1);
+    }
+    // 刷古文字等級（DRRRR / EDRRR）：一般古文字用實測等級公式（重 R4 與 D3）
+    if (effKey === "gl" && g.type !== "effarig" && g.type !== "reality") {
+      return Math.max(1e-6, getLevelGlyphScore(g));
+    }
 
     let fxScore = 1;
     if (g.type === "reality") {
@@ -5179,12 +5277,13 @@
 
     const lvl = preset.levelCap ? Math.min(g.level || 1, preset.levelCap) : (g.level || 1);
     const str = g.strength || 1;
-    // 鹿頸長現實內等級被鎖上限，只看稀有度（strength）與詞條！
+    // 鹿頸長現實內等級被鎖上限，滿上限前等級與稀有度並重，達上限後只看稀有度（strength）與詞條！
     if (preset.rarityPriority) {
-      return fxScore * Math.pow(str, 3) * (1 + Math.log10(Math.max(10, lvl)) * 0.1);
+      const lvlFactor = preset.levelCap ? Math.pow(Math.min(1, lvl / preset.levelCap), 2) : (1 + Math.log10(Math.max(10, lvl)) * 0.1);
+      return fxScore * Math.pow(str, 3) * lvlFactor;
     }
-    // Secondary tie-breaker: rarity & level
-    return fxScore * (1 + Math.log10(Math.max(10, lvl))) * (1 + str);
+    // Secondary tie-breaker: rarity & sqrt(level) so high-level glyphs properly beat obsolete low-level ones
+    return fxScore * Math.sqrt(Math.max(1, lvl)) * (1 + str);
   }
 
   function scoreGlyphForPreset(g, presetKey) {
@@ -5209,10 +5308,29 @@
     return (preset.formation || ["effarig", "time", "replication", "replication", "replication"])
       .slice(0, targetCount)
       .map(t => {
-        if (t === "effarig" && !effUnlocked) return preset === GLYPH_PRESETS.bhCharge ? "time" : "power";
+        if (t === "effarig" && !effUnlocked) {
+          if (preset === GLYPH_PRESETS.bhCharge) return "time";
+          if (preset === GLYPH_PRESETS.gl) return "replication";
+          return "power";
+        }
         if (t === "reality" && !realUnlocked) return effUnlocked ? "effarig" : "replication";
         return t;
       });
+  }
+
+  const EFFARIG_L2_MIN_LEVEL = 1500;
+  const EFFARIG_L2_MIN_RARITY = 73;
+  const EFFARIG_L2_MIN_STRENGTH = 1 + EFFARIG_L2_MIN_RARITY * 0.025; // 73% -> 2.825
+
+  function matchesEffarig2Slot(g, wantType) {
+    if (!g || g.type !== wantType) return false;
+    const nums = getGlyphEffectNums(g);
+    if (wantType === "dilation") return nums.includes(2);
+    if ((g.level || 0) < EFFARIG_L2_MIN_LEVEL || (g.strength || 1) < EFFARIG_L2_MIN_STRENGTH) return false;
+    if (wantType === "replication") return nums.includes(1);
+    if (wantType === "infinity") return nums.includes(2) && nums.includes(4);
+    if (wantType === "power") return nums.includes(1) && nums.includes(3);
+    return true;
   }
 
   function hasRequiredGlyphsForPreset(presetKey) {
@@ -5242,13 +5360,14 @@
       const forbNums = (preset.forbidden && preset.forbidden[wantType]) || [];
       const cands = pool.filter(g => {
         if (usedIds.has(g.id) || g.type !== wantType) return false;
+        if (effKey === "effarig2") return matchesEffarig2Slot(g, wantType);
         const nums = getGlyphEffectNums(g);
         // Must have NO forbidden effects
         if (forbNums.some(f => nums.includes(f))) return false;
         // Must match wanted effects
         if (wantNums.length === 0) return true;
         const hits = nums.filter(n => wantNums.includes(n)).length;
-        const minHits = effKey === "early" ? 1 : Math.min(2, wantNums.length, Math.max(1, nums.length));
+        const minHits = effKey === "early" ? 1 : (effKey === "relicShards" ? 4 : Math.min(2, wantNums.length, Math.max(1, nums.length)));
         return hits >= minHits;
       });
       if (cands.length > 0) {
@@ -5302,11 +5421,29 @@
     if (STATE.lastFilterKey !== filterSig) {
       STATE.lastFilterKey = filterSig;
       AutoGlyphProcessor.scoreMode = AUTO_GLYPH_SCORE.EFFECT_SCORE;
+      const effarig2Core = { dilation: [2], replication: [1], infinity: [2, 4], power: [1, 3] };
       for (const [type, idxMap] of Object.entries(GLYPH_FX_LOCAL_IDX)) {
         const cfg = filter.types[type];
         if (!cfg || !Array.isArray(cfg.effectScores)) continue;
         const isBanned = banSet.has(type);
         const isMissing = missingSet.has(type);
+
+        // 鹿頸長第 2~3 層：精準過濾缺失部位的核心詞條 + >=73% 稀有度（其餘自動獻祭避免塞爆倉庫）
+        if (gate.presetKey === "effarig2" && !gate.allMatched) {
+          for (let i = 0; i < cfg.effectScores.length; i++) cfg.effectScores[i] = 0;
+          const reqNums = effarig2Core[type] || [];
+          if (isMissing && reqNums.length > 0) {
+            for (const num of reqNums) {
+              const localIdx = idxMap[num];
+              if (localIdx !== undefined && localIdx < cfg.effectScores.length) cfg.effectScores[localIdx] = 200;
+            }
+            cfg.score = reqNums.length * 200 + (type === "dilation" ? 0 : EFFARIG_L2_MIN_RARITY);
+          } else {
+            cfg.score = 999;
+          }
+          continue;
+        }
+
         const wantNums = (preset.wanted && preset.wanted[type]) || [];
         const forbNums = (preset.forbidden && preset.forbidden[type]) || [];
         const wantedScore = isBanned ? -500 : (isMissing ? 200 : 40);
@@ -5355,12 +5492,22 @@
     }
 
     // Match each formation slot strictly by type first, picking the highest 全流程編號 effect score
-    const formation = getMappedPresetFormation(preset, targetCount);
+    const fullFormation = getMappedPresetFormation(preset, targetCount);
+    const formation = [...fullFormation];
+    let needToPick = targetCount;
+    if (!forceSwap) {
+      const existingActive = (Glyphs.active || []).filter(g => g && g.type !== "companion" && g.type !== "cursed");
+      needToPick = Math.max(0, targetCount - existingActive.length);
+      for (const ag of existingActive) {
+        const idx = formation.indexOf(ag.type);
+        if (idx >= 0) formation.splice(idx, 1);
+      }
+    }
     const chosen = [];
     const usedIds = new Set();
 
     // Pass 1: exact formation type match
-    for (let i = 0; i < formation.length; i++) {
+    for (let i = 0; i < formation.length && chosen.length < needToPick; i++) {
       const wantType = formation[i];
       const cands = pool.filter(g => !usedIds.has(g.id) && g.type === wantType);
       if (!cands.length) continue;
@@ -5372,7 +5519,7 @@
     }
 
     // Pass 2: fill any remaining slots with best non-banned glyphs
-    while (chosen.length < targetCount) {
+    while (chosen.length < needToPick) {
       const cands = pool.filter(g => !usedIds.has(g.id) && scoreGlyphForType(g, null, effKey) > 0);
       if (!cands.length) break;
       cands.sort((a, b) => scoreGlyphForType(b, null, effKey) - scoreGlyphForType(a, null, effKey));
@@ -6129,14 +6276,27 @@
       if (BlackHoles.arePaused) BlackHoles.togglePause();
       player.blackHoleAutoPauseMode = BLACK_HOLE_PAUSE_MODE.NO_PAUSE;
     }
-    maintainGlyphs();
+    maintainGlyphs(true);
 
-    // Per Ninja PreECR / GlyphSac / PPFast notes: buy Dilation upgrades, TDs & Reality study when auto-buyers aren't unlocked yet
-    const duAutoUnlocked = typeof Autobuyer !== "undefined" && Autobuyer.dilationUpgrade && Autobuyer.dilationUpgrade.zeroIndexed && Autobuyer.dilationUpgrade.zeroIndexed[0] && Autobuyer.dilationUpgrade.zeroIndexed[0].isUnlocked;
-    if (PlayerProgress.dilationUnlocked() && !duAutoUnlocked) {
-      buyDilationStuff();
-      if (typeof TimeStudy !== "undefined" && TimeStudy.reality && !TimeStudy.reality.isBought && TimeStudy.reality.canBeBought) {
-        TimeStudy.reality.purchase();
+    // 交接給自動機協作（特別是剛解鎖鹿頸長從 runEarlyReality 切入時）必須確保 TT、時間維度等自動購買器已開啟，
+    // 否則前階段關掉的 Autobuyer.timeTheorem / timeDimension 會讓 Ninja e9 to e60 卡死在 0 TT
+    if (typeof V === "undefined" || !V.isRunning) {
+      buyForAutomator();
+    } else {
+      player.auto.autobuyersOn = true;
+      for (const ab of [Autobuyer.ipMult, Autobuyer.epMult, Autobuyer.timeTheorem]) {
+        if (ab && ab.isUnlocked) ab.isActive = true;
+      }
+      for (const group of [Autobuyer.replicantiUpgrade, Autobuyer.infinityDimension, Autobuyer.timeDimension, Autobuyer.dilationUpgrade]) {
+        if (group && group.zeroIndexed) {
+          for (const ab of group.zeroIndexed) if (ab && ab.isUnlocked) ab.isActive = true;
+        }
+      }
+      if (PlayerProgress.dilationUnlocked()) {
+        buyDilationStuff();
+        if (typeof TimeStudy !== "undefined" && TimeStudy.reality && !TimeStudy.reality.isBought && TimeStudy.reality.canBeBought) {
+          TimeStudy.reality.purchase();
+        }
       }
     }
 
@@ -6405,13 +6565,13 @@
     return p13.length >= Math.max(4, Glyphs.activeSlotCount - 1) && hasD2;
   }
 
-  // 鹿頸長第 2~3 層（永恆/現實，上限 1500/2000 級）：DRRIP（D2、R1、I24 剛需、P13）
+  // 鹿頸長第 2~3 層（永恆/現實，上限 1500/2000 級）：DRRIP（D2 + 兩顆 R1 + I24 + P13，其中 R/I/P 需達 Lv>=1500 且稀有度>=73%）
   function isEffarig2SetReady(pool) {
-    const hasD2 = pool.some(g => g.type === "dilation" && hasGlyphEffect(g, "dilation", 2));
-    const r1Count = pool.filter(g => g.type === "replication" && hasGlyphEffect(g, "replication", 1)).length;
-    const hasI24 = pool.some(g => g.type === "infinity" && hasGlyphEffect(g, "infinity", 2) && hasGlyphEffect(g, "infinity", 4));
-    const hasP13 = pool.some(g => g.type === "power" && hasGlyphEffect(g, "power", 1) && hasGlyphEffect(g, "power", 3));
-    return hasD2 && r1Count >= 1 && hasI24 && hasP13;
+    const hasD2 = pool.some(g => matchesEffarig2Slot(g, "dilation"));
+    const r1Count = pool.filter(g => matchesEffarig2Slot(g, "replication")).length;
+    const hasI24 = pool.some(g => matchesEffarig2Slot(g, "infinity"));
+    const hasP13 = pool.some(g => matchesEffarig2Slot(g, "power"));
+    return hasD2 && r1Count >= 2 && hasI24 && hasP13;
   }
 
   function isPresetEquipped(presetKey) {
@@ -6431,8 +6591,10 @@
       if ((have[t] || 0) < c) return false;
     }
     if (effKey === "ppFast" && !active.some(g => g.type === "dilation" && hasGlyphEffect(g, "dilation", 2))) return false;
-    if (effKey === "effarig2" && (!active.some(g => g.type === "dilation" && hasGlyphEffect(g, "dilation", 2)) ||
-      !active.some(g => g.type === "infinity" && hasGlyphEffect(g, "infinity", 2) && hasGlyphEffect(g, "infinity", 4)))) return false;
+    if (effKey === "effarig2" && (!active.some(g => matchesEffarig2Slot(g, "dilation")) ||
+      active.filter(g => matchesEffarig2Slot(g, "replication")).length < 2 ||
+      !active.some(g => matchesEffarig2Slot(g, "infinity")) ||
+      !active.some(g => matchesEffarig2Slot(g, "power")))) return false;
     return true;
   }
 
@@ -6471,7 +6633,7 @@
         return { mode: "effarigRun", layer: 2, preset: "effarig2", filterPreset: "effarig2", label: "進入鹿頸長第 2 層（永恆）" };
       }
       if (!isEffarig2SetReady(pool)) {
-        return { mode: "rmPush", preset: "rmPreE", filterPreset: "effarig2", label: "刷鹿頸長第 2 層古文字（DRRIP）" };
+        return { mode: "effarig2Farm", preset: "gl", filterPreset: "effarig2", label: "用 DRRRR 刷鹿頸長第 2 層 Lv1500+/73%+ 古文字" };
       }
     }
 
@@ -6485,7 +6647,7 @@
         return { mode: "bhCharge", preset: "bhCharge", filterPreset: "effarig2", label: "Cel-3 存 1e20 年黑洞時間（準備第 3 層）" };
       }
       if (!isEffarig2SetReady(pool)) {
-        return { mode: "rmPush", preset: "rmPreE", filterPreset: "effarig2", label: "刷鹿頸長第 3 層古文字（DRRIP）" };
+        return { mode: "effarig2Farm", preset: "gl", filterPreset: "effarig2", label: "用 DRRRR 刷鹿頸長第 3 層 Lv1500+/73%+ 古文字" };
       }
     }
 
@@ -6508,10 +6670,17 @@
     // 6. 剩餘 RS 解鎖（3e9 預設；以及 1e30 RM 後刷 5e11 RS 解鎖鹿頸長現實）
     const readyForRunRS = nextRS && nextRS.id === 3 && (player.reality.maxRM.gte(1e30) || Effarig.shardsGained >= 1e10) && player.realities >= STATE.rsFarmRetryAt;
     if (needEarlyRS || readyForRunRS) {
-      return { mode: "rsFarm", preset: "relicShards", filterPreset: "effarig1", targetRS: nextRS.cost, label: `裝備 TRIPD 刷 ${safeFormat(new Decimal(nextRS.cost))} RS` };
+      const rsFilter = (nextRS && nextRS.id === 3) ? "relicShards" : "effarig1";
+      return { mode: "rsFarm", preset: "relicShards", filterPreset: rsFilter, targetRS: nextRS.cost, label: `裝備 TRIPD 刷 ${safeFormat(new Decimal(nextRS.cost))} RS` };
     }
 
-    // 7. 1e24 → 1e30 RM 推 RM，同時用篩選器預先收集鹿頸長第 1/2 層高稀有度古文字
+    // 7. 1e24 → 1e30 RM 期間輪流「刷古文字等級（DRRRR）」與「刷 RM（RRIIP）」，同時預先收集鹿頸長第 1/2 層古文字
+    if (isLevelReality(pool)) {
+      const glSet = pickLevelGlyphs(pool);
+      const glAvg = glSet.reduce((s, g) => s + g.level, 0) / Math.max(1, glSet.length);
+      const glFilter = (STATE.levelFarm.level > 0 && glAvg < STATE.levelFarm.level * 0.78) ? "gl" : "rmPreE";
+      return { mode: "glFarm", preset: "gl", filterPreset: glFilter, label: "刷古文字等級（DRRRR）" };
+    }
     const nextFilter = !isEffarig1SetReady(pool) ? "effarig1" : (!isEffarig2SetReady(pool) ? "effarig2" : "rmPreE");
     return { mode: "rmPush", preset: "rmPreE", filterPreset: nextFilter, label: "推進至 1e30 RM（RRIIP）" };
   }
@@ -6520,7 +6689,15 @@
   function equipFreshEffarigPreset(presetKey, keepAcrossRealities = false) {
     if (!STATE.autoLoadoutEnabled) return false;
     if (!isPresetEquipped(presetKey)) {
+      const now = Date.now();
+      // 若剛試過換同一個預設卻因缺少符文仍未湊齊，冷卻 15 秒避免無限重置卡在 0.00h
+      if (STATE.lastEffarigSwapKey === presetKey && now - (STATE.lastEffarigSwapAt || 0) < 15000) {
+        return false;
+      }
+      STATE.lastEffarigSwapKey = presetKey;
+      STATE.lastEffarigSwapAt = now;
       if (Glyphs.activeWithoutCompanion.length > 0) {
+        ensureGlyphInventorySpace(Glyphs.activeWithoutCompanion.length + 1);
         player.reality.respec = true;
         beginProcessReality(getRealityProps(true));
       }
@@ -6544,6 +6721,7 @@
     // 合法換好目標古文字（PPPPP 或 DRRIP），再以 respec=false 進入鹿頸長現實
     if (STATE.autoLoadoutEnabled && !isPresetEquipped(plan.preset)) {
       if (Glyphs.activeWithoutCompanion.length > 0) {
+        ensureGlyphInventorySpace(Glyphs.activeWithoutCompanion.length + 1);
         player.reality.respec = true;
         beginProcessReality(getRealityProps(true));
       }
@@ -6648,11 +6826,14 @@
       return plan;
     }
 
-    STATE.effarigMode = plan.mode === "rsFarm" ? "rsFarm" : "";
+    STATE.effarigMode = (plan.mode === "rsFarm" || plan.mode === "glFarm" || plan.mode === "effarig2Farm") ? plan.mode : "";
+    const keepAcross = plan.mode === "effarig2Farm";
     if (Time.thisRealityRealTime.totalSeconds < 5 && !isPresetEquipped(plan.preset)) {
-      equipFreshEffarigPreset(plan.preset, false);
+      equipFreshEffarigPreset(plan.preset, keepAcross);
     } else if (!isPresetEquipped(plan.preset)) {
       player.reality.respec = true;
+    } else if (keepAcross) {
+      player.reality.respec = false;
     }
     return plan;
   }
@@ -6700,12 +6881,16 @@
       return;
     }
 
-    // 啟用基礎自動購買器
+    // 啟用基礎自動購買器（第 2 層 ipMult 滿 1e50 上限、買完 TS181 後關閉 ipMult/timeTheorem 避免浪費 IP 買不到 ID7/ID8）
     player.auto.autobuyersOn = true;
     configureAllAutobuyersActive(true, AUTOBUYER_MODE.BUY_10);
-    for (const ab of [Autobuyer.sacrifice, Autobuyer.dimboost, Autobuyer.galaxy, Autobuyer.ipMult, Autobuyer.epMult, Autobuyer.timeTheorem]) {
+    const l2IpMultCapped = stage === 2 && typeof InfinityUpgrade !== "undefined" && InfinityUpgrade.ipMult && InfinityUpgrade.ipMult.effectValue.gte(1e50);
+    const l2Has181 = stage === 2 && typeof TimeStudy !== "undefined" && TimeStudy(181).isBought;
+    for (const ab of [Autobuyer.sacrifice, Autobuyer.dimboost, Autobuyer.galaxy, Autobuyer.epMult]) {
       if (ab && ab.isUnlocked) ab.isActive = true;
     }
+    if (Autobuyer.ipMult && Autobuyer.ipMult.isUnlocked) Autobuyer.ipMult.isActive = !l2IpMultCapped;
+    if (Autobuyer.timeTheorem && Autobuyer.timeTheorem.isUnlocked) Autobuyer.timeTheorem.isActive = !l2Has181;
     if (Autobuyer.dimboost && Autobuyer.dimboost.isUnlocked) Object.assign(Autobuyer.dimboost, { limitDimBoosts: false, limitUntilGalaxies: false });
     if (Autobuyer.galaxy && Autobuyer.galaxy.isUnlocked) Autobuyer.galaxy.limitGalaxies = false;
 
@@ -6735,18 +6920,30 @@
     if (!player.break && Autobuyer.bigCrunch && Autobuyer.bigCrunch.hasMaxedInterval) {
       try { breakInfinity(); } catch (_) {}
     }
-    if (typeof Replicanti !== "undefined" && !Replicanti.areUnlocked && Replicanti.canUnlock) {
-      try { Replicanti.unlock(); } catch (_) {}
+    if (typeof Replicanti !== "undefined") {
+      if (!Replicanti.areUnlocked && Replicanti.canUnlock) {
+        try { Replicanti.unlock(); } catch (_) {}
+      }
+      if (Replicanti.areUnlocked) {
+        ReplicantiUpgrade.chance.purchase();
+        ReplicantiUpgrade.interval.purchase();
+        ReplicantiUpgrade.galaxies.purchase();
+        if (Replicanti.galaxies.canBuyMore && typeof replicantiGalaxy === "function") replicantiGalaxy(false);
+      }
     }
-    if (typeof buyMaxInfinityDimensions === "function") try { buyMaxInfinityDimensions(); } catch (_) {}
-    if (typeof TimeTheoremPurchaseType !== "undefined") {
+    while (typeof InfinityDimension !== "undefined" && !InfinityDimension(8).isUnlocked && InfinityDimensions.next().canUnlock) {
+      InfinityDimensions.unlockNext();
+    }
+    if (typeof InfinityDimensions !== "undefined") InfinityDimensions.buyMax();
+    if (!l2IpMultCapped && typeof InfinityUpgrade !== "undefined" && InfinityUpgrade.ipMult) InfinityUpgrade.ipMult.buyMax();
+    if (!l2Has181 && typeof TimeTheoremPurchaseType !== "undefined") {
       try { TimeTheoremPurchaseType.am.purchase(true); TimeTheoremPurchaseType.ip.purchase(true); } catch (_) {}
     }
-    if (typeof InfinityUpgrades !== "undefined") {
-      for (const u of InfinityUpgrades.all) if (u && !u.isBought && u.canBeBought) u.purchase();
+    if (typeof InfinityUpgrade !== "undefined" && Array.isArray(InfinityUpgrade.all)) {
+      for (const u of InfinityUpgrade.all) if (u && !u.isBought && u.canBeBought) u.purchase();
     }
-    if (typeof BreakInfinityUpgrades !== "undefined") {
-      for (const u of BreakInfinityUpgrades.all) if (u && !u.isBought && u.canBeBought) u.purchase();
+    if (typeof BreakInfinityUpgrade !== "undefined" && Array.isArray(BreakInfinityUpgrade.all)) {
+      for (const u of BreakInfinityUpgrade.all) if (u && !u.isBought && u.canBeBought) u.purchase();
     }
 
     // ===== 第 2 層（永恆）：ID 路 + 放置路 + TS181 → 1.8e308 IP 永恆 =====
@@ -6760,7 +6957,9 @@
         }
         return;
       }
-      buyStudiesNoRespec(EFFARIG_L2_TREE);
+      const l2Tree = (typeof EternityChallenge !== "undefined" && EternityChallenge(10).completions >= 1)
+        ? EFFARIG_L3_FULL_TREE : EFFARIG_L2_TREE;
+      buyStudiesNoRespec(l2Tree);
       if (TimeStudy(181).isBought) {
         if (Autobuyer.bigCrunch && Autobuyer.bigCrunch.isUnlocked) Autobuyer.bigCrunch.isActive = false;
       } else if (Player.canCrunch && (!hasInfinity() || gainedInfinityPoints().gt(Currency.infinityPoints.value.times(1e5)))) {
@@ -6876,32 +7075,46 @@
     const effPlan = getDesiredEffarigPlan();
     const rsGoalMet = STATE.effarigMode === "rsFarm" && effPlan && effPlan.targetRS &&
       (Currency.relicShards.value + Effarig.shardsGained >= effPlan.targetRS);
-    if (!rsGoalMet && !isPastBestRM()) return;
+    const fastEff2GoalMet = STATE.effarigMode === "effarig2Farm" &&
+      gainedGlyphLevel().actualLevel >= EFFARIG_L2_MIN_LEVEL && Time.thisRealityRealTime.totalSeconds >= 2;
+    if (!rsGoalMet && !fastEff2GoalMet && !isPastBestRM()) return;
 
     const wasRSFarm = STATE.effarigMode === "rsFarm";
+    const wasGLFarm = STATE.effarigMode === "glFarm" && isPresetEquipped("gl");
     const gainedRS = Effarig.shardsGained;
+    const gainedGL = gainedGlyphLevel().actualLevel;
     const rsTarget = effPlan ? effPlan.targetRS : 0;
 
     if (!EffarigUnlock.glyphFilter.isUnlocked) {
+      const before = player.realities;
       performReality();
-      if (wasRSFarm && rsTarget && gainedRS < rsTarget * 0.02) {
+      if (wasGLFarm && player.realities > before) {
+        STATE.levelFarm = { level: gainedGL, at: player.realities, count: STATE.levelFarm.at === before ? STATE.levelFarm.count + 1 : 1 };
+      }
+      if (wasRSFarm && rsTarget && gainedRS < rsTarget * 0.002) {
         STATE.rsFarmRetryAt = player.realities + 5;
         logMsg(`⏭ 本次 TRIPD 只拿到 ${safeFormat(new Decimal(gainedRS))} RS（目標 ${safeFormat(new Decimal(rsTarget))}），先推 5 次 RM 再刷 RS`);
       }
       enterEffarigReality();
       return;
     }
-    // 有古文字過濾器後交給它挑，不合格的直接獻祭；若下一階段需換古文字先設 respec
+    // 有古文字過濾器後交給它挑，不合格的直接獻祭；若下一階段需換古文字先設 respec（並先清空間避免殘留）
     const nextPlan = getDesiredEffarigPlan();
     if (shouldAttemptR154() || (nextPlan && !isPresetEquipped(nextPlan.preset))) {
       player.reality.respec = true;
+    }
+    if (player.reality.respec) {
+      ensureGlyphInventorySpace(Glyphs.activeWithoutCompanion.length + 1);
     }
     const gained = MachineHandler.gainedRealityMachines;
     const before = player.realities;
     processManualReality(false);
     if (player.realities === before) return;
-    logMsg(`🌌 完成第 ${player.realities} 次現實：+${safeFormat(gained)} RM${gainedRS > 0 ? `、+${safeFormat(new Decimal(gainedRS))} RS` : ""}`);
-    if (wasRSFarm && rsTarget && gainedRS < rsTarget * 0.02 && Currency.relicShards.value < rsTarget) {
+    if (wasGLFarm) {
+      STATE.levelFarm = { level: gainedGL, at: player.realities, count: STATE.levelFarm.at === before ? STATE.levelFarm.count + 1 : 1 };
+    }
+    logMsg(`🌌 完成第 ${player.realities} 次現實：+${safeFormat(gained)} RM${gainedRS > 0 ? `、+${safeFormat(new Decimal(gainedRS))} RS` : ""}${wasGLFarm ? `（GL ${gainedGL}）` : ""}`);
+    if (wasRSFarm && rsTarget && gainedRS < rsTarget * 0.002 && Currency.relicShards.value < rsTarget) {
       STATE.rsFarmRetryAt = player.realities + 5;
       logMsg(`⏭ 本次 TRIPD 只拿到 ${safeFormat(new Decimal(gainedRS))} RS（目標 ${safeFormat(new Decimal(rsTarget))}），先推 5 次 RM 再刷 RS`);
     }
